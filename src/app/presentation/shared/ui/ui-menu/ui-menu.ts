@@ -71,7 +71,7 @@ export class UiMenuComponent {
         items[0].focus();
         break;
       case 'End':
-        items[items.length - 1].focus();
+        items.at(-1)?.focus();
         break;
       default:
         return;

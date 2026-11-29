@@ -97,6 +97,10 @@
 }
 
 .g-tags {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -106,7 +110,10 @@
 }
 
 .g-tags .k-label {
+  /* a floated legend is laid out as the first item of the row instead of sitting on the border */
+  float: left;
   flex: none;
+  padding: 0;
 }
 
 .banner {
@@ -261,6 +268,20 @@
   gap: 8px;
 }
 
+/* Loading placeholder: rows of bars in the table's column rhythm */
+.skel-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 0.7fr) minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.skel-row:first-child {
+  border-top: 0;
+}
+
 /* Loading rows: grey bars where the data will land, with light sweeping across */
 .skel {
   display: inline-block;
@@ -346,6 +367,14 @@
 
   .who {
     min-width: 0;
+  }
+
+  .skel-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .skel-row > :nth-child(n + 2):not(:nth-child(6)) {
+    display: none;
   }
 
   .m-label {

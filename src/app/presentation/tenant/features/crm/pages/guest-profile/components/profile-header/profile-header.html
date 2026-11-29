@@ -37,7 +37,7 @@
     </button>
 
     @if (isTagsOpen()) {
-      <div class="tag-pop" role="dialog" aria-label="Etiquetas del huésped">
+      <dialog class="tag-pop" open aria-label="Etiquetas del huésped">
         <label class="tag-search">
           <ng-icon name="bootstrapSearch" size="14px" aria-hidden="true"></ng-icon>
           <span class="sr-only">Buscar etiqueta</span>
@@ -54,7 +54,7 @@
           }
         </div>
         <div class="tag-count arr-meta">{{ state.tags().length }} de {{ allTags.length }} seleccionadas</div>
-      </div>
+      </dialog>
     }
   </div>
 

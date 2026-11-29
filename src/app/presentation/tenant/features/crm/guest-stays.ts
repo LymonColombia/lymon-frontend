@@ -22,7 +22,7 @@ const PAST_PROXIMITY_OFFSET = 1000;
 const NO_STAY_PROXIMITY = 99_999;
 
 /** Bookings that never turned into a stay. */
-const NOT_A_STAY: readonly CrmGuestBookingStatus[] = ['CANCELLED', 'NO_SHOW'];
+const NOT_A_STAY: ReadonlySet<CrmGuestBookingStatus> = new Set(['CANCELLED', 'NO_SHOW']);
 
 export const SOURCE_META: Record<CrmGuestBookingSource, { label: string; cls: SourceCls }> = {
   DIRECT: { label: 'Directa', cls: 'ly' },
@@ -66,7 +66,7 @@ export function nightsOf(booking: CrmGuestBooking): number {
 /** Bookings that are (or will be) a real stay, newest check-in first. */
 export function staysOf(bookings: readonly CrmGuestBooking[]): CrmGuestBooking[] {
   return bookings
-    .filter((b) => !NOT_A_STAY.includes(b.status))
+    .filter((b) => !NOT_A_STAY.has(b.status))
     .sort((a, b) => dayOf(b.checkIn).getTime() - dayOf(a.checkIn).getTime());
 }
 
@@ -176,5 +176,5 @@ export function formatPhone(phone: string): string {
   if (!phone.startsWith('+') || phone.includes(' ')) return phone;
   const digits = phone.slice(1);
   if (digits.length <= 10) return phone;
-  return `+${digits.slice(0, digits.length - 10)} ${digits.slice(-10)}`;
+  return `+${digits.slice(0, -10)} ${digits.slice(-10)}`;
 }

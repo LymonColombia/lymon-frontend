@@ -90,6 +90,12 @@
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
   color-scheme: light;
+
+  /* Bridge for pages not redesigned yet: inside the shell their legacy tokens follow the theme. */
+  --color-bg-primary: var(--surface-raised);
+  --color-bg-secondary: var(--surface);
+  --color-bg-tertiary: var(--surface-sunken);
+  --color-border-light: var(--line);
 }
 
 /* Black-and-white scale, green only where it carries meaning. */
@@ -135,6 +141,12 @@
   --ab-ink: #0a0a0a;
   --vr-bg: #a78bfa;
   --vr-ink: #0a0a0a;
+
+  /* Bridge for pages not redesigned yet: inside the shell their legacy tokens follow the theme. */
+  --color-text-primary: var(--ink);
+  --color-text-secondary: var(--ink-muted);
+  --color-text-tertiary: var(--ink-muted);
+  --color-border-medium: var(--line-strong);
 }
 
 @media (max-width: 900px) {
@@ -142,24 +154,6 @@
     --page-pad-left: 16px;
     --page-pad-right: 16px;
   }
-}
-
-/*
- * Bridge for pages that have not been redesigned yet: inside the shell their
- * legacy tokens follow the active theme, so they stay readable in dark mode.
- */
-.ly-theme {
-  --color-bg-primary: var(--surface-raised);
-  --color-bg-secondary: var(--surface);
-  --color-bg-tertiary: var(--surface-sunken);
-  --color-border-light: var(--line);
-}
-
-.ly-theme[data-theme='dark'] {
-  --color-text-primary: var(--ink);
-  --color-text-secondary: var(--ink-muted);
-  --color-text-tertiary: var(--ink-muted);
-  --color-border-medium: var(--line-strong);
 }
 
 /*

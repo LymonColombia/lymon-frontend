@@ -19,21 +19,15 @@
         />
       </div>
 
-      <div class="chips" role="radiogroup" aria-label="Plantilla">
-        <span class="k-label">Plantilla</span>
+      <fieldset class="chips">
+        <legend class="k-label">Plantilla</legend>
         @for (t of templates; track t.id) {
-          <button
-            type="button"
-            role="radio"
-            class="chip sm"
-            [class.on]="templateId() === t.id"
-            [attr.aria-checked]="templateId() === t.id"
-            (click)="templateId.set(t.id)"
-          >
+          <label class="chip sm" [class.on]="templateId() === t.id">
+            <input class="radio-hidden" type="radio" name="msg-template" [value]="t.id" [checked]="templateId() === t.id" (change)="templateId.set(t.id)" />
             {{ t.label }}
-          </button>
+          </label>
         }
-      </div>
+      </fieldset>
 
       <div>
         <label for="msg-body" class="sr-only">Mensaje</label>
@@ -53,7 +47,7 @@
       @if (error()) {
         <p class="feedback err" role="alert">{{ error() }}</p>
       } @else if (sent()) {
-        <p class="feedback ok" role="status">Correo enviado.</p>
+        <output class="feedback ok">Correo enviado.</output>
       }
       <app-button class="push" variant="primary" size="medium" [loading]="isSending()" [disabled]="!canSend()" (clicked)="send()">
         Enviar

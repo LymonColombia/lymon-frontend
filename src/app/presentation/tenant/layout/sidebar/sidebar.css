@@ -405,11 +405,13 @@
   .lbl,
   .subs-wrap,
   .dv-chev ng-icon,
-  .toggle .chev {
+  .toggle .chev,
+  .nav-item ng-icon {
     transition: none !important;
   }
 
-  .brand.kick .lg-bar {
+  .brand.kick .lg-bar,
+  .side:not(.exp) .nav-item:hover::after {
     animation: none;
   }
 }

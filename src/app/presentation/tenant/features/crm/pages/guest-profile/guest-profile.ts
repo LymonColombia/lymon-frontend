@@ -24,11 +24,11 @@ import { SummaryTabComponent } from '@/presentation/tenant/features/crm/pages/gu
 
 type ProfileTab = 'summary' | 'stats' | 'stays' | 'notes' | 'messages' | 'documents';
 
-const PROFILE_TABS: readonly ProfileTab[] = ['summary', 'stats', 'stays', 'notes', 'messages', 'documents'];
+const PROFILE_TABS: ReadonlySet<string> = new Set<ProfileTab>(['summary', 'stats', 'stays', 'notes', 'messages', 'documents']);
 const DEFAULT_TAB: ProfileTab = 'summary';
 
 
-const isTab = (value: unknown): value is ProfileTab => PROFILE_TABS.includes(value as ProfileTab);
+const isTab = (value: unknown): value is ProfileTab => typeof value === 'string' && PROFILE_TABS.has(value);
 const isGuest = (value: unknown): value is CrmGuest =>
   typeof value === 'object' && value !== null && typeof (value as CrmGuest).id === 'string';
 

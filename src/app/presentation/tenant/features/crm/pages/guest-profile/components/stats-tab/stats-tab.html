@@ -36,7 +36,8 @@
     <section class="card cardin d2 s5">
       <div class="card-h"><h2 class="card-t">Cómo reserva</h2></div>
       @if (channels().length > 0) {
-        <div class="segbar" role="img" aria-label="Canales de reserva">
+        <!-- the legend below says the same in text, so the bar itself is hidden from assistive tech -->
+        <div class="segbar" aria-hidden="true">
           @for (c of channels(); track c.label) {
             <span class="seg {{ c.cls }}" [style.flex-grow]="c.weight"></span>
           }

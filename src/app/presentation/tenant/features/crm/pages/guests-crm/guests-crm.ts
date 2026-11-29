@@ -194,7 +194,7 @@ export class GuestsCrmComponent implements OnInit {
     q: this.query().trim() || null,
     estado: this.statusFilter() === 'all' ? null : this.statusFilter(),
     etiquetas: this.activeTags().size ? [...this.activeTags()].join(',') : null,
-    orden: this.sortKey() === DEFAULT_SORT && this.sortDir() === 1 ? null : `${this.sortKey()}-${this.sortDir() === 1 ? 'asc' : 'desc'}`,
+    orden: this.sortParam(),
     pagina: this.currentPage() > 0 ? this.currentPage() + 1 : null,
   }));
 
@@ -295,6 +295,13 @@ export class GuestsCrmComponent implements OnInit {
 
   stayPlace(stay: CrmGuestBooking): string {
     return stayPlace(stay);
+  }
+
+  /** "name-desc" style sort for the URL; null for the default order. */
+  private sortParam(): string | null {
+    if (this.sortKey() === DEFAULT_SORT && this.sortDir() === 1) return null;
+    const dir = this.sortDir() === 1 ? 'asc' : 'desc';
+    return `${this.sortKey()}-${dir}`;
   }
 
   /** Reads the list's state from the URL, ignoring anything it does not recognise. */

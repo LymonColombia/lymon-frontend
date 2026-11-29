@@ -44,7 +44,7 @@
           <ng-icon class="tick" name="bootstrapCheck2" size="16px" aria-hidden="true"></ng-icon>
         }
       </app-ui-menu-item>
-      <div class="scope-sep" role="separator"></div>
+      <hr class="scope-sep" />
     }
     @for (p of properties(); track p.id) {
       <app-ui-menu-item [checked]="selectedPropertyId() === p.id" (click)="pickScope(p.id)">
@@ -55,7 +55,7 @@
       </app-ui-menu-item>
     }
     @if (properties().length > 0) {
-      <div class="scope-sep" role="separator"></div>
+      <hr class="scope-sep" />
     }
     <app-ui-menu-item class="add" (click)="goToNewProperty()">
       <ng-icon name="bootstrapPlusLg" size="16px" aria-hidden="true"></ng-icon>

@@ -57,8 +57,23 @@
   animation-delay: calc(var(--d, 0) * 70ms);
 }
 
-/* Chips: filters and pickers */
+/* Chips: filters and pickers. Groups are fieldsets (a native group with its legend), reset to a plain flex row */
 .chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+fieldset.chips { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+/* a floated legend is laid out as an ordinary item of the row instead of sitting on the border */
+fieldset.chips > legend:not(.sr-only) { float: left; padding: 0; }
+
+/* A chip that is a radio: the native input stays (keyboard, arrows, checked state) but out of sight */
+.radio-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+label.chip { position: relative; display: inline-flex; align-items: center; }
+.chip:has(.radio-hidden:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 .chip {
   height: 34px;

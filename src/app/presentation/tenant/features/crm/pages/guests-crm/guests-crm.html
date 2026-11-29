@@ -25,7 +25,8 @@
         </button>
       </div>
 
-      <div class="chips" role="group" aria-label="Estado">
+      <fieldset class="chips">
+        <legend class="sr-only">Estado</legend>
         @for (chip of statusChips(); track chip.key) {
           <button
             type="button"
@@ -37,11 +38,11 @@
             {{ chip.label }} <span class="chip-n">{{ chip.count }}</span>
           </button>
         }
-      </div>
+      </fieldset>
     </div>
 
-    <div class="g-tags cardin d1" role="group" aria-label="Filtrar por etiquetas">
-      <span class="k-label">Etiquetas</span>
+    <fieldset class="g-tags cardin d1">
+      <legend class="k-label">Etiquetas</legend>
       @for (tag of tags; track tag) {
         <button
           type="button"
@@ -53,7 +54,7 @@
           {{ tagLabel(tag) }}
         </button>
       }
-    </div>
+    </fieldset>
 
     @if (errorMessage()) {
       <div class="banner cardin" role="alert">
@@ -64,25 +65,19 @@
 
     <section class="card table-card cardin d2" [attr.aria-busy]="isLoading()">
       @if (isLoading()) {
-        <div class="tbl-wrap">
-          <table class="tbl guests">
-            <caption class="sr-only">Cargando huéspedes</caption>
-            <tbody>
-              @for (i of skeletonRows; track i) {
-                <tr class="skel-row" aria-hidden="true">
-                  <td class="c-who">
-                    <div class="who"><span class="face skel"></span><span class="skel line w-160"></span></div>
-                  </td>
-                  <td class="c-phone"><span class="skel line w-100"></span></td>
-                  <td class="c-tags"><span class="skel line w-80"></span></td>
-                  <td class="c-stays"><span class="skel line w-24"></span></td>
-                  <td class="c-stay"><span class="skel line w-120"></span></td>
-                  <td class="c-status"><span class="skel line w-80"></span></td>
-                  <td class="c-actions"></td>
-                </tr>
-              }
-            </tbody>
-          </table>
+        <!-- placeholder bars in the table's rhythm; not a table, there is no data to head yet -->
+        <p class="sr-only">Cargando huéspedes</p>
+        <div class="skel-list" aria-hidden="true">
+          @for (i of skeletonRows; track i) {
+            <div class="skel-row">
+              <span class="who"><span class="face skel"></span><span class="skel line w-160"></span></span>
+              <span class="skel line w-100"></span>
+              <span class="skel line w-80"></span>
+              <span class="skel line w-24"></span>
+              <span class="skel line w-120"></span>
+              <span class="skel line w-80"></span>
+            </div>
+          }
         </div>
       } @else if (pageRows().length > 0) {
         <div class="tbl-wrap">

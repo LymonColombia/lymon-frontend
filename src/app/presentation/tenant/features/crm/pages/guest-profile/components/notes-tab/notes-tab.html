@@ -15,25 +15,20 @@
       @if (saveError()) {
         <p class="feedback err" role="alert">{{ saveError() }}</p>
       } @else if (saved()) {
-        <p class="feedback ok" role="status">Nota guardada. Quedó al inicio del historial.</p>
+        <output class="feedback ok">Nota guardada. Quedó al inicio del historial.</output>
       }
       <span class="arr-meta count">{{ draft().length }}/{{ maxLength }}</span>
     </div>
     <div class="note-foot">
-      <div class="chips" role="radiogroup" aria-label="Tipo de nota">
+      <fieldset class="chips">
+        <legend class="sr-only">Tipo de nota</legend>
         @for (c of categories; track c.id) {
-          <button
-            type="button"
-            role="radio"
-            class="catpick {{ c.cls }}"
-            [class.on]="draftCategory() === c.id"
-            [attr.aria-checked]="draftCategory() === c.id"
-            (click)="draftCategory.set(c.id)"
-          >
+          <label class="catpick {{ c.cls }}" [class.on]="draftCategory() === c.id">
+            <input class="radio-hidden" type="radio" name="note-category" [value]="c.id" [checked]="draftCategory() === c.id" (change)="draftCategory.set(c.id)" />
             {{ c.label }}
-          </button>
+          </label>
         }
-      </div>
+      </fieldset>
       <app-button class="push" variant="primary" size="medium" [loading]="isSaving()" (clicked)="save()">Guardar nota</app-button>
     </div>
   </section>
@@ -41,7 +36,8 @@
   <section class="card cardin d2">
     <div class="card-h">
       <h2 class="card-t">Historial de notas</h2>
-      <div class="chips" role="group" aria-label="Filtrar notas">
+      <fieldset class="chips">
+        <legend class="sr-only">Filtrar notas</legend>
         @for (c of filterChips(); track c.id) {
           <button
             type="button"
@@ -53,7 +49,7 @@
             {{ c.label }} <span class="chip-n">{{ c.count }}</span>
           </button>
         }
-      </div>
+      </fieldset>
     </div>
 
     @if (state.isNotesLoading() && state.notes().length === 0) {
@@ -81,20 +77,15 @@
 <!-- native <dialog>: the browser traps focus, makes the page behind inert and closes on Escape -->
 <app-ui-dialog heading="Editar nota" [open]="editing() !== null" (openChange)="$event || closeEdit()">
   <div class="modal-body">
-    <div class="chips" role="radiogroup" aria-label="Tipo de nota">
+    <fieldset class="chips">
+      <legend class="sr-only">Tipo de nota</legend>
       @for (c of categories; track c.id) {
-        <button
-          type="button"
-          role="radio"
-          class="catpick {{ c.cls }}"
-          [class.on]="editCategory() === c.id"
-          [attr.aria-checked]="editCategory() === c.id"
-          (click)="editCategory.set(c.id)"
-        >
+        <label class="catpick {{ c.cls }}" [class.on]="editCategory() === c.id">
+          <input class="radio-hidden" type="radio" name="note-category-edit" [value]="c.id" [checked]="editCategory() === c.id" (change)="editCategory.set(c.id)" />
           {{ c.label }}
-        </button>
+        </label>
       }
-    </div>
+    </fieldset>
     <label for="note-edit" class="sr-only">Texto de la nota</label>
     <textarea
       #editBox

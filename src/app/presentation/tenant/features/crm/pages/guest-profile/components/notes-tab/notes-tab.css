@@ -34,6 +34,9 @@
 
 /* Category picker: the chosen one takes its category colour */
 .catpick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
   height: 32px;
   padding: 0 12px;
   border-radius: 9999px;
@@ -61,7 +64,7 @@
 .catpick.beh.on { background: var(--warning-soft); color: var(--warning); }
 .catpick.inc.on { background: var(--danger-soft); color: var(--danger); }
 
-.catpick:focus-visible {
+.catpick:has(.radio-hidden:focus-visible) {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }

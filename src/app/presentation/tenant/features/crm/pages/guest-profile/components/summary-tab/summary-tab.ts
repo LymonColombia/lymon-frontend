@@ -23,6 +23,11 @@ interface Metric {
   sub: string;
 }
 
+function incidentsLine(count: number): string {
+  if (count === 0) return 'Sin incidentes';
+  return `${count} ${count === 1 ? 'incidente' : 'incidentes'}`;
+}
+
 /** Notes worth knowing before the guest arrives. */
 const KEY_NOTE_LIMIT = 4;
 const SHORT_CODE_LENGTH = 8;
@@ -73,7 +78,7 @@ export class SummaryTabComponent {
     metrics.push({
       label: 'Notas',
       value: String(notes.length),
-      sub: incidents ? `${incidents} ${incidents === 1 ? 'incidente' : 'incidentes'}` : 'Sin incidentes',
+      sub: incidentsLine(incidents),
     });
     return metrics;
   });
