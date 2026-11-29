@@ -18,8 +18,6 @@ import { InputComponent } from '@/presentation/shared/components/input/input';
 import { SelectComponent, SelectOption } from '@/presentation/shared/components/select/select';
 import { ButtonComponent } from '@/presentation/shared/components/button/button';
 import { ToastComponent } from '@/presentation/tenant/components/toast/toast';
-import { TutorialService } from '@/presentation/tenant/services/tutorial.service';
-import { TutorialHighlightDirective } from '@/presentation/tenant/directives/tutorial-highlight.directive';
 import {
   bootstrapArrowLeft,
   bootstrapArrowRight,
@@ -45,7 +43,6 @@ import {
     SelectComponent,
     ButtonComponent,
     ToastComponent,
-    TutorialHighlightDirective,
   ],
   providers: [
     provideIcons({
@@ -73,9 +70,6 @@ export class RegisterEmployeeComponent implements OnInit {
   private readonly getPropertiesUseCase = inject(GetPropertiesUseCase);
   private readonly getUnitsUseCase = inject(GetUnitsUseCase);
   private readonly router = inject(Router);
-  private readonly tutorialService = inject(TutorialService);
-
-  private employeeSaved = false;
 
   readonly isLoading = signal(false);
   readonly rolesLoading = signal(true);
@@ -330,11 +324,6 @@ export class RegisterEmployeeComponent implements OnInit {
   }
 
   onCancel(): void {
-    if (this.tutorialService.isActive()) {
-      this.tutorialService.resetActionButtonClicked(4);
-      this.form.reset();
-      return;
-    }
     this.router.navigate(['/admin/staff']);
   }
 
@@ -381,9 +370,7 @@ export class RegisterEmployeeComponent implements OnInit {
     this.addStaffUseCase.execute(payload).subscribe({
       next: () => {
         this.isLoading.set(false);
-        this.employeeSaved = true;
         this.toastService.success(EMPLOYEE_MESSAGES.success.create);
-        this.tutorialService.stepCompleted$.next();
         this.justRegistered.set(true);
 
         const resetTimeout = setTimeout(() => this.router.navigate(['/admin/staff']), 1500);

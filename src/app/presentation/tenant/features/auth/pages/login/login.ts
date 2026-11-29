@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LoginUseCase } from '@/domain/tenant/auth/use-cases/login.use-case';
-import { TutorialService } from '@/presentation/tenant/services/tutorial.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AuthText, authText } from '@/presentation/tenant/features/auth/i18n/auth-i18n';
 import { LyhostBadgeComponent } from '@/presentation/public/features/landing/pages/lyhost-page/components/lyhost-badge/lyhost-badge';
@@ -18,7 +17,6 @@ export class LoginComponent {
   private readonly fb = inject(FormBuilder);
   private readonly loginUseCase = inject(LoginUseCase);
   private readonly router = inject(Router);
-  private readonly tutorialService = inject(TutorialService);
 
   readonly isLoading = signal(false);
   readonly t = authText('login');
@@ -53,13 +51,9 @@ export class LoginComponent {
     const { email, password } = this.form.getRawValue();
 
     this.loginUseCase.execute({ email: email!, password: password! }).subscribe({
-      next: (response) => {
+      next: () => {
         this.isLoading.set(false);
-        if (response.user.tutorialCompleted === false) {
-          this.tutorialService.start();
-        } else {
-          this.router.navigate(['/admin/dashboard']);
-        }
+        this.router.navigate(['/admin/dashboard']);
       },
       error: (err: HttpErrorResponse) => {
         this.isLoading.set(false);

@@ -13,15 +13,13 @@ import { filter, map, startWith } from 'rxjs';
 import { SidebarComponent } from '@/presentation/tenant/layout/sidebar/sidebar';
 import { TenantTopbarComponent } from '@/presentation/tenant/layout/topbar/topbar';
 import { resolveCrumb } from '@/presentation/tenant/layout/nav.config';
-import { TutorialOverlayComponent } from '@/presentation/tenant/layout/tutorial-overlay/tutorial-overlay';
 import { ThemeService } from '@/presentation/tenant/services/theme.service';
-import { TutorialService } from '@/presentation/tenant/services/tutorial.service';
 
 const MOBILE_QUERY = '(max-width: 900px)';
 
 @Component({
   selector: 'app-tenant-shell',
-  imports: [RouterOutlet, SidebarComponent, TenantTopbarComponent, TutorialOverlayComponent],
+  imports: [RouterOutlet, SidebarComponent, TenantTopbarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tenant-shell.html',
   styleUrl: './tenant-shell.css',
@@ -37,7 +35,6 @@ export class TenantShellComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly themeService = inject(ThemeService);
-  readonly tutorialService = inject(TutorialService);
 
   protected readonly theme = this.themeService.theme;
   protected readonly menuOpen = signal(false);

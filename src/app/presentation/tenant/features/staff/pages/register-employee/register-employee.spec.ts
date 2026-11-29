@@ -10,8 +10,6 @@ import { GetPropertiesUseCase } from '@/domain/shared/property/use-cases/get-pro
 import { GetUnitsUseCase } from '@/domain/shared/property/use-cases/get-units.use-case';
 import { AddStaffUseCase } from '@/domain/tenant/staff/use-cases/add-staff.use-case';
 import { Role } from '@/domain/tenant/staff/staff.model';
-import { UserRepository } from '@/domain/tenant/user/user.repository';
-import { TutorialService } from '@/presentation/tenant/services/tutorial.service';
 
 // ─── Fixtures ────────────────────────────────────────────────────────────────
 
@@ -36,8 +34,6 @@ describe('RegisterEmployeeComponent — US-026 (Ver roles del sistema)', () => {
     await TestBed.configureTestingModule({
       imports: [RegisterEmployeeComponent, ReactiveFormsModule],
       providers: [
-        // Real TutorialService (inactive) needs this to construct
-        { provide: UserRepository, useValue: {} },
         provideRouter([]),
         { provide: GetRolesUseCase, useValue: { execute: getRolesMock } },
         { provide: GetPropertiesUseCase, useValue: { execute: getPropertiesMock } },
@@ -155,7 +151,6 @@ describe('RegisterEmployeeComponent — navigation (LYMON-1149)', () => {
     await TestBed.configureTestingModule({
       imports: [RegisterEmployeeComponent, ReactiveFormsModule],
       providers: [
-        { provide: UserRepository, useValue: {} },
         provideRouter([]),
         { provide: GetRolesUseCase, useValue: { execute: vi.fn().mockReturnValue(of(MOCK_ROLES)) } },
         { provide: GetPropertiesUseCase, useValue: { execute: vi.fn().mockReturnValue(of([])) } },
@@ -174,18 +169,10 @@ describe('RegisterEmployeeComponent — navigation (LYMON-1149)', () => {
     vi.useRealTimers();
   });
 
-  it('should navigate to /admin/staff when cancelling outside the tutorial', () => {
+  it('should navigate to /admin/staff when cancelling', () => {
     component.onCancel();
 
     expect(navigateSpy).toHaveBeenCalledWith([STAFF_LIST_URL]);
-  });
-
-  it('should not navigate when cancelling during the tutorial', () => {
-    TestBed.inject(TutorialService).isActive.set(true);
-
-    component.onCancel();
-
-    expect(navigateSpy).not.toHaveBeenCalled();
   });
 
   it('should navigate to /admin/staff only after 1500ms when submit succeeds', () => {
