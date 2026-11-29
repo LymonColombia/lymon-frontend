@@ -51,7 +51,7 @@ export class LoginComponent {
     const { email, password } = this.form.getRawValue();
 
     this.loginUseCase.execute({ email: email!, password: password! }).subscribe({
-      next: (response) => {
+      next: () => {
         this.isLoading.set(false);
         this.router.navigate(['/admin/dashboard']);
       },
