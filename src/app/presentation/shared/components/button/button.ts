@@ -12,12 +12,10 @@ export type ButtonType = 'button' | 'submit' | 'reset';
   templateUrl: './button.html',
   styleUrl: './button.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // The inner <button> carries the role, the disabled state and the type; repeating them on the
+  // host made screen readers announce every button twice.
   host: {
-    'role': 'button',
     '[class]': 'hostClasses()',
-    '[attr.disabled]': 'disabled() ? true : null',
-    '[attr.aria-disabled]': 'disabled()',
-    '[attr.type]': 'type()',
   }
 })
 export class ButtonComponent {
