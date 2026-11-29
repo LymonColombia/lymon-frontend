@@ -33,6 +33,7 @@ const MOBILE_QUERY = '(max-width: 900px)';
     class: 'ly-theme',
     '[attr.data-theme]': 'theme()',
     '[class.ly-theme--switching]': 'themeService.switching()',
+    '(document:keydown.escape)': 'menuOpen.set(false)',
   },
 })
 export class TenantShellComponent {

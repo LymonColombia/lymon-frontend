@@ -3,7 +3,7 @@
 <app-tenant-topbar class="topbar" [dark]="theme() === 'dark'" (themeToggle)="themeService.toggle()" (menuOpen)="menuOpen.set(true)" />
 
 <div class="rail-slot">
-  <app-sidebar [mobileOpen]="menuOpen()" (closeMobile)="menuOpen.set(false)" />
+  <app-sidebar [mobileOpen]="menuOpen()" />
 </div>
 
 <button
