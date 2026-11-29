@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
-import { of, Subject } from 'rxjs';
+import { of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { InventoryComponent } from './inventory';
@@ -15,7 +14,6 @@ import { GetInventoryItemsUseCase } from '@/domain/tenant/inventory/use-cases/ge
 import { AssociateInventorySupplierUseCase } from '@/domain/tenant/inventory/use-cases/associate-inventory-supplier.use-case';
 import { DeleteInventoryItemUseCase } from '@/domain/tenant/inventory/use-cases/delete-inventory-item.use-case';
 import { GetSupplierItemsUseCase } from '@/domain/tenant/supplier/use-cases/get-supplier-items.use-case';
-import { TutorialService } from '@/presentation/tenant/services/tutorial.service';
 import { ActivatedRoute } from '@angular/router';
 
 const supplierRepositoryMock = {
@@ -44,14 +42,6 @@ const activatedRouteMock = {
   },
 };
 
-const tutorialServiceMock = {
-  isActive: signal(false),
-  requestedInventoryTab: signal<'supplies' | 'providers' | null>(null),
-  clearRequestedInventoryTab: vi.fn(),
-  resetActionButtonClicked: vi.fn(),
-  stepCompleted$: new Subject<void>(),
-};
-
 describe('InventoryComponent - suppliers', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -63,7 +53,6 @@ describe('InventoryComponent - suppliers', () => {
         { provide: SupplierRepository, useValue: supplierRepositoryMock },
         { provide: InventoryRepository, useValue: inventoryRepositoryMock },
         { provide: ActivatedRoute, useValue: activatedRouteMock },
-        { provide: TutorialService, useValue: tutorialServiceMock },
         CreateInventoryCategoryUseCase,
         CreateInventoryItemUseCase,
         GetInventoryCategoriesUseCase,
@@ -228,7 +217,6 @@ describe('InventoryComponent - categories', () => {
         { provide: SupplierRepository, useValue: supplierRepositoryMock },
         { provide: InventoryRepository, useValue: inventoryRepositoryMock },
         { provide: ActivatedRoute, useValue: activatedRouteMock },
-        { provide: TutorialService, useValue: tutorialServiceMock },
         CreateInventoryCategoryUseCase,
         CreateInventoryItemUseCase,
         GetInventoryCategoriesUseCase,

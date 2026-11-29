@@ -30,8 +30,6 @@ import {
   bootstrapHouseDoorFill,
   bootstrapPlus,
 } from '@ng-icons/bootstrap-icons';
-import { TutorialService } from '@/presentation/tenant/services/tutorial.service';
-import { TutorialHighlightDirective } from '@/presentation/tenant/directives/tutorial-highlight.directive';
 
 @Component({
   selector: 'app-property-units',
@@ -45,7 +43,6 @@ import { TutorialHighlightDirective } from '@/presentation/tenant/directives/tut
     UnitCardComponent,
     UnitFormModalComponent,
     NgIcon,
-    TutorialHighlightDirective,
   ],
   providers: [provideIcons({ bootstrapHouseDoorFill, bootstrapPlus })],
   templateUrl: './property-units.html',
@@ -61,9 +58,6 @@ export class PropertyUnitsComponent implements OnInit {
   private readonly getPropertiesUseCase = inject(GetPropertiesUseCase);
   private readonly getUnitUseCase = inject(GetUnitUseCase);
   private readonly deleteUnitUseCase = inject(DeleteUnitUseCase);
-  private readonly tutorialService = inject(TutorialService);
-
-  private unitSaved = false;
 
   readonly isLoading = signal(true);
   readonly isLoadingEdit = signal(false);
@@ -130,10 +124,6 @@ export class PropertyUnitsComponent implements OnInit {
   closeUnitModal(): void {
     this.showUnitModal.set(false);
     this.editingUnit.set(null);
-    if (!this.unitSaved) {
-      this.tutorialService.resetActionButtonClicked(1);
-    }
-    this.unitSaved = false;
   }
 
   openEditUnit(unit: Unit): void {
@@ -196,7 +186,6 @@ export class PropertyUnitsComponent implements OnInit {
 
   onUnitSaved(): void {
     const wasEditing = !!this.editingUnit();
-    this.unitSaved = !wasEditing;
     this.showUnitModal.set(false);
     this.editingUnit.set(null);
     this.successMessage.set(
@@ -204,8 +193,5 @@ export class PropertyUnitsComponent implements OnInit {
     );
     const currentPropertyId = this.propertyId();
     if (currentPropertyId) this.loadUnits(currentPropertyId);
-    if (!wasEditing) {
-      this.tutorialService.stepCompleted$.next();
-    }
   }
 }

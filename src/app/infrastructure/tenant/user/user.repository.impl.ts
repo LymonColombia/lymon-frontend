@@ -5,7 +5,6 @@ import { UserRepository } from '@/domain/tenant/user/user.repository';
 import {
   ChangePasswordRequest,
   ChangePasswordResponse,
-  CompleteTutorialResponse,
 } from '@/domain/tenant/user/user.model';
 import { environment } from '@env';
 
@@ -19,18 +18,5 @@ export class UserRepositoryImpl extends UserRepository {
     return this.http
       .patch<{ message: string }>(`${BASE_URL}/change-password`, data)
       .pipe(map((res) => ({ message: res.message })));
-  }
-
-  completeTutorial(): Observable<CompleteTutorialResponse> {
-    return this.http
-      .patch<{ tutorialCompleted: boolean; message?: string }>(`${BASE_URL}/completed-tutorial`, {
-        tutorialCompleted: true,
-      })
-      .pipe(
-        map((res) => ({
-          tutorialCompleted: res.tutorialCompleted ?? true,
-          message: res.message,
-        })),
-      );
   }
 }
