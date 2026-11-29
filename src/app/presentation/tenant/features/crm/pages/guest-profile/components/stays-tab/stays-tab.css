@@ -1,0 +1,82 @@
+:host {
+  display: block;
+}
+
+/* one containment layer: the card holds the rows, hairlines part them */
+.stays {
+  display: flex;
+  flex-direction: column;
+}
+
+.stay {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.stay:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.stay.cancelled .arr-who {
+  color: var(--ink-muted);
+  text-decoration: line-through;
+}
+
+.stay-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.stay-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex: none;
+}
+
+.pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.when {
+  font: 600 12px/16px var(--font-sans);
+  color: var(--primary-text);
+}
+
+.total {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+@media (max-width: 600px) {
+  .stay {
+    flex-direction: column;
+  }
+
+  .stay-side {
+    align-items: flex-start;
+  }
+
+  .pills {
+    justify-content: flex-start;
+  }
+}
+

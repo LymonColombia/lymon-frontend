@@ -1,0 +1,131 @@
+<div class="grid">
+  @if (state.isBookingsLoading()) {
+    <section class="card cardin d1 s12"><p class="feedback">Cargando estadías…</p></section>
+  } @else if (!hasTrends()) {
+    <section class="soon cardin d1 s12">
+      <b>Aún no hay suficientes estadías para ver tendencias</b>
+      <span>Las tendencias aparecen desde la segunda estadía del huésped.</span>
+    </section>
+  } @else {
+    <section class="card cardin d1 s7">
+      <div class="card-h">
+        <h2 class="card-t">Gasto por mes</h2>
+        <span class="muted small">Lo que pagó en cada mes con reservas</span>
+      </div>
+      @if (state.isStatsLoading()) {
+        <p class="feedback">Cargando gasto…</p>
+      } @else if (state.statsError()) {
+        <p class="feedback err">{{ state.statsError() }}</p>
+      } @else if (spendBars().length === 0) {
+        <p class="feedback">Sin datos de gasto todavía.</p>
+      } @else {
+        <svg class="chart" viewBox="0 0 560 170" role="img" aria-label="Gasto del huésped por mes">
+          <line class="gridl" x1="0" x2="560" [attr.y1]="spendGeo.base" [attr.y2]="spendGeo.base"></line>
+          @for (bar of spendBars(); track $index) {
+            <rect class="bar" [attr.x]="bar.x" [attr.y]="bar.y" [attr.width]="bar.width" [attr.height]="bar.height" rx="6">
+              <title>{{ bar.tip }}</title>
+            </rect>
+            <text class="axis" [attr.x]="bar.cx" [attr.y]="spendGeo.labelY" text-anchor="middle">{{ bar.label }}</text>
+          }
+          <line class="avg" x1="0" x2="560" [attr.y1]="spendAverage().y" [attr.y2]="spendAverage().y"></line>
+          <text class="axis" x="556" [attr.y]="spendAverage().y - 6" text-anchor="end">{{ spendAverage().label }}</text>
+        </svg>
+      }
+    </section>
+
+    <section class="card cardin d2 s5">
+      <div class="card-h"><h2 class="card-t">Cómo reserva</h2></div>
+      @if (channels().length > 0) {
+        <div class="segbar" role="img" aria-label="Canales de reserva">
+          @for (c of channels(); track c.label) {
+            <span class="seg {{ c.cls }}" [style.flex-grow]="c.weight"></span>
+          }
+        </div>
+        <div class="seg-legend">
+          @for (c of channels(); track c.label) {
+            <div>
+              <span class="seg dot {{ c.cls }}"></span>
+              <b>{{ c.label }}</b>
+              <span class="mono">{{ c.pct }}</span>
+              <span class="arr-meta">{{ c.count }}</span>
+            </div>
+          }
+        </div>
+      } @else if (!state.isStatsLoading()) {
+        <p class="feedback">Sin datos de canales.</p>
+      }
+      <div class="mgrid two">
+        @for (t of habits(); track t.label) {
+          <div class="mtile">
+            <span class="k-label">{{ t.label }}</span>
+            <b>{{ t.value }}</b>
+            <span class="arr-meta">{{ t.sub }}</span>
+          </div>
+        }
+      </div>
+    </section>
+
+    <section class="card cardin d3 s7">
+      <div class="card-h">
+        <h2 class="card-t">Noches por mes</h2>
+        <span class="muted small">{{ nightsSub() }}</span>
+      </div>
+      <svg class="chart" viewBox="0 0 536 112" role="img" aria-label="Noches por mes en los últimos 12 meses">
+        @for (bar of nightBars(); track $index) {
+          <rect class="bar soft" [class.has]="bar.value" [attr.x]="bar.x" [attr.y]="bar.y" [attr.width]="bar.width" [attr.height]="bar.height" rx="4">
+            <title>{{ bar.tip }}</title>
+          </rect>
+          <text class="axis ink" [attr.x]="bar.cx" [attr.y]="bar.y - 4" text-anchor="middle">{{ bar.value }}</text>
+          <text class="axis" [attr.x]="bar.cx" [attr.y]="nightsGeo.labelY" text-anchor="middle">{{ bar.label }}</text>
+        }
+      </svg>
+    </section>
+  }
+
+  <section class="card cardin d4" [class.s5]="hasTrends()" [class.s12]="!hasTrends()">
+    <div class="card-h">
+      <h2 class="card-t">Reseñas que dejó</h2>
+      @if (state.ratingsAverage() !== null && state.ratings().length > 0) {
+        <span class="avg-stars" [attr.aria-label]="'Promedio ' + ratingAverage() + ' de 5'">
+          @for (on of stars(state.ratingsAverage() ?? 0); track $index) {
+            <ng-icon [name]="on ? 'bootstrapStarFill' : 'bootstrapStar'" size="14px" [class.on]="on" aria-hidden="true"></ng-icon>
+          }
+          <b class="mono">{{ ratingAverage() }}</b>
+        </span>
+      }
+    </div>
+    @if (state.isRatingsLoading()) {
+      <p class="feedback">Cargando reseñas…</p>
+    } @else if (state.ratingsError()) {
+      <p class="feedback err">{{ state.ratingsError() }}</p>
+    } @else if (state.ratings().length === 0) {
+      <p class="feedback">Este huésped no ha publicado reseñas.</p>
+    } @else {
+      <div class="reviews">
+        @for (r of state.ratings(); track r.id) {
+          <div class="review">
+            <div class="review-top">
+              <span class="arr-who">{{ r.unitName || 'Unidad' }}</span>
+              <span class="stars" [attr.aria-label]="r.rate + ' de 5'">
+                @for (on of stars(r.rate); track $index) {
+                  <ng-icon [name]="on ? 'bootstrapStarFill' : 'bootstrapStar'" size="12px" [class.on]="on" aria-hidden="true"></ng-icon>
+                }
+              </span>
+            </div>
+            @if (r.message) {
+              <p>{{ r.message }}</p>
+            }
+            <span class="arr-meta">{{ ratingDate(r) }}</span>
+          </div>
+        }
+      </div>
+      @if (state.hasMoreRatings()) {
+        <div class="more">
+          <app-button variant="secondary" size="small" [loading]="state.isLoadingMoreRatings()" (clicked)="state.loadMoreRatings()">
+            Ver más reseñas
+          </app-button>
+        </div>
+      }
+    }
+  </section>
+</div>

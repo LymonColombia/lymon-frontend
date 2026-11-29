@@ -1,0 +1,34 @@
+<article class="note-row" [class.pinned]="isPinned()" [class.fresh]="fresh()">
+  <div class="note-top">
+    <span class="ncat {{ category().cls }}">{{ category().label }}</span>
+    @if (isPinned()) {
+      <span class="pinned-tag">
+        <ng-icon name="bootstrapPinAngleFill" size="12px" aria-hidden="true"></ng-icon>
+        Fijada
+      </span>
+    }
+    @if (withActions()) {
+      <div class="note-acts">
+        <button
+          type="button"
+          class="iconbtn sm"
+          [class.on]="isPinned()"
+          [attr.aria-pressed]="isPinned()"
+          [attr.aria-label]="isPinned() ? 'Desfijar nota' : 'Fijar nota'"
+          [title]="isPinned() ? 'Desfijar' : 'Fijar'"
+          (click)="pin.emit()"
+        >
+          <ng-icon [name]="isPinned() ? 'bootstrapPinAngleFill' : 'bootstrapPinAngle'" size="14px" aria-hidden="true"></ng-icon>
+        </button>
+        <button type="button" class="iconbtn sm" aria-label="Editar nota" title="Editar" (click)="edit.emit()">
+          <ng-icon name="bootstrapPencil" size="14px" aria-hidden="true"></ng-icon>
+        </button>
+        <button type="button" class="iconbtn sm danger" aria-label="Eliminar nota" title="Eliminar" (click)="remove.emit()">
+          <ng-icon name="bootstrapTrash" size="14px" aria-hidden="true"></ng-icon>
+        </button>
+      </div>
+    }
+  </div>
+  <p>{{ note().note }}</p>
+  <span class="arr-meta">{{ meta() }}</span>
+</article>

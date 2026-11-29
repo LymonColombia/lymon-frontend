@@ -1,0 +1,72 @@
+<section class="card gp-head">
+  <div class="gp-contact">
+    <span>
+      <ng-icon name="bootstrapEnvelope" size="14px" aria-hidden="true"></ng-icon>
+      {{ state.guest()?.email || 'Sin correo' }}
+    </span>
+    <span [class.mono]="phone()">
+      <ng-icon name="bootstrapTelephone" size="14px" aria-hidden="true"></ng-icon>
+      {{ phone() || 'Sin teléfono' }}
+    </span>
+    @if (since()) {
+      <span>{{ since() }}</span>
+    }
+  </div>
+
+  <div class="tags" #tagsArea>
+    @for (tag of state.tags(); track tag) {
+      <span class="pchip tag">
+        {{ tagLabel(tag) }}
+        <button type="button" class="tag-x" [attr.aria-label]="'Quitar etiqueta ' + tagLabel(tag)" (click)="state.toggleTag(tag)">
+          <ng-icon name="bootstrapX" size="12px" aria-hidden="true"></ng-icon>
+        </button>
+      </span>
+    } @empty {
+      <span class="muted small">Sin etiquetas</span>
+    }
+    <button
+      #tagsTrigger
+      type="button"
+      class="linkbtn add-tag"
+      aria-haspopup="dialog"
+      [attr.aria-expanded]="isTagsOpen()"
+      (click)="toggleTags()"
+    >
+      <ng-icon name="bootstrapPlusLg" size="12px" aria-hidden="true"></ng-icon>
+      Editar etiquetas
+    </button>
+
+    @if (isTagsOpen()) {
+      <div class="tag-pop" role="dialog" aria-label="Etiquetas del huésped">
+        <label class="tag-search">
+          <ng-icon name="bootstrapSearch" size="14px" aria-hidden="true"></ng-icon>
+          <span class="sr-only">Buscar etiqueta</span>
+          <input #tagInput id="tag-search" type="search" placeholder="Buscar etiqueta" [value]="tagQuery()" (input)="tagQuery.set(tagInput.value)" />
+        </label>
+        <div class="tag-list">
+          @for (tag of shownTags(); track tag) {
+            <button type="button" class="tag-opt" [attr.aria-pressed]="isTagged(tag)" (click)="state.toggleTag(tag)">
+              {{ tagLabel(tag) }}
+              <ng-icon class="tick" [class.on]="isTagged(tag)" name="bootstrapCheck2" size="16px" aria-hidden="true"></ng-icon>
+            </button>
+          } @empty {
+            <p class="muted small empty">Sin resultados</p>
+          }
+        </div>
+        <div class="tag-count arr-meta">{{ state.tags().length }} de {{ allTags.length }} seleccionadas</div>
+      </div>
+    }
+  </div>
+
+  @if (state.stays().length > 0) {
+    <dl class="gp-stats" aria-label="Datos clave del huésped">
+      @for (stat of keyStats(); track stat.label) {
+        <div>
+          <dt>{{ stat.label }}</dt>
+          <dd>{{ stat.value }}</dd>
+          <span class="arr-meta">{{ stat.sub }}</span>
+        </div>
+      }
+    </dl>
+  }
+</section>

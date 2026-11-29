@@ -223,3 +223,28 @@ describe('CrmMapper.toGuestStats', () => {
     });
   });
 });
+
+describe('CrmMapper.toGuestNotes', () => {
+  const dto = {
+    id: 'n1',
+    guestId: 'g1',
+    note: 'Prefiere piso alto',
+    type: 'PREFERENCE',
+    status: 'is_pinned',
+    createdBy: 'u1',
+    createdAt: '2026-10-02T00:00:00.000Z',
+    updatedAt: '2026-10-02T00:00:00.000Z',
+  };
+
+  it('reads the "is_pinned" status the API sends as pinned', () => {
+    expect(CrmMapper.toGuestNotes([dto])[0].status).toBe('pinned');
+  });
+
+  it('keeps any other status as not pinned', () => {
+    expect(CrmMapper.toGuestNotes([{ ...dto, status: 'not_pinned' }])[0].status).toBe('not_pinned');
+  });
+
+  it('keeps who wrote the note instead of a fixed author', () => {
+    expect(CrmMapper.toGuestNotes([dto])[0].createdById).toBe('u1');
+  });
+});

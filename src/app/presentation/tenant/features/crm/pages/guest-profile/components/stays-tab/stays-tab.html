@@ -1,0 +1,35 @@
+<section class="card cardin d1">
+  @if (state.isBookingsLoading()) {
+    <p class="feedback">Cargando estadías…</p>
+  } @else if (state.bookingsError()) {
+    <p class="feedback err">{{ state.bookingsError() }}</p>
+  } @else if (rows().length === 0) {
+    <p class="feedback">Todavía no tiene estadías.</p>
+  } @else {
+    <div class="stays">
+      @for (row of rows(); track row.booking.id) {
+        <div class="stay" [class.cancelled]="row.booking.status === 'CANCELLED'">
+          <div class="stay-main">
+            <div class="arr-who">{{ row.place }}</div>
+            <div class="arr-meta facts">
+              <span>{{ row.dates }}</span>
+              <span>{{ row.nights }} {{ row.nights === 1 ? 'noche' : 'noches' }}</span>
+              <span>Reserva <span class="mono">{{ row.code }}</span></span>
+            </div>
+            <div class="arr-meta">Reservada el {{ row.booked }}</div>
+          </div>
+          <div class="stay-side">
+            <div class="pills">
+              @if (row.when) {
+                <span class="when">{{ row.when }}</span>
+              }
+              <span class="src-pill {{ row.source.cls }}">{{ row.source.label }}</span>
+              <span class="st {{ row.status.tone }}">{{ row.status.label }}</span>
+            </div>
+            <span class="mono total">{{ row.total }}</span>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</section>

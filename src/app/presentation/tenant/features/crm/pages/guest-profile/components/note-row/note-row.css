@@ -1,0 +1,109 @@
+:host {
+  display: block;
+}
+
+.note-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+:host(:first-child) .note-row {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.note-row p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.note-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.ncat {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  font: 600 11px/16px var(--font-sans);
+  letter-spacing: 0.03em;
+}
+
+.ncat.gen { background: var(--surface-sunken); color: var(--ink); }
+.ncat.pref { background: var(--info-soft); color: var(--info); }
+.ncat.beh { background: var(--warning-soft); color: var(--warning); }
+.ncat.inc { background: var(--danger-soft); color: var(--danger); }
+
+.pinned-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 600 11px/16px var(--font-sans);
+  color: var(--primary-text);
+}
+
+.note-acts {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.iconbtn.sm {
+  width: 30px;
+  height: 30px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-muted);
+}
+
+.iconbtn.sm:hover {
+  color: var(--ink);
+}
+
+.iconbtn.sm.on {
+  color: var(--primary-text);
+  background: var(--primary-soft);
+}
+
+.iconbtn.sm.danger:hover {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+/* the note just saved rises in with a brief tint, then settles */
+@keyframes note-in {
+  from { opacity: 0; transform: translateY(6px); background: var(--primary-soft); }
+  60% { opacity: 1; transform: none; background: var(--primary-soft); }
+  to { background: transparent; }
+}
+
+.note-row.fresh {
+  margin: 0 -12px;
+  padding-left: 12px;
+  padding-right: 12px;
+  border-radius: 14px;
+  animation: note-in 1.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.iconbtn.sm:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note-row.fresh {
+    animation: none;
+  }
+}

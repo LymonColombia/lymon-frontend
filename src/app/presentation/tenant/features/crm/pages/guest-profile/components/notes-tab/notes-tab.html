@@ -1,0 +1,133 @@
+<div class="stack">
+  <section class="card cardin d1">
+    <label for="note-text" class="fld-l">Nueva nota</label>
+    <textarea
+      #composer
+      id="note-text"
+      class="ta"
+      rows="3"
+      [attr.maxlength]="maxLength"
+      [placeholder]="placeholder()"
+      [value]="draft()"
+      (input)="onDraft(composer.value)"
+    ></textarea>
+    <div class="ta-meta">
+      @if (saveError()) {
+        <p class="feedback err" role="alert">{{ saveError() }}</p>
+      } @else if (saved()) {
+        <p class="feedback ok" role="status">Nota guardada. Quedó al inicio del historial.</p>
+      }
+      <span class="arr-meta count">{{ draft().length }}/{{ maxLength }}</span>
+    </div>
+    <div class="note-foot">
+      <div class="chips" role="radiogroup" aria-label="Tipo de nota">
+        @for (c of categories; track c.id) {
+          <button
+            type="button"
+            role="radio"
+            class="catpick {{ c.cls }}"
+            [class.on]="draftCategory() === c.id"
+            [attr.aria-checked]="draftCategory() === c.id"
+            (click)="draftCategory.set(c.id)"
+          >
+            {{ c.label }}
+          </button>
+        }
+      </div>
+      <app-button class="push" variant="primary" size="medium" [loading]="isSaving()" (clicked)="save()">Guardar nota</app-button>
+    </div>
+  </section>
+
+  <section class="card cardin d2">
+    <div class="card-h">
+      <h2 class="card-t">Historial de notas</h2>
+      <div class="chips" role="group" aria-label="Filtrar notas">
+        @for (c of filterChips(); track c.id) {
+          <button
+            type="button"
+            class="chip sm"
+            [class.on]="filter() === c.id"
+            [attr.aria-pressed]="filter() === c.id"
+            (click)="filter.set(c.id)"
+          >
+            {{ c.label }} <span class="chip-n">{{ c.count }}</span>
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (state.isNotesLoading() && state.notes().length === 0) {
+      <p class="feedback">Cargando notas…</p>
+    } @else if (shownNotes().length === 0) {
+      <p class="feedback">{{ filter() === 'all' ? 'Todavía no hay notas sobre este huésped.' : 'No hay notas de este tipo.' }}</p>
+    } @else {
+      <div class="notes">
+        @for (note of shownNotes(); track note.id) {
+          <app-note-row
+            [note]="note"
+            [withActions]="true"
+            [author]="state.authorOf(note)"
+            [fresh]="note.id === freshId()"
+            (pin)="state.togglePin(note)"
+            (edit)="openEdit(note)"
+            (remove)="openDelete(note)"
+          />
+        }
+      </div>
+    }
+  </section>
+</div>
+
+<!-- native <dialog>: the browser traps focus, makes the page behind inert and closes on Escape -->
+<app-ui-dialog heading="Editar nota" [open]="editing() !== null" (openChange)="$event || closeEdit()">
+  <div class="modal-body">
+    <div class="chips" role="radiogroup" aria-label="Tipo de nota">
+      @for (c of categories; track c.id) {
+        <button
+          type="button"
+          role="radio"
+          class="catpick {{ c.cls }}"
+          [class.on]="editCategory() === c.id"
+          [attr.aria-checked]="editCategory() === c.id"
+          (click)="editCategory.set(c.id)"
+        >
+          {{ c.label }}
+        </button>
+      }
+    </div>
+    <label for="note-edit" class="sr-only">Texto de la nota</label>
+    <textarea
+      #editBox
+      id="note-edit"
+      class="ta"
+      rows="5"
+      [attr.maxlength]="maxLength"
+      [value]="editText()"
+      (input)="onEditText(editBox.value)"
+    ></textarea>
+    <div class="ta-meta">
+      @if (editError()) {
+        <p class="feedback err" role="alert">{{ editError() }}</p>
+      }
+      <span class="arr-meta count">{{ editText().length }}/{{ maxLength }}</span>
+    </div>
+  </div>
+  <div dialogActions class="modal-foot">
+    <app-button variant="secondary" size="medium" (clicked)="closeEdit()">Cancelar</app-button>
+    <app-button variant="primary" size="medium" [loading]="isUpdating()" (clicked)="saveEdit()">Guardar</app-button>
+  </div>
+</app-ui-dialog>
+
+<app-ui-dialog heading="Eliminar nota" [open]="deleting() !== null" (openChange)="$event || closeDelete()">
+  <div class="modal-body">
+    <p class="preview">{{ deletePreview() }}</p>
+    <p class="feedback">Esta acción no se puede deshacer.</p>
+    @if (deleteError()) {
+      <p class="feedback err" role="alert">{{ deleteError() }}</p>
+    }
+  </div>
+  <div dialogActions class="modal-foot">
+    <app-button variant="secondary" size="medium" [disabled]="isDeleting()" (clicked)="closeDelete()">Cancelar</app-button>
+    <app-button variant="danger" size="medium" [loading]="isDeleting()" (clicked)="confirmDelete()">Eliminar</app-button>
+  </div>
+</app-ui-dialog>

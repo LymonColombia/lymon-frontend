@@ -1,367 +1,383 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  computed,
-  inject,
+  DestroyRef,
   OnInit,
+  computed,
+  effect,
+  inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router } from '@angular/router';
-import { CrmGuest, CrmGuestBooking, CrmGuestSortBy, CrmGuestSortDirection, CrmGuestStatus } from '@/domain/tenant/crm/crm-guest.model';
-import { GetCrmGuestBookingsUseCase } from '@/domain/tenant/crm/use-cases/get-crm-guest-bookings.use-case';
-import { GetCrmGuestsUseCase } from '@/domain/tenant/crm/use-cases/get-crm-guests.use-case';
-import { TenantPageLayoutComponent } from '@/presentation/tenant/layout/tenant-page-layout/tenant-page-layout';
-import { ButtonComponent } from '@/presentation/shared/components/button/button';
-import { InputComponent } from '@/presentation/shared/components/input/input';
-import {
-  SelectComponent,
-  SelectOption,
-} from '@/presentation/shared/components/select/select';
+import { ActivatedRoute, Params, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription, catchError, from, map, mergeMap, of } from 'rxjs';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { catchError, forkJoin, map, of } from 'rxjs';
 import {
-  bootstrapPeopleFill,
-  bootstrapPerson,
-  bootstrapEnvelope,
-  bootstrapTelephone,
+  bootstrapArrowDown,
+  bootstrapArrowDownUp,
+  bootstrapArrowUp,
   bootstrapChevronLeft,
   bootstrapChevronRight,
-  bootstrapArrowUp,
-  bootstrapArrowDown,
+  bootstrapSearch,
+  bootstrapXLg,
 } from '@ng-icons/bootstrap-icons';
 
-type SearchField = 'name' | 'email' | 'phone';
-type FilterIcon = 'user' | 'mail' | 'phone';
+import { CrmGuest, CrmGuestBooking } from '@/domain/tenant/crm/crm-guest.model';
+import { GetCrmGuestBookingsUseCase } from '@/domain/tenant/crm/use-cases/get-crm-guest-bookings.use-case';
+import { GetCrmGuestsUseCase } from '@/domain/tenant/crm/use-cases/get-crm-guests.use-case';
+import { ButtonComponent } from '@/presentation/shared/components/button/button';
+import { TenantPageLayoutComponent } from '@/presentation/tenant/layout/tenant-page-layout/tenant-page-layout';
+import { StayStatusComponent } from '@/presentation/tenant/features/crm/components/stay-status/stay-status';
+import {
+  StayStatus,
+  StayStatusKey,
+  formatPhone,
+  formatStayRange,
+  initials,
+  referenceStay,
+  stayPlace,
+  stayProximity,
+  stayStatus,
+  staysOf,
+} from '@/presentation/tenant/features/crm/guest-stays';
+import { GUEST_TAGS, tagLabel } from '@/presentation/tenant/features/crm/guest-tags';
+import { GuestProfileNavState } from '@/presentation/tenant/features/crm/guest-profile-nav';
+import { PropertyScopeService } from '@/presentation/tenant/services/property-scope.service';
 
-interface FilterOption {
-  key: SearchField;
-  label: string;
-  icon: FilterIcon;
+type StatusFilter = 'all' | Exclude<StayStatusKey, 'none'>;
+type SortKey = 'name' | 'stays' | 'recent';
+type SortDir = 1 | -1;
+type ListedGuest = CrmGuest & { id: string };
+
+interface GuestRow {
+  guest: ListedGuest;
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  initials: string;
+  tags: string[];
+  /** False until the guest's bookings have arrived; the stay cells shimmer meanwhile. */
+  loaded: boolean;
+  /** Properties the guest has booked, for the topbar's property scope. */
+  propertyIds: ReadonlySet<string>;
+  stays: number;
+  status: StayStatus;
+  reference: CrmGuestBooking | null;
+  proximity: number;
+  haystack: string;
 }
+
+const PAGE_SIZE = 12;
+const VISIBLE_TAGS = 2;
+/** Bookings are fetched per guest; a few at a time keeps the API and the browser calm. */
+const BOOKINGS_CONCURRENCY = 4;
+const GUESTS_ROUTE = '/admin/crm/guests';
+
+const STATUS_CHIPS: { key: StatusFilter; label: string }[] = [
+  { key: 'all', label: 'Todos' },
+  { key: 'in', label: 'Hospedados' },
+  { key: 'soon', label: 'Por llegar' },
+  { key: 'past', label: 'Anteriores' },
+];
+const STATUS_KEYS = new Set<string>(STATUS_CHIPS.map((c) => c.key));
+const SORT_KEYS = new Set<string>(['name', 'stays', 'recent']);
+const DEFAULT_SORT: SortKey = 'recent';
+
+const LOADING_STATUS: StayStatus = { key: 'none', label: 'Cargando', tone: 'off' };
 
 @Component({
   selector: 'app-guests-crm',
+  standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TenantPageLayoutComponent, ButtonComponent, InputComponent, SelectComponent, NgIcon],
+  imports: [TenantPageLayoutComponent, ButtonComponent, NgIcon, StayStatusComponent],
   providers: [
     provideIcons({
-      bootstrapPeopleFill,
-      bootstrapPerson,
-      bootstrapEnvelope,
-      bootstrapTelephone,
+      bootstrapArrowDown,
+      bootstrapArrowDownUp,
+      bootstrapArrowUp,
       bootstrapChevronLeft,
       bootstrapChevronRight,
-      bootstrapArrowUp,
-      bootstrapArrowDown,
+      bootstrapSearch,
+      bootstrapXLg,
     }),
   ],
   templateUrl: './guests-crm.html',
-  styleUrl: './guests-crm.css',
+  styleUrls: ['../../styles/crm-ui.css', './guests-crm.css'],
 })
 export class GuestsCrmComponent implements OnInit {
   private readonly getCrmGuestsUseCase = inject(GetCrmGuestsUseCase);
   private readonly getCrmGuestBookingsUseCase = inject(GetCrmGuestBookingsUseCase);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly scope = inject(PropertyScopeService);
+
+  readonly tags = GUEST_TAGS;
+  readonly tagLabel = tagLabel;
+  readonly visibleTags = VISIBLE_TAGS;
+  readonly skeletonRows = Array.from({ length: 6 }, (_, i) => i);
 
   readonly isLoading = signal(true);
   readonly errorMessage = signal<string | null>(null);
-  readonly latestReservationDatesByGuestId = signal<Record<string, string | null>>({});
-  readonly searchField = signal<SearchField>('name');
-  readonly searchTerm = signal('');
-  readonly currentPage = signal(1);
-  readonly pageSize = 5;
-  readonly sortBy = signal<CrmGuestSortBy>('createdAt');
-  readonly sortDirection = signal<CrmGuestSortDirection>('desc');
+  readonly rows = signal<GuestRow[]>([]);
 
-  readonly sortColumns: CrmGuestSortBy[] = ['createdAt', 'fullName', 'status'];
-  readonly sortLabels: Record<CrmGuestSortBy, string> = {
-    createdAt: 'Fecha registro',
-    fullName: 'Nombre',
-    status: 'Estado',
-  };
+  readonly query = signal('');
+  readonly statusFilter = signal<StatusFilter>('all');
+  readonly activeTags = signal<ReadonlySet<string>>(new Set());
+  readonly sortKey = signal<SortKey>(DEFAULT_SORT);
+  readonly sortDir = signal<SortDir>(1);
+  readonly page = signal(0);
 
-  readonly filterOptions: FilterOption[] = [
-    { key: 'name', label: 'Nombre', icon: 'user' },
-    { key: 'email', label: 'Correo electrónico', icon: 'mail' },
-    { key: 'phone', label: 'Teléfono', icon: 'phone' },
-  ];
-  readonly selectOptions: SelectOption[] = this.filterOptions.map((option) => ({
-    value: option.key,
-    label: option.label,
+  private loadSub?: Subscription;
+
+  /** "Mostrando: …" names what the topbar's property scope actually filters to. */
+  readonly scopeLine = computed(() => `Mostrando: ${this.scope.selected()?.name ?? 'todas las propiedades'}`);
+
+  /** Guests who booked the property chosen in the topbar; every guest when none is chosen. */
+  readonly scopedRows = computed(() => {
+    const propertyId = this.scope.selectedId();
+    return propertyId ? this.rows().filter((r) => r.propertyIds.has(propertyId)) : this.rows();
+  });
+
+  readonly statusChips = computed(() => {
+    const rows = this.scopedRows();
+    return STATUS_CHIPS.map((chip) => ({
+      ...chip,
+      count: chip.key === 'all' ? rows.length : rows.filter((r) => r.status.key === chip.key).length,
+    }));
+  });
+
+  readonly filteredRows = computed(() => {
+    const q = this.query().trim().toLowerCase();
+    const status = this.statusFilter();
+    const tags = this.activeTags();
+    const dir = this.sortDir();
+    const key = this.sortKey();
+
+    return this.scopedRows()
+      .filter((r) => status === 'all' || r.status.key === status)
+      .filter((r) => tags.size === 0 || r.tags.some((t) => tags.has(t)))
+      .filter((r) => !q || r.haystack.includes(q))
+      .sort((a, b) => {
+        const byName = a.name.localeCompare(b.name, 'es');
+        if (key === 'name') return dir * byName;
+        if (key === 'stays') return dir * (a.stays - b.stays) || byName;
+        return dir * (a.proximity - b.proximity) || byName;
+      });
+  });
+
+  readonly pageCount = computed(() => Math.max(1, Math.ceil(this.filteredRows().length / PAGE_SIZE)));
+  readonly currentPage = computed(() => Math.min(this.page(), this.pageCount() - 1));
+  readonly pageRows = computed(() => {
+    const start = this.currentPage() * PAGE_SIZE;
+    return this.filteredRows().slice(start, start + PAGE_SIZE);
+  });
+  readonly pageLine = computed(() => {
+    const total = this.filteredRows().length;
+    if (!total) return '';
+    const start = this.currentPage() * PAGE_SIZE;
+    return `${start + 1}–${Math.min(total, start + PAGE_SIZE)} de ${total}`;
+  });
+  readonly hasFilters = computed(
+    () =>
+      !!this.query().trim() ||
+      this.statusFilter() !== 'all' ||
+      this.activeTags().size > 0 ||
+      this.scope.selectedId() !== null,
+  );
+
+  /** The list's state as URL params; defaults are left out so a clean list has a clean URL. */
+  readonly queryParams = computed<Params>(() => ({
+    q: this.query().trim() || null,
+    estado: this.statusFilter() === 'all' ? null : this.statusFilter(),
+    etiquetas: this.activeTags().size ? [...this.activeTags()].join(',') : null,
+    orden: this.sortKey() === DEFAULT_SORT && this.sortDir() === 1 ? null : `${this.sortKey()}-${this.sortDir() === 1 ? 'asc' : 'desc'}`,
+    pagina: this.currentPage() > 0 ? this.currentPage() + 1 : null,
   }));
-  readonly statusSelectOptions: SelectOption[] = [
-    { value: 'all', label: 'Todos los estados' },
-    { value: 'active', label: 'Activo' },
-    { value: 'blocked', label: 'Bloqueado' },
-    { value: 'archived', label: 'Archivado' },
-  ];
 
-  readonly guests = signal<CrmGuest[]>([]);
-  readonly statusFilter = signal<CrmGuestStatus | 'all'>('all');
-  readonly activeTags = signal<string[]>([]);
+  constructor() {
+    // filters, sort and page live in the URL: back, reload and shared links keep them
+    effect(() => {
+      const queryParams = this.queryParams();
+      untracked(() => {
+        void this.router.navigate([], { relativeTo: this.route, queryParams, replaceUrl: true });
+      });
+    });
+  }
 
   ngOnInit(): void {
+    this.readUrl(this.route.snapshot.queryParamMap.get.bind(this.route.snapshot.queryParamMap));
     this.loadGuests();
   }
 
-  readonly availableTags = [
-    'vip',
-    'family',
-    'honeymoon',
-    'business',
-    'regular',
-    'pet friendly',
-    'accessibility needs',
-    'loyalty member',
-    'early check-in',
-    'late checkout',
-  ];
-
-  readonly tagLabels: Record<string, string> = {
-    'vip': 'VIP',
-    'family': 'Familia',
-    'honeymoon': 'Luna de miel',
-    'business': 'Negocios',
-    'regular': 'Regular',
-    'pet friendly': 'Mascotas',
-    'accessibility needs': 'Necesidades de accesibilidad',
-    'loyalty member': 'Miembro de fidelidad',
-    'early check-in': 'Check-in temprano',
-    'late checkout': 'Check-out tardío',
-  };
-
-  readonly filteredGuests = computed(() => {
-    const term = this.searchTerm().trim().toLowerCase();
-    const field = this.searchField();
-    const status = this.statusFilter();
-    const tags = this.activeTags();
-
-    return this.guests().filter((guest) => {
-      if (term && !guest[field].toLowerCase().includes(term)) return false;
-      if (status !== 'all' && guest.status !== status) return false;
-      if (tags.length > 0 && !tags.every((tag) => guest.tags?.includes(tag))) return false;
-      return true;
-    });
-  });
-
-  readonly totalPages = computed(() =>
-    Math.max(1, Math.ceil(this.filteredGuests().length / this.pageSize)),
-  );
-
-  readonly pageNumbers = computed(() =>
-    Array.from({ length: this.totalPages() }, (_, index) => index + 1),
-  );
-
-  readonly selectedFilterOption = computed(
-    () =>
-      this.filterOptions.find((option) => option.key === this.searchField()) ??
-      this.filterOptions[0],
-  );
-
-  readonly searchPlaceholder = computed(() => {
-    const option = this.selectedFilterOption();
-    return `Buscar por ${option.label.toLowerCase()}...`;
-  });
-
-  readonly paginatedGuests = computed(() => {
-    const page = this.currentPage();
-    const start = (page - 1) * this.pageSize;
-    return this.filteredGuests().slice(start, start + this.pageSize);
-  });
-
-  selectSearchField(field: SearchField | string | number | null): void {
-    if (field !== 'name' && field !== 'email' && field !== 'phone') {
-      return;
-    }
-
-    this.searchField.set(field);
-    this.currentPage.set(1);
+  onQuery(value: string): void {
+    this.query.set(value);
+    this.page.set(0);
   }
 
-  onSearchTermChange(value: string): void {
-    this.searchTerm.set(value);
-    this.currentPage.set(1);
+  clearQuery(input: HTMLInputElement): void {
+    this.onQuery('');
+    input.focus();
   }
 
-  onStatusFilterChange(value: string | number | null): void {
-    const status = value as CrmGuestStatus | 'all';
-    this.statusFilter.set(status);
-    this.currentPage.set(1);
+  setStatus(key: StatusFilter): void {
+    this.statusFilter.set(key);
+    this.page.set(0);
   }
 
   toggleTag(tag: string): void {
-    const current = this.activeTags();
-    if (current.includes(tag)) {
-      this.activeTags.set(current.filter((t) => t !== tag));
+    this.activeTags.update((current) => {
+      const next = new Set(current);
+      if (next.has(tag)) next.delete(tag);
+      else next.add(tag);
+      return next;
+    });
+    this.page.set(0);
+  }
+
+  isTagOn(tag: string): boolean {
+    return this.activeTags().has(tag);
+  }
+
+  sortBy(key: SortKey): void {
+    if (this.sortKey() === key) {
+      this.sortDir.update((d) => (d === 1 ? -1 : 1));
     } else {
-      this.activeTags.set([...current, tag]);
+      this.sortKey.set(key);
+      // more stays first reads better; names and dates start from the top
+      this.sortDir.set(key === 'stays' ? -1 : 1);
     }
-    this.currentPage.set(1);
+    this.page.set(0);
   }
 
-  clearTags(): void {
-    this.activeTags.set([]);
-    this.currentPage.set(1);
+  ariaSort(key: SortKey): 'ascending' | 'descending' | 'none' {
+    if (this.sortKey() !== key) return 'none';
+    return this.sortDir() === 1 ? 'ascending' : 'descending';
   }
 
-  isTagActive(tag: string): boolean {
-    return this.activeTags().includes(tag);
+  sortIcon(key: SortKey): string {
+    if (this.sortKey() !== key) return 'bootstrapArrowDownUp';
+    return this.sortDir() === 1 ? 'bootstrapArrowUp' : 'bootstrapArrowDown';
   }
 
-  formatPhone(phone: string): string {
-    if (!phone.startsWith('+') || phone.includes(' ')) {
-      return phone;
-    }
-
-    const digits = phone.slice(1);
-    if (digits.length <= 10) {
-      return phone;
-    }
-
-    const countryCode = digits.slice(0, digits.length - 10);
-    const localNumber = digits.slice(-10);
-    return `+${countryCode} ${localNumber}`;
+  clearFilters(): void {
+    this.scope.select(null);
+    this.query.set('');
+    this.statusFilter.set('all');
+    this.activeTags.set(new Set());
+    this.page.set(0);
   }
 
-  getLatestReservationLabel(guest: CrmGuest): string {
-    const guestId = this.getGuestRouteId(guest);
-    if (!guestId) {
-      return 'N/A';
-    }
-
-    const latestReservationDate = this.latestReservationDatesByGuestId()[guestId];
-    return latestReservationDate ? this.formatDateLabel(latestReservationDate) : 'N/A';
+  prevPage(): void {
+    this.page.set(Math.max(0, this.currentPage() - 1));
   }
 
-  goToPage(page: number): void {
-    if (page < 1 || page > this.totalPages()) {
-      return;
-    }
-    this.currentPage.set(page);
+  nextPage(): void {
+    this.page.set(Math.min(this.pageCount() - 1, this.currentPage() + 1));
   }
 
-  goToPreviousPage(): void {
-    this.goToPage(this.currentPage() - 1);
-  }
-
-  goToNextPage(): void {
-    this.goToPage(this.currentPage() + 1);
-  }
-
-  setSort(column: CrmGuestSortBy): void {
-    if (this.sortBy() === column) return;
-    this.sortBy.set(column);
-    this.sortDirection.set('desc');
-    this.currentPage.set(1);
+  retry(): void {
     this.loadGuests();
   }
 
-  toggleSortDirection(): void {
-    this.sortDirection.set(this.sortDirection() === 'asc' ? 'desc' : 'asc');
-    this.currentPage.set(1);
-    this.loadGuests();
+  /** Opens the profile handing over the guest (saves a refetch) and the filters (for the way back). */
+  openGuest(row: GuestRow): void {
+    const state: GuestProfileNavState = { guest: row.guest, listQuery: this.queryParams() };
+    void this.router.navigate([GUESTS_ROUTE, row.id], { state });
   }
 
-  navigateToFullProfile(guest: CrmGuest): void {
-    const guestId = this.getGuestRouteId(guest);
-    if (!guestId) return;
-    void this.router.navigate(['/admin/crm/guests', guestId]);
+  stayRange(stay: CrmGuestBooking): string {
+    return formatStayRange(stay);
   }
 
-  private getGuestRouteId(guest: CrmGuest | null): string | null {
-    return guest?.id?.trim() || null;
+  stayPlace(stay: CrmGuestBooking): string {
+    return stayPlace(stay);
   }
 
-  private formatDateLabel(value: string, withTime = false): string {
-    if (!value) {
-      return 'Sin fecha';
+  /** Reads the list's state from the URL, ignoring anything it does not recognise. */
+  private readUrl(get: (key: string) => string | null): void {
+    this.query.set(get('q') ?? '');
+    const status = get('estado');
+    if (status && STATUS_KEYS.has(status)) this.statusFilter.set(status as StatusFilter);
+    const tags = (get('etiquetas') ?? '').split(',').filter((t) => GUEST_TAGS.includes(t));
+    this.activeTags.set(new Set(tags));
+    const [key, dir] = (get('orden') ?? '').split('-');
+    if (SORT_KEYS.has(key)) {
+      this.sortKey.set(key as SortKey);
+      this.sortDir.set(dir === 'desc' ? -1 : 1);
     }
-
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-      return 'Sin fecha';
-    }
-
-    return new Intl.DateTimeFormat('es-ES', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
-    })
-      .format(date)
-      .replace('.', '');
+    const page = Number(get('pagina'));
+    if (Number.isInteger(page) && page > 1) this.page.set(page - 1);
   }
 
   private loadGuests(): void {
+    this.loadSub?.unsubscribe();
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
-    this.getCrmGuestsUseCase.execute({ sortBy: this.sortBy(), sortDirection: this.sortDirection() }).subscribe({
-      next: (guests) => {
-        this.guests.set(guests);
-        this.loadLatestReservationDates(guests);
-        this.isLoading.set(false);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.isLoading.set(false);
-        if (error.status === 401) {
-          this.errorMessage.set('Tu sesión expiró. Inicia sesión nuevamente.');
-        } else if (error.status === 403) {
-          this.errorMessage.set('No tienes permisos para ver los huéspedes.');
-        } else {
-          this.errorMessage.set('No se pudo cargar la lista de huéspedes. Inténtalo de nuevo.');
-        }
-      },
-    });
-  }
-
-  private loadLatestReservationDates(guests: CrmGuest[]): void {
-    const guestsWithIds = guests.filter((guest) => this.getGuestRouteId(guest));
-    if (guestsWithIds.length === 0) {
-      this.latestReservationDatesByGuestId.set({});
-      return;
-    }
-
-    forkJoin(
-      guestsWithIds.map((guest) => {
-        const guestId = this.getGuestRouteId(guest)!;
-        return this.getCrmGuestBookingsUseCase.execute(guestId).pipe(
-          map((bookings) => ({
-            guestId,
-            latestReservationDate: this.getLatestReservationDate(bookings),
-          })),
-          catchError(() =>
-            of({
-              guestId,
-              latestReservationDate: null,
-            }),
-          ),
-        );
-      }),
-    ).subscribe((results) => {
-      const latestDates = results.reduce<Record<string, string | null>>((guestDateMap, result) => {
-        guestDateMap[result.guestId] = result.latestReservationDate;
-        return guestDateMap;
-      }, {});
-
-      this.latestReservationDatesByGuestId.set(latestDates);
-    });
-  }
-
-  private getLatestReservationDate(bookings: CrmGuestBooking[]): string | null {
-    const bookingDates = bookings
-      .map((booking) => booking.createdAt)
-      .filter((date) => {
-        return Boolean(date) && !Number.isNaN(new Date(date).getTime());
+    this.loadSub = this.getCrmGuestsUseCase
+      .execute()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (guests) => {
+          const listed = guests.filter((g): g is ListedGuest => !!g.id?.trim());
+          // the guests show at once; each one's stays fill in as its bookings arrive
+          this.rows.set(listed.map((g) => this.toRow(g, null)));
+          this.isLoading.set(false);
+          this.loadBookings(listed);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.isLoading.set(false);
+          this.errorMessage.set(this.errorText(error.status));
+        },
       });
+  }
 
-    if (bookingDates.length === 0) {
-      return null;
-    }
+  // shortcut: one bookings request per guest; switch to a batch endpoint when the API offers one.
+  private loadBookings(guests: ListedGuest[]): void {
+    from(guests)
+      .pipe(
+        mergeMap(
+          (guest) =>
+            this.getCrmGuestBookingsUseCase.execute(guest.id).pipe(
+              // a guest whose bookings fail still shows, just without stays
+              catchError(() => of<CrmGuestBooking[]>([])),
+              map((bookings) => this.toRow(guest, bookings)),
+            ),
+          BOOKINGS_CONCURRENCY,
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((row) => this.rows.update((rows) => rows.map((r) => (r.id === row.id ? row : r))));
+  }
 
-    return bookingDates.reduce((latest, current) =>
-      new Date(current).getTime() > new Date(latest).getTime() ? current : latest,
-    );
+  private toRow(guest: ListedGuest, bookings: CrmGuestBooking[] | null): GuestRow {
+    const phone = formatPhone(guest.phone ?? '');
+    const list = bookings ?? [];
+    return {
+      guest,
+      id: guest.id,
+      name: guest.name,
+      email: guest.email,
+      phone,
+      initials: initials(guest.name),
+      tags: (guest.tags ?? []).filter((t) => t.trim()),
+      loaded: bookings !== null,
+      propertyIds: new Set(list.map((b) => b.propertyId)),
+      stays: staysOf(list).length,
+      status: bookings ? stayStatus(list) : LOADING_STATUS,
+      reference: referenceStay(list),
+      proximity: stayProximity(list),
+      haystack: `${guest.name} ${guest.email} ${guest.phone} ${phone}`.toLowerCase(),
+    };
+  }
+
+  private errorText(status: number): string {
+    if (status === 401) return 'Tu sesión expiró. Inicia sesión nuevamente.';
+    if (status === 403) return 'No tienes permisos para ver los huéspedes.';
+    return 'No se pudo cargar la lista de huéspedes.';
   }
 }
