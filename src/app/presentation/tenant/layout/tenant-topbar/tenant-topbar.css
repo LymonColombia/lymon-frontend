@@ -1,0 +1,364 @@
+:host {
+  display: block;
+  min-width: 0;
+  font-family: var(--font-sans);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  /* same column as the views: their side padding and max width, minus main's scrollbar (--main-sbw) */
+  --top-gutter: max(
+    0px,
+    (100% - var(--main-sbw, 0px) - var(--page-pad-left) - var(--page-pad-right) - var(--page-max-width)) / 2
+  );
+  padding: 24px calc(var(--page-pad-right) + var(--main-sbw, 0px) + var(--top-gutter)) 20px
+    calc(var(--page-pad-left) + var(--top-gutter));
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.crumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font: 500 13px/18px var(--font-sans);
+  color: var(--ink-muted);
+}
+
+.crumb .sep {
+  color: var(--line-strong);
+}
+
+.crumb .now {
+  color: var(--ink);
+}
+
+.iconbtn {
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background: var(--surface-raised);
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  cursor: pointer;
+  position: relative;
+  transition: background-color 0.2s;
+}
+
+.iconbtn:hover {
+  background: var(--surface-sunken);
+}
+
+.menu-btn {
+  display: none;
+}
+
+.search {
+  flex: 0 1 320px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 8px 0 16px;
+  border-radius: 9999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-raised);
+  color: var(--ink-muted);
+  box-sizing: border-box;
+  margin: 0;
+  /* the border (the focus ring) changes at once; only the soft halo eases in and out */
+  transition: box-shadow 0.25s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.search:focus-within {
+  border-color: var(--primary-text);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.search-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  cursor: text;
+}
+
+.search-field ng-icon {
+  transition: color 0.2s ease-out;
+}
+
+.search:focus-within .search-field ng-icon {
+  color: var(--primary-text);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font: 400 14px/20px var(--font-sans);
+  color: var(--ink);
+  outline: none;
+  transition: opacity 0.16s ease-out, transform 0.16s ease-out;
+}
+
+.search input::placeholder {
+  color: var(--ink-muted);
+}
+
+.search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+/* Clearing: the typed text slides out before it empties */
+.search input.clearing {
+  opacity: 0;
+  transform: translateX(-6px);
+}
+
+.search-clear {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.6) rotate(-90deg);
+  visibility: hidden;
+  transition:
+    opacity 0.18s ease-out,
+    transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1),
+    background-color 0.15s,
+    color 0.15s,
+    visibility 0s 0.25s;
+}
+
+.search.has-value .search-clear {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.search-clear:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+
+.search-clear:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Theme toggle: the sun sets, the moon rises */
+.theme-btn {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background: var(--surface-raised);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.15s ease-out, border-color 0.15s ease-out;
+}
+
+.theme-btn:hover {
+  background: var(--surface-sunken);
+}
+
+.theme-btn ng-icon {
+  position: absolute;
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.2s ease-out;
+}
+
+.theme-btn .moon {
+  transform: translateY(22px) rotate(-60deg);
+  opacity: 0;
+}
+
+.theme-btn.dark .sun {
+  transform: translateY(-22px) rotate(60deg);
+  opacity: 0;
+}
+
+.theme-btn.dark .moon {
+  transform: none;
+  opacity: 1;
+  color: var(--primary);
+}
+
+/* Property scope */
+.scope {
+  position: relative;
+  flex: none;
+}
+
+.scope-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 16px 0 8px;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: 600 14px/20px var(--font-sans);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.scope-btn:hover {
+  background: var(--surface-sunken);
+}
+
+.scope-label {
+  display: inline-block;
+  overflow: hidden;
+  transition: width 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.scope-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.scope-ic {
+  display: grid;
+  place-items: center;
+  padding-left: 8px;
+  color: var(--primary-text);
+  flex: none;
+}
+
+/* Loading: a bar where the name goes, with light sweeping across it */
+.scope-btn.loading {
+  cursor: progress;
+}
+
+.scope-skel {
+  display: block;
+  width: 132px;
+  height: 12px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--surface-sunken) 25%, var(--line) 50%, var(--surface-sunken) 75%);
+  background-size: 200% 100%;
+  animation: scope-shimmer 1.2s ease-in-out infinite;
+}
+
+.scope-btn.loading .scope-ic,
+.scope-btn.loading .scope-chev {
+  opacity: 0.5;
+}
+
+@keyframes scope-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+.scope-chev {
+  transition: transform 0.25s cubic-bezier(0.3, 0.8, 0.25, 1);
+}
+
+.scope-btn[aria-expanded='true'] .scope-chev {
+  transform: rotate(180deg);
+}
+
+.scope-n {
+  font: 500 12px/16px var(--font-mono);
+  color: var(--ink-muted);
+}
+
+.opt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sub-t {
+  display: block;
+  font: 400 12px/16px var(--font-sans);
+  color: var(--ink-muted);
+}
+
+.tick {
+  margin-left: auto;
+  flex: none;
+  color: var(--primary-text);
+}
+
+.scope-sep {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--line);
+}
+
+.iconbtn:focus-visible,
+.theme-btn:focus-visible,
+.scope-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* pressed: controls sink a touch under the pointer */
+.iconbtn:active,
+.theme-btn:active,
+.scope-btn:active:not(:disabled),
+.search-clear:active {
+  transform: scale(0.96);
+}
+
+@media (max-width: 900px) {
+  .menu-btn {
+    display: grid;
+  }
+
+  .top {
+    padding-top: 16px;
+    padding-bottom: 16px;
+  }
+
+  .hide-md {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scope-skel {
+    animation: none;
+  }
+
+  .theme-btn,
+  .theme-btn ng-icon,
+  .scope-label,
+  .scope-chev,
+  .search,
+  .search input,
+  .search-clear,
+  .search-field ng-icon {
+    transition: none;
+  }
+}

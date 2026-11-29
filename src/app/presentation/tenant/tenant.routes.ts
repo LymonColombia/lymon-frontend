@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { PROPERTY_SCOPE_ROUTE_DATA } from '@/presentation/tenant/services/property-scope.service';
 import { adminGuard } from '@/infrastructure/tenant/guards/admin.guard';
 import { adminPublicGuard } from '@/infrastructure/tenant/guards/admin-public.guard';
 import { TenantShellComponent } from '@/presentation/tenant/layout/tenant-shell/tenant-shell';
@@ -73,7 +74,8 @@ export const tenantRoutes: Routes = [
       { path: 'staff', component: StaffManagementComponent },
       { path: 'staff/new', component: RegisterEmployeeComponent },
       { path: 'shifts', component: StaffShiftComponent },
-      { path: 'crm/guests', component: GuestsCrmComponent },
+      // filters by the property chosen in the topbar, which shows its scope pill only here
+      { path: 'crm/guests', component: GuestsCrmComponent, data: { [PROPERTY_SCOPE_ROUTE_DATA]: true } },
       { path: 'crm/guests/:guestId', component: GuestProfileComponent },
       { path: 'incidents', component: IncidentReportListComponent },
       { path: 'incidents/new', component: CreateIncidentReportComponent },

@@ -2,91 +2,80 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  computed,
-  inject,
   ElementRef,
   OnInit,
+  computed,
+  inject,
+  input,
+  output,
   signal,
-  ViewChild,
+  viewChild,
 } from '@angular/core';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { filter } from 'rxjs';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { filter, map } from 'rxjs';
 import { NgIconComponent, provideIcons } from '@ng-icons/core';
-import { ROOM_LABELS } from '@/domain/shared/property/room.constants';
 import {
-  bootstrapBarChartFill,
+  bootstrapBarChart,
   bootstrapCalendar,
-  bootstrapCurrencyDollar,
-  bootstrapEnvelopeAt,
+  bootstrapChevronDoubleRight,
+  bootstrapChevronDown,
   bootstrapGrid,
-  bootstrapHouseDoor,
-  bootstrapHouseFill,
-  bootstrapInfoCircle,
-  bootstrapLayoutSidebar,
   bootstrapPeople,
-  bootstrapPersonAdd,
-  bootstrapPersonGear,
-  bootstrapStar,
   bootstrapThreeDotsVertical,
-  bootstrapArchive,
-  bootstrapClockHistory,
-  bootstrapCalendar2Check
 } from '@ng-icons/bootstrap-icons';
 
 import { GetTenantProfileUseCase } from '@/domain/tenant/tenant/use-cases/get-tenant-profile.use-case';
 import { TokenService } from '@/infrastructure/tenant/services/token.service';
 import { UserSessionService } from '@/infrastructure/tenant/services/user-session.service';
 import { ButtonComponent } from '@/presentation/shared/components/button/button';
-import { ModalComponent } from '@/presentation/shared/components/modal/modal';
+import { UiDialogComponent } from '@/presentation/shared/ui/ui-dialog/ui-dialog';
+import { UiMenuComponent } from '@/presentation/shared/ui/ui-menu/ui-menu';
+import { UiMenuItemComponent } from '@/presentation/shared/ui/ui-menu/ui-menu-item';
+import {
+  NAV_DIVISIONS,
+  NAV_HOME,
+  NAV_ICONS,
+  PLANS_ROUTE,
+  SETTINGS_ROUTE,
+  findNavDivision,
+} from '@/presentation/tenant/layout/tenant-nav.constants';
 
-interface MenuItem {
-  icon: string;
-  label: string;
-  route: string;
-}
-
+/** How long the logo bars take to pinch and spring back when the rail expands. */
+const LOGO_KICK_MS = 650;
+const LOGO_BARS = [
+  { x: 27, y: 6, w: 10 },
+  { x: 16, y: 17, w: 32 },
+  { x: 12, y: 28, w: 40 },
+  { x: 16, y: 39, w: 32 },
+  { x: 27, y: 50, w: 10 },
+];
 
 @Component({
   selector: 'app-sidebar',
   standalone: true,
-  imports: [RouterModule, NgIconComponent, ModalComponent, ButtonComponent],
+  imports: [RouterModule, NgIconComponent, ButtonComponent, UiDialogComponent, UiMenuComponent, UiMenuItemComponent],
   templateUrl: './sidebar.html',
   styleUrl: './sidebar.css',
   providers: [
     provideIcons({
-      bootstrapBarChartFill,
+      bootstrapBarChart,
       bootstrapCalendar,
-      bootstrapCurrencyDollar,
-      bootstrapEnvelopeAt,
+      bootstrapChevronDoubleRight,
+      bootstrapChevronDown,
       bootstrapGrid,
-      bootstrapHouseDoor,
-      bootstrapHouseFill,
-      bootstrapInfoCircle,
-      bootstrapLayoutSidebar,
       bootstrapPeople,
-      bootstrapPersonAdd,
-      bootstrapPersonGear,
-      bootstrapStar,
       bootstrapThreeDotsVertical,
-      bootstrapArchive,
-      bootstrapClockHistory,
-      bootstrapCalendar2Check
     }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    '[class.sidebar-host--expanded]': 'isExpanded()',
-    '[class.sidebar-host--ready]': 'transitionsReady()',
     '(document:click)': 'onDocumentClick($event)',
     '(document:keydown.escape)': 'onEscapeKey()',
   },
 })
 export class SidebarComponent implements OnInit {
-  @ViewChild('profileMenuContainer', { read: ElementRef })
-  private readonly profileMenuContainer?: ElementRef<HTMLElement>;
-  @ViewChild('profileContainer', { read: ElementRef })
-  private readonly profileContainer?: ElementRef<HTMLElement>;
+  private readonly rail = viewChild<ElementRef<HTMLElement>>('rail');
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly getTenantProfileUseCase = inject(GetTenantProfileUseCase);
@@ -94,81 +83,77 @@ export class SidebarComponent implements OnInit {
   private readonly tokenService = inject(TokenService);
   private readonly router = inject(Router);
 
+  /** Open state of the slide-in rail on small screens, owned by the shell. */
+  readonly mobileOpen = input(false);
+  readonly closeMobile = output<void>();
+
+  readonly home = NAV_HOME;
+  readonly homeIcon = NAV_ICONS.home;
+  readonly divisions = NAV_DIVISIONS;
+  readonly logoBars = LOGO_BARS;
+
   readonly isExpanded = signal(false);
-  readonly transitionsReady = signal(false);
+  readonly logoKick = signal(false);
+  readonly openDivisions = signal<Record<string, boolean>>(
+    Object.fromEntries(NAV_DIVISIONS.map((d) => [d.id, true])),
+  );
   readonly tenantName = signal('');
   readonly tenantEmail = signal('');
-
   readonly isProfileMenuOpen = signal(false);
   readonly isLogoutConfirmOpen = signal(false);
 
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  readonly currentDivisionId = computed(() => findNavDivision(this.url())?.id ?? null);
+  readonly toggleLabel = computed(() => (this.isExpanded() ? 'Contraer menú' : 'Expandir menú'));
+
   readonly tenantNameDisplay = computed(() => this.tenantName().trim() || '—');
   readonly tenantEmailDisplay = computed(() => this.tenantEmail().trim() || '—');
-
   readonly tenantInitials = computed(() => {
-    const name = this.tenantName().trim();
-    if (!name) return '—';
-
-    const parts = name.split(/\s+/).filter(Boolean);
-    const first = parts[0]?.charAt(0) ?? '';
-    const second = (parts.length > 1 ? parts[1]?.charAt(0) : parts[0]?.charAt(1)) ?? '';
-    const initials = (first + second).toUpperCase();
-    return initials || '—';
+    const parts = this.tenantName().trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return '—';
+    const second = parts.length > 1 ? parts[1].charAt(0) : parts[0].charAt(1);
+    return (parts[0].charAt(0) + second).toUpperCase();
   });
 
-  readonly menuItems: MenuItem[] = [
-    { icon: 'bootstrapGrid', label: 'Inicio', route: '/admin/dashboard' },
-    { icon: 'bootstrapCalendar2Check', label: 'Reservas', route: '/admin/reservations' },
-    { icon: 'bootstrapHouseDoor', label: ROOM_LABELS.propertiesAndRooms, route: '/admin/properties' },
-    { icon: 'bootstrapStar', label: 'Experiencias', route: '/admin/experiences' },
-    { icon: 'bootstrapPeople', label: 'Gesti\u00f3n de Empleados', route: '/admin/staff' },
-    { icon: 'bootstrapClockHistory', label: 'Turnos', route: '/admin/shifts' },
-    { icon: 'bootstrapInfoCircle', label: 'Registros de Auditoría', route: '/admin/audit-log' },
-    { icon: 'bootstrapPeople', label: 'CRM de Huéspedes', route: '/admin/crm/guests' },
-    { icon: 'bootstrapBarChartFill', label: 'Novedades Laborales', route: '/admin/incidents' },
+  private kickTimer?: ReturnType<typeof setTimeout>;
 
-  ];
-
-  onMouseEnter(): void {
-    this.isExpanded.set(true);
-  }
-
-  onMouseLeave(): void {
-    this.isExpanded.set(false);
-    this.closeProfileMenu();
+  isDivisionOpen(id: string): boolean {
+    return !!this.openDivisions()[id];
   }
 
   toggleExpanded(): void {
-    this.isExpanded.update((v) => !v);
-    this.closeProfileMenu();
+    if (this.isExpanded()) {
+      this.collapse();
+      return;
+    }
+    this.expand();
   }
 
-  toggleProfileMenu(): void {
-    if (!this.isExpanded()) return;
-    this.isProfileMenuOpen.set(!this.isProfileMenuOpen());
-  }
-
-  closeProfileMenu(): void {
-    this.isProfileMenuOpen.set(false);
+  toggleDivision(id: string): void {
+    const railClosed = !this.isExpanded() && !this.mobileOpen();
+    this.openDivisions.update((open) => ({ ...open, [id]: railClosed || !open[id] }));
+    if (railClosed) this.expand();
   }
 
   goToSettings(): void {
-    this.closeProfileMenu();
-    void this.router.navigateByUrl('/admin/settings');
+    this.isProfileMenuOpen.set(false);
+    void this.router.navigateByUrl(SETTINGS_ROUTE);
   }
 
   goToPlans(): void {
-    this.closeProfileMenu();
-    void this.router.navigateByUrl('/admin/plans');
-  }
-
-  goToSessions(): void {
-    this.closeProfileMenu();
-    void this.router.navigateByUrl('/sessions');
+    this.isProfileMenuOpen.set(false);
+    void this.router.navigateByUrl(PLANS_ROUTE);
   }
 
   openLogoutConfirm(): void {
-    this.closeProfileMenu();
+    this.isProfileMenuOpen.set(false);
     this.isLogoutConfirmOpen.set(true);
   }
 
@@ -178,37 +163,25 @@ export class SidebarComponent implements OnInit {
 
   confirmLogout(): void {
     this.closeLogoutConfirm();
-    this.closeProfileMenu();
     this.tokenService.clear();
     this.userSession.clear();
     void this.router.navigateByUrl('/login', { replaceUrl: true });
   }
 
   onEscapeKey(): void {
-    this.closeProfileMenu();
-    this.isExpanded.set(false);
+    this.collapse();
+    this.closeMobile.emit();
   }
 
+  /** A click outside the rail collapses it (the profile menu closes itself on outside clicks). */
   onDocumentClick(event: MouseEvent): void {
-    if (!this.isProfileMenuOpen()) return;
-
-    const container = this.profileMenuContainer?.nativeElement;
-    const profileContainer = this.profileContainer?.nativeElement;
-    if (!container || !profileContainer) {
-      this.closeProfileMenu();
-      return;
-    }
-
-    const target = event.target as Node | null;
-    if (target && (container.contains(target) || profileContainer.contains(target))) return;
-
-    this.closeProfileMenu();
+    // composedPath is captured at dispatch, so it still holds targets a handler removed from the DOM
+    const rail = this.rail()?.nativeElement;
+    if (this.isExpanded() && rail && !event.composedPath().includes(rail)) this.collapse();
   }
 
   ngOnInit(): void {
-    requestAnimationFrame(() => {
-      this.transitionsReady.set(true);
-    });
+    this.destroyRef.onDestroy(() => clearTimeout(this.kickTimer));
 
     this.router.events
       .pipe(
@@ -216,8 +189,10 @@ export class SidebarComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(() => {
-        this.isExpanded.set(false);
-        this.closeProfileMenu();
+        this.collapse();
+        this.closeMobile.emit();
+        const id = this.currentDivisionId();
+        if (id) this.openDivisions.update((open) => ({ ...open, [id]: true }));
       });
 
     this.getTenantProfileUseCase
@@ -233,5 +208,18 @@ export class SidebarComponent implements OnInit {
           this.tenantEmail.set(this.userSession.currentUser()?.email ?? '');
         },
       });
+  }
+
+  private expand(): void {
+    this.isExpanded.set(true);
+    if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    this.logoKick.set(true);
+    clearTimeout(this.kickTimer);
+    this.kickTimer = setTimeout(() => this.logoKick.set(false), LOGO_KICK_MS);
+  }
+
+  private collapse(): void {
+    this.isExpanded.set(false);
+    this.isProfileMenuOpen.set(false);
   }
 }

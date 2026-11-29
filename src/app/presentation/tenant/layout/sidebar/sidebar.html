@@ -1,97 +1,111 @@
-@if (isExpanded()) {
-  <div class="sidebar-backdrop" (click)="toggleExpanded()" (keydown)="toggleExpanded()" aria-hidden="true"></div>
-}
+<aside
+  #rail
+  class="side"
+  [class.exp]="isExpanded() || mobileOpen()"
+  [class.open]="mobileOpen()"
+  aria-label="Navegación principal"
+>
+  <a routerLink="/admin/dashboard" class="brand" [class.kick]="logoKick()" aria-label="LyHost, ir al inicio">
+    <svg class="logo" aria-hidden="true" width="26" height="26" viewBox="0 0 64 64">
+      @for (bar of logoBars; track $index) {
+        <rect class="lg-bar" [attr.x]="bar.x" [attr.y]="bar.y" [attr.width]="bar.w" height="8" rx="4" fill="currentColor" [style.--i]="$index" />
+      }
+    </svg>
+    <span class="lbl logo wordmark">
+      <svg aria-hidden="true" width="62" height="24" viewBox="1 -22 78 30">
+        <path fill="currentColor" d="M4.7 -20.72V0H2.16V-20.72Z M21.42 -15.34 12.18 7.22H9.55L12.57 -0.17L6.38 -15.34H9.21L14.03 -2.91L18.79 -15.34Z M36.88 -9.04V0H34.36V-8.68Q34.36 -10.98 33.21 -12.19Q32.06 -13.41 30.07 -13.41Q28.06 -13.41 26.87 -12.15Q25.68 -10.89 25.68 -8.48V0H23.13V-20.72H25.68V-13.16Q26.43 -14.34 27.76 -14.98Q29.09 -15.62 30.74 -15.62Q32.48 -15.62 33.88 -14.88Q35.28 -14.14 36.08 -12.66Q36.88 -11.17 36.88 -9.04Z M39.26 -7.7Q39.26 -10.05 40.28 -11.86Q41.3 -13.66 43.06 -14.63Q44.83 -15.6 47.01 -15.6Q49.2 -15.6 50.96 -14.63Q52.72 -13.66 53.75 -11.87Q54.77 -10.08 54.77 -7.7Q54.77 -5.32 53.72 -3.51Q52.67 -1.71 50.88 -0.73Q49.08 0.25 46.9 0.25Q44.74 0.25 42.99 -0.73Q41.24 -1.71 40.25 -3.51Q39.26 -5.32 39.26 -7.7ZM52.16 -7.7Q52.16 -9.55 51.44 -10.84Q50.71 -12.12 49.53 -12.75Q48.36 -13.38 46.98 -13.38Q45.58 -13.38 44.42 -12.75Q43.26 -12.12 42.56 -10.84Q41.86 -9.55 41.86 -7.7Q41.86 -5.82 42.55 -4.54Q43.23 -3.25 44.38 -2.62Q45.53 -1.99 46.9 -1.99Q48.27 -1.99 49.48 -2.63Q50.68 -3.28 51.42 -4.56Q52.16 -5.85 52.16 -7.7Z M56.45 -4.51H59.08Q59.19 -3.36 60.16 -2.63Q61.12 -1.9 62.69 -1.9Q64.15 -1.9 64.99 -2.55Q65.83 -3.19 65.83 -4.17Q65.83 -5.18 64.93 -5.67Q64.04 -6.16 62.16 -6.64Q60.45 -7.08 59.37 -7.55Q58.3 -8.01 57.53 -8.92Q56.76 -9.83 56.76 -11.31Q56.76 -12.49 57.46 -13.47Q58.16 -14.45 59.44 -15.02Q60.73 -15.6 62.38 -15.6Q64.93 -15.6 66.5 -14.31Q68.07 -13.02 68.18 -10.78H65.63Q65.55 -11.98 64.67 -12.71Q63.78 -13.44 62.3 -13.44Q60.93 -13.44 60.12 -12.85Q59.3 -12.26 59.3 -11.31Q59.3 -10.56 59.79 -10.07Q60.28 -9.58 61.03 -9.28Q61.77 -8.99 63.08 -8.62Q64.74 -8.18 65.77 -7.74Q66.81 -7.31 67.55 -6.44Q68.29 -5.57 68.32 -4.17Q68.32 -2.91 67.62 -1.9Q66.92 -0.9 65.65 -0.32Q64.37 0.25 62.72 0.25Q60.96 0.25 59.56 -0.35Q58.16 -0.95 57.34 -2.03Q56.53 -3.11 56.45 -4.51Z M74.17 -13.24V-4.2Q74.17 -3.08 74.65 -2.62Q75.12 -2.16 76.3 -2.16H78.18V0H75.88Q73.75 0 72.69 -0.98Q71.62 -1.96 71.62 -4.2V-13.24H69.64V-15.34H71.62V-19.21H74.17V-15.34H78.18V-13.24Z" />
+      </svg>
+    </span>
+  </a>
 
-<nav class="sidebar" [class.sidebar--collapsed]="!isExpanded()" [class.sidebar--ready]="transitionsReady()" (mouseenter)="onMouseEnter()" (mouseleave)="onMouseLeave()">
-  <div class="sidebar-header">
-    <a routerLink="/lyhost" class="sidebar-logo-link">
-      <img
-        class="sidebar-logo-image"
-        [class.sidebar-logo-image--hidden]="!isExpanded()"
-        src="/images/LyHost.svg"
-        alt="LyHost"
-        width="140"
-        height="38"
-      />
-      <img
-        class="sidebar-logo-image--collapsed"
-        [class.sidebar-logo-image--collapsed-visible]="!isExpanded()"
-        src="/images/LyHost.svg"
-        alt="LyHost"
-        width="56"
-        height="14"
-      />
+  <button
+    type="button"
+    class="nav-item toggle"
+    [attr.aria-expanded]="isExpanded()"
+    [attr.aria-label]="toggleLabel()"
+    [attr.data-tip]="toggleLabel()"
+    (click)="toggleExpanded()"
+  >
+    <ng-icon class="chev" name="bootstrapChevronDoubleRight" size="18px" aria-hidden="true"></ng-icon>
+    <span class="lbl">Contraer menú</span>
+  </button>
+
+  <nav class="nav" aria-label="Módulos">
+    <a
+      class="nav-item"
+      [routerLink]="home.route"
+      routerLinkActive="on"
+      ariaCurrentWhenActive="page"
+      [attr.data-tip]="home.label"
+      [attr.aria-label]="home.label"
+    >
+      <ng-icon [name]="homeIcon" size="18px" aria-hidden="true"></ng-icon>
+      <span class="lbl">{{ home.label }}</span>
     </a>
-  </div>
 
-  <ul class="sidebar-menu">
-    @for (item of menuItems; track item.route) {
-      <li class="menu-item" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
-        <a [routerLink]="item.route" class="menu-link" [attr.title]="!isExpanded() ? item.label : null">
-          <ng-icon [name]="item.icon" size="20px" class="menu-icon" aria-hidden="true"></ng-icon>
-          <span class="menu-label" [class.menu-label--hidden]="!isExpanded()">{{ item.label }}</span>
-        </a>
-      </li>
-    }
-  </ul>
-
-  <div class="sidebar-footer" aria-label="Perfil">
-    <button type="button" class="profile" [class.profile--collapsed]="!isExpanded()" (click)="toggleProfileMenu()" #profileContainer>
-      <div class="profile-avatar" aria-hidden="true" [title]="!isExpanded() ? tenantNameDisplay() : null">{{ tenantInitials() }}</div>
-      <div class="profile-text" [class.profile-text--hidden]="!isExpanded()">
-        <div class="profile-name" [title]="tenantNameDisplay()">{{ tenantNameDisplay() }}</div>
-        <div class="profile-email" [title]="tenantEmailDisplay()">{{ tenantEmailDisplay() }}</div>
-      </div>
-    </button>
-
-    @if (isExpanded()) {
-      <div class="profile-menu-container" #profileMenuContainer>
+    @for (dv of divisions; track dv.id) {
+      <div class="dv" [class.open]="isDivisionOpen(dv.id)">
         <button
           type="button"
-          class="profile-menu-trigger"
-          aria-haspopup="menu"
-          [attr.aria-expanded]="isProfileMenuOpen()"
-          aria-label="Opciones de perfil"
-          (click)="toggleProfileMenu()"
+          class="nav-item dv-btn"
+          [class.has]="currentDivisionId() === dv.id"
+          [attr.aria-expanded]="isDivisionOpen(dv.id)"
+          [attr.aria-controls]="'sub-' + dv.id"
+          [attr.data-tip]="dv.label"
+          [attr.aria-label]="dv.label"
+          (click)="toggleDivision(dv.id)"
         >
-          <ng-icon name="bootstrapThreeDotsVertical" size="18px" aria-hidden="true"></ng-icon>
+          <ng-icon [name]="dv.icon" size="18px" aria-hidden="true"></ng-icon>
+          <span class="lbl">{{ dv.label }}</span>
+          <span class="lbl dv-chev" aria-hidden="true">
+            <ng-icon name="bootstrapChevronDown" size="14px"></ng-icon>
+          </span>
         </button>
-
-        @if (isProfileMenuOpen()) {
-          <div class="profile-menu" role="menu" aria-label="Opciones">
-            <button type="button" class="profile-menu-item" role="menuitem" (click)="goToSettings()">
-              Configuración
-            </button>
-
-            <button
-              type="button"
-              class="profile-menu-item profile-menu-item--danger"
-              role="menuitem"
-              (click)="openLogoutConfirm()"
-            >
-              Cerrar sesión
-            </button>
+        <div class="subs-wrap" [id]="'sub-' + dv.id">
+          <div class="subs">
+            <div class="subs-in">
+              @for (it of dv.items; track it.route) {
+                <a class="sub" [routerLink]="it.route" routerLinkActive="on" ariaCurrentWhenActive="page">{{ it.label }}</a>
+              }
+            </div>
           </div>
-        }
+        </div>
       </div>
     }
-  </div>
+  </nav>
 
-  <app-modal
-    [open]="isLogoutConfirmOpen()"
-    title="Cerrar sesión"
-    size="small"
-    (closed)="closeLogoutConfirm()"
-  >
-    <p>¿Seguro que deseas cerrar sesión?</p>
-
-    <div modal-footer style="display: flex; justify-content: flex-end; gap: 10px;">
-      <app-button variant="secondary" size="medium" type="button" (clicked)="closeLogoutConfirm()">
-        Cancelar
-      </app-button>
-      <app-button variant="primary" size="medium" type="button" (clicked)="confirmLogout()">
-        Cerrar sesión
-      </app-button>
+  <div class="me-area">
+    <div class="me">
+      <span class="avatar" aria-hidden="true" [attr.title]="tenantNameDisplay()">{{ tenantInitials() }}</span>
+      <div class="lbl me-text">
+        <div class="me-name" [title]="tenantNameDisplay()">{{ tenantNameDisplay() }}</div>
+        <div class="me-email" [title]="tenantEmailDisplay()">{{ tenantEmailDisplay() }}</div>
+      </div>
+      <!-- the menu brings its own keyboard support: focus on open, arrows, Home/End, Escape back to the button -->
+      <app-ui-menu class="lbl" label="Opciones de perfil" placement="above" align="end" [(open)]="isProfileMenuOpen">
+        <button
+          menuTrigger
+          type="button"
+          class="iconbtn me-more"
+          aria-label="Opciones de perfil"
+          aria-haspopup="menu"
+          [attr.aria-expanded]="isProfileMenuOpen()"
+        >
+          <ng-icon name="bootstrapThreeDotsVertical" size="16px" aria-hidden="true"></ng-icon>
+        </button>
+        <app-ui-menu-item (click)="goToSettings()">Configuración</app-ui-menu-item>
+        <app-ui-menu-item (click)="goToPlans()">Planes</app-ui-menu-item>
+        <app-ui-menu-item tone="danger" (click)="openLogoutConfirm()">Cerrar sesión</app-ui-menu-item>
+      </app-ui-menu>
     </div>
-  </app-modal>
-</nav>
+  </div>
+</aside>
+
+<!-- native <dialog>: the browser traps focus and makes the page behind inert -->
+<app-ui-dialog heading="Cerrar sesión" [(open)]="isLogoutConfirmOpen">
+  <p class="dialog-text">¿Seguro que deseas cerrar sesión?</p>
+  <div dialogActions class="logout-actions">
+    <app-button variant="secondary" size="medium" type="button" (clicked)="closeLogoutConfirm()">Cancelar</app-button>
+    <app-button variant="primary" size="medium" type="button" (clicked)="confirmLogout()">Cerrar sesión</app-button>
+  </div>
+</app-ui-dialog>

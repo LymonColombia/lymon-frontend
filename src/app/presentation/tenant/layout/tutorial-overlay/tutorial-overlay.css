@@ -37,8 +37,6 @@
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .tutorial-progress-bar {
@@ -52,7 +50,21 @@
   height: 100%;
   background: var(--color-primary-gradient);
   border-radius: var(--radius-full);
-  transition: width 0.3s ease;
+  /* the bar is always full width and scales from the left, so only transform animates */
+  transform-origin: left center;
+  transition: transform 0.3s ease;
+}
+
+.tutorial-close:focus-visible {
+  outline: 2px solid var(--color-primary-dark);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-progress-fill,
+  .tutorial-close {
+    transition: none;
+  }
 }
 
 .tutorial-close {

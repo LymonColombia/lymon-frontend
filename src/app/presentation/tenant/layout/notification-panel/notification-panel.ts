@@ -5,6 +5,7 @@ import {
   HostListener,
   inject,
   OnDestroy,
+  OnInit,
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -31,10 +32,11 @@ import { Notification } from '@/domain/tenant/notification/notification.model';
     }),
   ],
   templateUrl: './notification-panel.html',
-  styleUrl: './notification-panel.scss',
+  styleUrl: './notification-panel.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class NotificationPanelComponent implements OnDestroy {
+/** The bell in the admin topbar; it polls for new reservations and incidents while the shell is open. */
+export class NotificationPanelComponent implements OnInit, OnDestroy {
   private readonly notificationService = inject(NotificationPollingService);
   private readonly elementRef = inject(ElementRef);
   private readonly nowInterval: ReturnType<typeof setInterval>;
@@ -48,8 +50,13 @@ export class NotificationPanelComponent implements OnDestroy {
     this.nowInterval = setInterval(() => this.now.set(new Date()), 60_000);
   }
 
+  ngOnInit(): void {
+    this.notificationService.startPolling();
+  }
+
   ngOnDestroy(): void {
     clearInterval(this.nowInterval);
+    this.notificationService.stopPolling();
   }
 
   toggle(): void {
