@@ -163,6 +163,33 @@
 }
 
 /*
+ * The legacy app-button inside the new dialogs (sign-out, notes) takes the LyHost look:
+ * Geist, pill radius, brand green, no shadows. Global because the dialogs project their
+ * buttons from many components.
+ */
+.ly-theme dialog app-button {
+  --font-primary: var(--font-sans);
+  --font-weight-semibold: 500;
+  --radius-md: var(--ly-r-full);
+  --color-primary: var(--primary);
+  --color-primary-dark: var(--ink);
+  --color-bg-primary: var(--surface-raised);
+  --color-bg-secondary: var(--surface-sunken);
+  --color-text-primary: var(--ink);
+  --color-border-light: var(--line-strong);
+  --color-danger: var(--danger);
+  --shadow-sm: none;
+  --shadow-xs: none;
+  --shadow-md: none;
+  --shadow-primary: none;
+}
+
+.ly-theme dialog app-button.btn-primary,
+.ly-theme dialog app-button.btn-danger {
+  --color-bg-primary: var(--on-primary);
+}
+
+/*
  * Right after a theme switch every colour cross-fades once. Global because
  * component styles cannot reach into their children; the toggle is left out so
  * its sun/moon swap keeps its own transform transition.
