@@ -202,6 +202,10 @@
 
 .gp-stats dd {
   margin: 0;
+}
+
+/* the value; the second dd is its sub-line (.arr-meta) */
+.gp-stats dd:not(.arr-meta) {
   font: 500 22px/30px var(--font-sans);
   letter-spacing: -0.015em;
   color: var(--ink);
