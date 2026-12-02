@@ -1,0 +1,30 @@
+<dialog
+  #dialog
+  class="drawer"
+  [attr.aria-labelledby]="titleId"
+  (close)="onClose()"
+  (pointerdown)="onBackdropPointerDown($event)"
+>
+  <header class="drawer-head">
+    <div class="drawer-top">
+      <h2 class="drawer-title" [id]="titleId">{{ heading() }}</h2>
+      <app-ui-icon-button label="Cerrar" size="sm" (click)="open.set(false)">
+        <app-ui-icon name="close" [size]="16" [strokeWidth]="2" />
+      </app-ui-icon-button>
+    </div>
+    @if (subtitle()) {
+      <p class="drawer-sub">{{ subtitle() }}</p>
+    }
+    @if (progress() !== null) {
+      <span class="drawer-track" aria-hidden="true">
+        <span class="drawer-fill" [style.width.%]="(progress() ?? 0) * 100"></span>
+      </span>
+    }
+  </header>
+  <div class="drawer-body">
+    <ng-content />
+  </div>
+  <footer class="drawer-foot">
+    <ng-content select="[drawerActions]" />
+  </footer>
+</dialog>
