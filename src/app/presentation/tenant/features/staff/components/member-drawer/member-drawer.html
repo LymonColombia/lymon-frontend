@@ -87,7 +87,7 @@
           <p class="err" role="alert">{{ messages.error.loadRoles }}</p>
           <app-ui-button variant="secondary" (click)="loadRoles()">Reintentar</app-ui-button>
         } @else {
-          <div class="chips" role="group" aria-labelledby="member-role-l">
+          <fieldset class="chips" aria-labelledby="member-role-l">
             @for (r of roleOptions(); track r.id) {
               <button
                 type="button"
@@ -99,7 +99,7 @@
                 {{ r.label }}
               </button>
             }
-          </div>
+          </fieldset>
           @if (role()) {
             <p class="note">
               @if (adminRole()) {
