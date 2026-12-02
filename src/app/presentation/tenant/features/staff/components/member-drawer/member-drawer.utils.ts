@@ -96,6 +96,6 @@ export function buildInvitePayload(f: MemberForm, adminRole: boolean): InviteSta
 }
 
 export function titleCase(text: string): string {
-  const t = (text ?? '').toLowerCase().replaceAll(/_/g, ' ');
+  const t = (text ?? '').toLowerCase().replaceAll('_', ' ');
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
