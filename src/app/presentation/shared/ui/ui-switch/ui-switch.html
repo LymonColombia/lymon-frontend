@@ -2,6 +2,7 @@
   <input
     type="checkbox"
     role="switch"
+    [attr.aria-checked]="checked()"
     [checked]="checked()"
     [disabled]="disabled()"
     (change)="onChange($event)"
