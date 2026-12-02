@@ -1,0 +1,54 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field-l {
+  padding-left: 4px;
+  color: var(--ink);
+  font: 600 13px/16px var(--font-sans);
+  letter-spacing: 0.02em;
+}
+
+.field-i {
+  width: 100%;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--ly-r-full);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: 400 15px/20px var(--font-sans);
+  transition:
+    border-color 150ms ease-out,
+    box-shadow 150ms ease-out;
+}
+
+.field-i::placeholder {
+  color: var(--ink-muted);
+  opacity: 0.8;
+}
+
+.field-i:focus-visible {
+  border-color: var(--primary-text);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.field-i[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.field-m {
+  margin: 0;
+  padding-left: 4px;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.field-m--err {
+  color: var(--danger);
+}

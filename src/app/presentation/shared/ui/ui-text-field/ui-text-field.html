@@ -1,0 +1,18 @@
+<label class="field-l" [for]="id">{{ label() }}</label>
+<input
+  class="field-i"
+  [id]="id"
+  [type]="type()"
+  [value]="value()"
+  [placeholder]="placeholder()"
+  [attr.autocomplete]="autocomplete()"
+  [attr.inputmode]="inputmode()"
+  [attr.aria-invalid]="error() ? 'true' : null"
+  [attr.aria-describedby]="error() || hint() ? id + '-msg' : null"
+  (input)="onInput($event)"
+/>
+@if (error()) {
+  <p class="field-m field-m--err" [id]="id + '-msg'" role="alert">{{ error() }}</p>
+} @else if (hint()) {
+  <p class="field-m" [id]="id + '-msg'">{{ hint() }}</p>
+}
