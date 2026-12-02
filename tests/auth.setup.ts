@@ -10,8 +10,6 @@
  */
 
 import { test as setup } from './fixtures/api.fixture';
-import { BrowseTheWeb } from './support/screenplay/abilities/browse-the-web.ability';
-import { GuestActor } from './support/screenplay/actors/guest.actor';
 
 const AUTH_FILE = 'tests/.auth/manager.json';
 
@@ -27,7 +25,7 @@ setup('authenticate as manager', async ({ page, apiClient }) => {
       password: password,
       planType: 'TRIAL',
     });
-  } catch (e) {
+  } catch {
     // Ignore if exists
   }
 
