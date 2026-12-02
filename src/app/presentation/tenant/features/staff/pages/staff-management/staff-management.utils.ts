@@ -19,6 +19,18 @@ export interface TeamRow {
 
 const DEFAULT_JOB = 'Miembro del equipo';
 
+const ACCESS_LABELS: Record<TeamRow['access'], string> = {
+  owner: 'Titular',
+  admin: 'Administrador',
+  member: 'Equipo',
+};
+
+function accessOf(m: StaffMember, admin: boolean): TeamRow['access'] {
+  if (m.isOwner) return 'owner';
+  if (admin) return 'admin';
+  return 'member';
+}
+
 export function memberName(m: StaffMember): string {
   const name = (m.fullName || m.name || '').trim();
   if (name) return name;
@@ -78,7 +90,7 @@ export function toTeamRow(
   }
 
   const roleId = assignments[0]?.roleId;
-  const access = m.isOwner ? 'owner' : admin ? 'admin' : 'member';
+  const access = accessOf(m, admin);
 
   return {
     id: memberId(m),
@@ -86,7 +98,7 @@ export function toTeamRow(
     email: m.email,
     job: m.isOwner ? 'Titular de la cuenta' : (roleId && roleNames.get(roleId)) || DEFAULT_JOB,
     access,
-    accessLabel: access === 'owner' ? 'Titular' : access === 'admin' ? 'Administrador' : 'Equipo',
+    accessLabel: ACCESS_LABELS[access],
     properties: [...names],
     allProperties: everywhere,
     verified: !!m.emailVerified,

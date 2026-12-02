@@ -168,7 +168,7 @@ describe('StaffManagementComponent', () => {
 
     expect(deleteExecute).toHaveBeenCalled();
     expect(error).toHaveBeenCalled();
-    expect(cmp.rows().length).toBe(3);
+    expect(cmp.rows()).toHaveLength(3);
   });
 
   it('shows an empty message when nobody works in the property', async () => {

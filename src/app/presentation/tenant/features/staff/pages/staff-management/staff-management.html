@@ -21,10 +21,10 @@
         <app-ui-button variant="secondary" (click)="refresh()">Reintentar</app-ui-button>
       </div>
     } @else if (loading()) {
-      <div class="state" role="status">
+      <output class="state">
         <span class="spinner" aria-hidden="true"></span>
         <span class="muted">{{ messages.state.loading }}</span>
-      </div>
+      </output>
     } @else if (rows().length === 0) {
       <div class="state">
         <b>No hay personas en esta propiedad</b>
