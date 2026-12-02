@@ -27,13 +27,56 @@ const NEW_GUEST = {
   primaryEmail: `huesped.e2e.${UNIQUE_ID}@example.com`,
 } as const;
 
+const PROPERTY_NAME = `Reserva Prop E2E ${UNIQUE_ID}`;
+const UNIT_NAME = `Reserva Unit E2E ${UNIQUE_ID}`;
+
 test.describe('Feature: Manual Reservation and Guest Registration', () => {
   let manager: ManagerFlow;
+  let unitId: string | undefined;
 
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page, apiClient }) => {
+    // Seed a dedicated property and unit so the wizard never depends on whatever
+    // data happens to exist in the backend (some properties have no units).
+    const property = (await apiClient.createProperty({
+      name: PROPERTY_NAME,
+      propertyType: 'HOTEL',
+      description: 'Property created for manual reservation E2E',
+      address: 'Calle 1 #2-3',
+      city: 'Medellin',
+      state: 'Antioquia',
+      country: 'Colombia',
+      zipCode: '05001',
+      location: { lat: 6.2442, lng: -75.5812 },
+      checkInTime: '09:00',
+      checkOutTime: '22:00',
+      cancellationPolicy: 'FLEXIBLE',
+      hostPhone: '+57 3000000000',
+      hostEmail: 'host.reserva@example.com',
+    })) as { data: { id?: string; propertyId?: string } };
+    const propertyId = property.data.id ?? property.data.propertyId;
+    const unit = (await apiClient.createUnit({
+      propertyId,
+      name: UNIT_NAME,
+      description: 'Unit created for manual reservation E2E',
+      inventoryCount: 1,
+      maxGuests: 4,
+      standardGuests: 2,
+      bedrooms: [],
+      bathroomsCount: 1,
+      amenities: [],
+      pricePerNight: 250000,
+    })) as { data: { unitId: string } };
+    unitId = unit.data.unitId;
+
     manager = new ManagerFlow(page);
     await page.goto('/');
     await manager.openReservationsPage();
+  });
+
+  test.afterEach(async ({ apiClient }) => {
+    if (unitId) await apiClient.deleteUnit(unitId);
+    await apiClient.deleteProperty(PROPERTY_NAME);
+    unitId = undefined;
   });
 
   // ──────────────────────────────────────────────────────────────────────────
@@ -169,6 +212,8 @@ test.describe('Feature: Manual Reservation and Guest Registration', () => {
 
     // Fill reservation parameters
     await manager.fillReservationDetails({
+      propertyName: PROPERTY_NAME,
+      unitName: UNIT_NAME,
       guestsCount: 2,
       notes: 'Reserva manual de prueba E2E',
     });
@@ -196,7 +241,7 @@ test.describe('Feature: Manual Reservation and Guest Registration', () => {
     expect(reservationRequestBody!.checkOut).toBeTruthy();
 
     // The reservation list displays the management table
-    await expect(page.getByRole('heading', { name: 'Reservaciones', level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Reservas', level: 1 })).toBeVisible();
   });
 
   // ──────────────────────────────────────────────────────────────────────────
@@ -230,6 +275,8 @@ test.describe('Feature: Manual Reservation and Guest Registration', () => {
 
     // Fill remaining reservation details
     await manager.fillReservationDetails({
+      propertyName: PROPERTY_NAME,
+      unitName: UNIT_NAME,
       guestsCount: 1,
       notes: 'Reserva para huésped recurrente',
     });

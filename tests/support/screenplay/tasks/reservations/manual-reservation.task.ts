@@ -20,10 +20,10 @@ export const openReservationsPage = (): ActorTask => async (actor: Actor) => {
   await actor.browse.page.goto('/admin/reservations');
 };
 
-/** Open the "Crear Reserva" wizard dialog */
+/** Open the "Nueva reserva" wizard dialog (header button, present in calendar and list views) */
 export const openCreateReservationWizard = (): ActorTask => async (actor: Actor) => {
   const page = actor.browse.page;
-  await page.getByRole('button', { name: 'Crear Reserva' }).first().click();
+  await page.getByRole('button', { name: 'Nueva reserva' }).click();
   await page.locator('.wizard-container').waitFor({ state: 'visible' });
 };
 
@@ -79,6 +79,7 @@ export const fillReservationDetails =
 
     const propertySelect = page.locator('#propertySelect');
     if (data.propertyName) {
+      await propertySelect.locator('option', { hasText: data.propertyName }).waitFor({ state: 'attached' });
       await propertySelect.selectOption({ label: data.propertyName });
     } else {
       // Wait for the async property list, then pick the first real option.
@@ -88,6 +89,7 @@ export const fillReservationDetails =
 
     const unitSelect = page.locator('#unitSelect');
     if (data.unitName) {
+      await unitSelect.locator('option', { hasText: data.unitName }).waitFor({ state: 'attached' });
       await unitSelect.selectOption({ label: data.unitName });
     } else {
       // Units are loaded after a property is chosen.
