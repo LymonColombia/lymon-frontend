@@ -1,0 +1,159 @@
+<div class="page">
+  <div class="cardin pagehead" style="--d: 0">
+    <div>
+      <h1 class="h1">Turnos</h1>
+      <p class="muted sub">{{ weekLong() }}</p>
+    </div>
+    <div class="head-actions">
+      <span class="pill">{{ coverage() }}</span>
+      @if (turEdit()) {
+        <app-ui-button variant="secondary" (click)="copyWeek()">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9h11v11H9zM5 15H4V4h11v1"></path></svg>
+          Copiar semana anterior
+        </app-ui-button>
+      }
+    </div>
+  </div>
+
+  <div class="cardin res-tools" style="--d: 1">
+    @if (propChips().length > 1) {
+      <div class="chips" role="group" aria-label="Propiedad">
+        @for (tp of propChips(); track tp.id) {
+          <button type="button" class="chip" [class.on]="tp.on" [attr.aria-pressed]="tp.on" (click)="pickProperty(tp.id)">
+            {{ tp.label }}
+          </button>
+        }
+      </div>
+    }
+    <div class="grow"></div>
+    <div class="rng" role="group" aria-label="Semana">
+      <app-ui-icon-button label="Semana anterior" (click)="prevWeek()">
+        <app-ui-icon name="chevronLeft" [size]="16" [strokeWidth]="2" />
+      </app-ui-icon-button>
+      <span class="rng-l" aria-live="polite">{{ rangeLabel() }}</span>
+      <app-ui-icon-button label="Semana siguiente" (click)="nextWeek()">
+        <app-ui-icon name="chevronRight" [size]="16" [strokeWidth]="2" />
+      </app-ui-icon-button>
+      <app-ui-button class="now-btn" variant="secondary" (click)="thisWeek()">Esta semana</app-ui-button>
+    </div>
+  </div>
+
+  <p class="thint cardin" style="--d: 1">{{ hint() }}</p>
+
+  @if (property(); as prop) {
+    <div class="tboard cardin" style="--d: 2">
+      <aside
+        class="card flat tpool"
+        [class.drop]="over() === 'pool'"
+        aria-label="Equipo disponible"
+        (dragover)="overPool($event)"
+        (dragleave)="leavePool($event)"
+        (drop)="dropPool($event)"
+      >
+        <div class="tpool-h">
+          <h2 class="card-t">Equipo · {{ prop.name }}</h2>
+          <span class="muted mono hrs-h">Horas / sem.</span>
+        </div>
+        @for (p of people(); track p.id) {
+          <div
+            class="tp"
+            [class.ro]="!turEdit()"
+            [class.on]="p.on"
+            [attr.draggable]="turEdit() ? 'true' : 'false'"
+            [attr.title]="p.tip"
+            (dragstart)="startDrag($event, p.id, null)"
+            (dragend)="endDrag()"
+          >
+            <span class="tav {{ p.av }}" aria-hidden="true">{{ p.ini }}</span>
+            <div class="tp-txt"><b>{{ p.name }}</b><span>{{ p.job }}</span></div>
+            <span class="tp-h" [class.warn]="p.warn" [attr.title]="p.hTip || null">{{ p.hours }}</span>
+            @if (turEdit()) {
+              <button
+                type="button"
+                class="tp-pick"
+                [attr.aria-pressed]="p.on"
+                [attr.aria-label]="p.pickLabel"
+                (click)="togglePick(p.id)"
+              >
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
+              </button>
+            }
+          </div>
+        }
+        @if (loaded() && !people().length) {
+          <p class="muted no-people">Nadie tiene esta propiedad asignada. Agrega personas desde Equipo.</p>
+        }
+        @if (dragging()) {
+          <div class="tdrop-note">Suelta aquí para quitar del turno</div>
+        }
+      </aside>
+
+      <section class="card flat tgrid-wrap" aria-label="Turnos de la semana">
+        <div class="tscroll {{ slideCls() }}">
+          <div class="trow head">
+            <div class="tsh tsh-head"><span>Turno</span></div>
+            @for (d of days(); track d.day) {
+              <div class="thd" [class.today]="d.today">{{ d.dow }}<b>{{ d.dn }}</b></div>
+            }
+          </div>
+          @for (r of rows(); track r.id) {
+            <div class="trow">
+              <div class="tsh">
+                <b>
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="r.icon"></path></svg>
+                  {{ r.label }}
+                </b>
+                <span>{{ r.hours }}</span>
+              </div>
+              @for (c of r.cells; track c.key) {
+                <div
+                  class="tcell"
+                  [class.today]="c.today"
+                  [class.over]="c.over"
+                  (dragover)="overCell($event, c.key)"
+                  (dragleave)="leaveCell($event, c.key)"
+                  (drop)="dropCell($event, c.key)"
+                >
+                  @for (ch of c.chips; track ch.id) {
+                    <div
+                      class="tchip"
+                      [class.ro]="!turEdit()"
+                      [class.warn]="ch.warn"
+                      [attr.draggable]="turEdit() ? 'true' : 'false'"
+                      [attr.title]="ch.tip"
+                      (dragstart)="startDrag($event, ch.id, c.key)"
+                      (dragend)="endDrag()"
+                    >
+                      <span class="tav {{ ch.av }}" aria-hidden="true">{{ ch.ini }}</span>
+                      <span class="tname">{{ ch.name }}</span>
+                      @if (turEdit()) {
+                        <button type="button" class="tx" [attr.aria-label]="ch.rmLabel" (click)="unassign(ch.id, c.key)">
+                          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+                        </button>
+                      }
+                    </div>
+                  }
+                  @if (c.canPlace) {
+                    <button type="button" class="tplace" (click)="place(c.key)">{{ c.placeLabel }}</button>
+                  }
+                  @if (c.showGap) {
+                    <span class="tgap">Sin cubrir</span>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </section>
+    </div>
+  } @else if (loaded()) {
+    <div class="soon cardin" style="--d: 2">
+      <b>Aún no tienes propiedades</b>
+      <span>Crea una propiedad y asígnale personas para armar sus turnos.</span>
+    </div>
+  }
+</div>
+
+@if (toast()) {
+  <div class="toast" role="status">{{ toast() }}</div>
+}
