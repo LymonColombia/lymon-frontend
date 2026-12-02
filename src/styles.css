@@ -1,5 +1,6 @@
 @import 'leaflet/dist/leaflet.css';
 @import 'leaflet-geosearch/assets/css/leaflet.css';
+@import './app/presentation/shared/ui/ui-tokens.css';
 
 /* ========================================
    FONTS
@@ -154,35 +155,6 @@
 }
 
 /* ========================================
-   TUTORIAL HIGHLIGHT ANIMATION
-   ======================================== */
-
-@keyframes tutorial-pulse {
-  0% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(46, 192, 148, 0.5);
-  }
-
-  50% {
-    transform: scale(1.03);
-    box-shadow: 0 0 0 12px rgba(46, 192, 148, 0);
-  }
-
-  100% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(46, 192, 148, 0);
-  }
-}
-
-.tutorial-highlight-pulse:not(app-button) {
-  animation: tutorial-pulse 1.5s ease-in-out infinite;
-}
-
-app-button.tutorial-highlight-pulse .btn-inner {
-  animation: tutorial-pulse 1.5s ease-in-out infinite;
-}
-
-/* ========================================
    GLOBAL RESETS & BASE STYLES
    ======================================== */
 
@@ -249,4 +221,35 @@ ng-icon {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border-width: 0;
+}
+
+/* ========================================
+   LYHOST LANDING KEYFRAMES
+   Global on purpose: Angular scopes keyframes per component stylesheet,
+   so the landing components could not share them from lyhost-theme.css.
+   ======================================== */
+
+@keyframes lh-fade-up {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes lh-line-up {
+  from { transform: translateY(105%); }
+  to { transform: none; }
+}
+
+@keyframes lh-grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes lh-grow-y {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+/* LyHost landing: keep focused controls clear of its sticky 76px header (WCAG 2.4.11) */
+html:has(app-lyhost-page) {
+  scroll-padding-top: 84px;
 }
