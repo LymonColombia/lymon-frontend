@@ -33,6 +33,7 @@
   --signal: var(--brand-600);
   --logo: #287047;
 
+  --neutral-dot: #828c87;
   --success: #15803d;
   --success-soft: #f0fdf4;
   --warning: #b45309;
@@ -90,6 +91,7 @@
   --on-primary: #0a0a0a;
   --logo: #8cd9ad;
 
+  --neutral-dot: #6c7873;
   --success: #4ade80;
   --success-soft: #052e16;
   --warning: #fbbf24;
