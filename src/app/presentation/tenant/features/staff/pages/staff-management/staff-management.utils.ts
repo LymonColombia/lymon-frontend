@@ -1,4 +1,4 @@
-import { Role, StaffMember } from '@/domain/tenant/staff/staff.model';
+import { Role, RoleAssignment, StaffMember } from '@/domain/tenant/staff/staff.model';
 
 export interface TeamRow {
   id: string;
@@ -67,39 +67,48 @@ export function worksInProperty(m: StaffMember, roles: Role[], propertyId: strin
   );
 }
 
+/** Names of the properties a person is assigned to; resolved from the scope or from the id list. */
+function assignedPropertyNames(
+  assignments: RoleAssignment[],
+  propertyNames: ReadonlyMap<string, string>,
+): string[] {
+  const names = new Set<string>();
+  for (const ra of assignments) {
+    if (ra.scope?.type !== 'PROPERTY') continue;
+    for (const r of ra.scope.resources ?? []) names.add(r.name);
+    for (const id of ra.scope.resourceIds ?? []) {
+      const name = propertyNames.get(id);
+      if (name) names.add(name);
+    }
+  }
+  return [...names];
+}
+
+function jobOf(m: StaffMember, roles: Role[]): string {
+  if (m.isOwner) return 'Titular de la cuenta';
+  const roleId = m.roleAssignments?.[0]?.roleId;
+  const role = roles.find((r) => r.id === roleId);
+  return role?.name || DEFAULT_JOB;
+}
+
 export function toTeamRow(
   m: StaffMember,
   roles: Role[],
   propertyNames: ReadonlyMap<string, string>,
 ): TeamRow {
-  const roleNames = new Map(roles.map((r) => [r.id, r.name]));
   const assignments = m.roleAssignments ?? [];
   const admin = isAdmin(m, roles);
   const everywhere = m.isOwner || admin || assignments.some((ra) => ra.scope?.type === 'TENANT');
-
-  const names = new Set<string>();
-  if (!everywhere) {
-    for (const ra of assignments) {
-      if (ra.scope?.type !== 'PROPERTY') continue;
-      for (const r of ra.scope.resources ?? []) names.add(r.name);
-      for (const id of ra.scope.resourceIds ?? []) {
-        const name = propertyNames.get(id);
-        if (name) names.add(name);
-      }
-    }
-  }
-
-  const roleId = assignments[0]?.roleId;
   const access = accessOf(m, admin);
 
   return {
     id: memberId(m),
     name: memberName(m),
     email: m.email,
-    job: m.isOwner ? 'Titular de la cuenta' : (roleId && roleNames.get(roleId)) || DEFAULT_JOB,
+    job: jobOf(m, roles),
     access,
     accessLabel: ACCESS_LABELS[access],
-    properties: [...names],
+    properties: everywhere ? [] : assignedPropertyNames(assignments, propertyNames),
     allProperties: everywhere,
     verified: !!m.emailVerified,
     createdAt: m.createdAt ?? '',
