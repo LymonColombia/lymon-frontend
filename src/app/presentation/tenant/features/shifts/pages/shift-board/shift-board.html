@@ -17,16 +17,16 @@
 
   <div class="cardin res-tools" style="--d: 1">
     @if (propChips().length > 1) {
-      <div class="chips" role="group" aria-label="Propiedad">
+      <fieldset class="chips" aria-label="Propiedad">
         @for (tp of propChips(); track tp.id) {
           <button type="button" class="chip" [class.on]="tp.on" [attr.aria-pressed]="tp.on" (click)="pickProperty(tp.id)">
             {{ tp.label }}
           </button>
         }
-      </div>
+      </fieldset>
     }
     <div class="grow"></div>
-    <div class="rng" role="group" aria-label="Semana">
+    <fieldset class="rng" aria-label="Semana">
       <app-ui-icon-button label="Semana anterior" (click)="prevWeek()">
         <app-ui-icon name="chevronLeft" [size]="16" [strokeWidth]="2" />
       </app-ui-icon-button>
@@ -35,7 +35,7 @@
         <app-ui-icon name="chevronRight" [size]="16" [strokeWidth]="2" />
       </app-ui-icon-button>
       <app-ui-button class="now-btn" variant="secondary" (click)="thisWeek()">Esta semana</app-ui-button>
-    </div>
+    </fieldset>
   </div>
 
   <p class="thint cardin" style="--d: 1">{{ hint() }}</p>
