@@ -81,7 +81,7 @@ describe('TenantGuestRepositoryImpl', () => {
       let hasError = false;
       let errorStatus = 0;
       repository.createGuest(payload).subscribe({
-        next: () => {},
+        next: () => undefined,
         error: (err) => {
           hasError = true;
           errorStatus = err.status;
@@ -133,7 +133,7 @@ describe('TenantGuestRepositoryImpl', () => {
     it('should propagate HTTP error when GET fails', () => {
       let hasError = false;
       repository.getGuests().subscribe({
-        next: () => {},
+        next: () => undefined,
         error: () => {
           hasError = true;
         },

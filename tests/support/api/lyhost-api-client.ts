@@ -17,7 +17,7 @@ export class LyhostApiClient {
   /**
    * Register a new tenant/user
    */
-  async registerTenant(data: any) {
+  async registerTenant(data: Record<string, unknown>) {
     const response = await this.request.post(`${this.baseUrl}/auth/register`, {
       data,
     });
@@ -74,7 +74,7 @@ export class LyhostApiClient {
   /**
    * Create a property (pre-requisite for units)
    */
-  async createProperty(propertyData: any) {
+  async createProperty(propertyData: Record<string, unknown>) {
     await this.ensureAuth();
     const response = await this.request.post(`${this.baseUrl}/properties`, {
       data: propertyData,
@@ -116,9 +116,11 @@ export class LyhostApiClient {
       return;
     }
 
-    const json = await listResponse.json();
-    const properties = json?.data || [];
-    const matchingProperties = properties.filter((p: any) => p.name === identifier);
+    const json = (await listResponse.json()) as {
+      data?: { id?: string; _id?: string; name?: string }[];
+    };
+    const properties = json.data ?? [];
+    const matchingProperties = properties.filter((p) => p.name === identifier);
 
     for (const property of matchingProperties) {
       const propertyId = property.id || property._id;
@@ -140,7 +142,7 @@ export class LyhostApiClient {
   /**
    * Create a unit
    */
-  async createUnit(unitData: any) {
+  async createUnit(unitData: Record<string, unknown>) {
     await this.ensureAuth();
     const response = await this.request.post(`${this.baseUrl}/units`, {
       data: unitData,

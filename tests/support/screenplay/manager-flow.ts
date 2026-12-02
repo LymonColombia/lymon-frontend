@@ -1,6 +1,8 @@
 import { expect, Page } from '@playwright/test';
 import { BrowseTheWeb } from './abilities/browse-the-web.ability';
 import { ManagerActor } from './actors/manager.actor';
+import { ActorQuestion } from './actors/actor.types';
+import { LyhostApiClient } from '../api/lyhost-api-client';
 import {
   openLyhostHome,
   openManagerLogin,
@@ -148,15 +150,15 @@ export class ManagerFlow {
     await this.actor.attemptsTo(deleteUnitByName(unitName));
   }
 
-  async asks<T>(question: any): Promise<T> {
+  async asks<T>(question: ActorQuestion<T>): Promise<T> {
     return this.actor.asks(question);
   }
 
-  async setupPropertyViaApi(apiClient: any, propertyData: any): Promise<any> {
+  async setupPropertyViaApi(apiClient: LyhostApiClient, propertyData: unknown): Promise<unknown> {
     return await apiClient.createProperty(propertyData);
   }
 
-  async cleanupPropertyViaApi(apiClient: any, propertyId: string): Promise<void> {
+  async cleanupPropertyViaApi(apiClient: LyhostApiClient, propertyId: string): Promise<void> {
     await apiClient.deleteProperty(propertyId);
   }
 
