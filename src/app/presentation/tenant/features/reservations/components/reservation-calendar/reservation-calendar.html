@@ -1,5 +1,5 @@
 <div class="tools">
-  <div class="chips" role="group" aria-label="Filtrar por canal">
+  <fieldset class="chips" aria-label="Filtrar por canal">
     @for (chip of chips(); track chip.channel) {
       <button
         type="button"
@@ -13,7 +13,7 @@
         <b>{{ chip.count }}</b>
       </button>
     }
-  </div>
+  </fieldset>
 
   <span class="grow"></span>
 
@@ -21,7 +21,7 @@
     <span class="occ">Ocupación en estas fechas: {{ occupancy() }} %</span>
   }
 
-  <div class="rng" role="group" aria-label="Fechas">
+  <fieldset class="rng" aria-label="Fechas">
     <app-ui-icon-button label="Semana anterior" (click)="previous()">
       <app-ui-icon name="chevronLeft" [size]="16" [strokeWidth]="2" />
     </app-ui-icon-button>
@@ -30,7 +30,7 @@
       <app-ui-icon name="chevronRight" [size]="16" [strokeWidth]="2" />
     </app-ui-icon-button>
     <app-ui-button variant="secondary" (click)="goToday()">Hoy</app-ui-button>
-  </div>
+  </fieldset>
 </div>
 
 <section class="card" [attr.aria-busy]="loading()">
