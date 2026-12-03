@@ -9,6 +9,8 @@
       </div>
     }
 
+    <!-- a page that heads its own content (the guest profile card) passes an empty title -->
+    @if (title() || hasRightContent()) {
     <div class="page-title-row">
       <div class="page-title-content">
         @if (hasCustomIcon() || iconName()) {
@@ -48,6 +50,7 @@
         </div>
       }
     </div>
+    }
 
     <div class="page-body">
       <ng-content></ng-content>

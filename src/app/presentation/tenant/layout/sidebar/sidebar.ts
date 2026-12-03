@@ -150,6 +150,14 @@ export class SidebarComponent {
     });
   }
 
+  /** The avatar toggles the account menu; from the collapsed rail it expands the rail first, as a group icon does. */
+  protected openAccountMenu(event: MouseEvent): void {
+    // the menu shuts on any click outside itself, which this one is: without this it would close at once
+    event.stopPropagation();
+    if (!this.expanded()) this.expandRail();
+    this.profileOpen.update((open) => !open);
+  }
+
   protected goToSettings(): void {
     void this.router.navigateByUrl('/admin/settings');
   }

@@ -72,7 +72,7 @@ export class TenantShellComponent {
     afterNextRender(() => this.watchMain());
   }
 
-  /** Feeds main's scrollbar width (--main-sbw) to the shell. */
+  /** Feeds main's scrollbar width (--main-sbw) and scroll offset (--sy, for the background) to the shell. */
   private watchMain(): void {
     const main = this.main()?.nativeElement;
     if (!main) return;
@@ -85,6 +85,21 @@ export class TenantShellComponent {
     resize.observe(main);
     syncScrollbar();
 
-    this.destroyRef.onDestroy(() => resize.disconnect());
+    // one write per frame at most; the background reads it in CSS
+    let frame = 0;
+    const onScroll = (): void => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        host.style.setProperty('--sy', String(main.scrollTop));
+      });
+    };
+    main.addEventListener('scroll', onScroll, { passive: true });
+
+    this.destroyRef.onDestroy(() => {
+      resize.disconnect();
+      main.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(frame);
+    });
   }
 }

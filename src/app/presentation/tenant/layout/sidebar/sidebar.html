@@ -70,7 +70,19 @@
   </nav>
 
   <div class="me">
-    <app-ui-avatar [name]="displayName()" />
+    <!-- on the collapsed rail the avatar is the way in: it unfolds the rail and opens the account menu;
+         expanded, the gear is the keyboard path, so the avatar leaves the tab order -->
+    <button
+      type="button"
+      class="me-avatar"
+      aria-label="Cuenta"
+      aria-haspopup="menu"
+      [attr.aria-expanded]="profileOpen()"
+      [attr.tabindex]="expanded() ? -1 : null"
+      (click)="openAccountMenu($event)"
+    >
+      <app-ui-avatar [name]="displayName()" />
+    </button>
     <div class="lbl me-text">
       <div class="me-name">
         <span class="me-name-text">{{ displayName() }}</span>

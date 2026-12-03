@@ -66,7 +66,9 @@ export const PROPERTIES_ROUTE = '/admin/properties';
 const isUnder = (url: string, route: string): boolean => url === route || url.startsWith(`${route}/`);
 
 /** The division whose items own the url, if any. */
-export function findNavDivision(url: string): NavDivision | undefined {
+export function findNavDivision(rawUrl: string): NavDivision | undefined {
+  // query and fragment are view state (filters, tabs), not where we are
+  const url = rawUrl.split(/[?#]/)[0];
   return NAV_DIVISIONS.find((d) => d.items.some((it) => isUnder(url, it.route)));
 }
 
