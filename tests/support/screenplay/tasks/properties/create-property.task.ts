@@ -21,7 +21,9 @@ export interface CreatePropertyData {
 
 /** Navigate to /admin/properties via the sidebar link */
 export const openPropertiesPage = (): ActorTask => async (actor: Actor) => {
-  await actor.browse.page.getByRole('link', { name: 'Propiedades y Unidades' }).click();
+  const page = actor.browse.page;
+  await page.getByRole('button', { name: 'Expandir menú' }).click();
+  await page.getByRole('link', { name: 'Propiedades', exact: true }).click();
 };
 
 /**

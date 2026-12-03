@@ -1,196 +1,211 @@
-<app-tenant-page-layout
-  title="Huéspedes CRM"
-  subtitle="Visualiza y gestiona la información de los huéspedes que han realizado reservas en tus propiedades."
-  iconName="bootstrapPeopleFill"
->
-  <section class="search-section">
-    <app-select
-      class="filter-select"
-      id="crm-search-field"
-      name="crm-search-field"
-      size="medium"
-      placeholder=""
-      [options]="selectOptions"
-      [hasIcon]="true"
-      [value]="searchField()"
-      (valueChange)="selectSearchField($event)"
-    >
-      <span icon class="filter-icon" aria-hidden="true">
-        @switch (selectedFilterOption().icon) {
-          @case ('user') {
-            <ng-icon name="bootstrapPerson" size="20px"></ng-icon>
-          }
-          @case ('mail') {
-            <ng-icon name="bootstrapEnvelope" size="20px"></ng-icon>
-          }
-          @case ('phone') {
-            <ng-icon name="bootstrapTelephone" size="20px"></ng-icon>
-          }
-        }
-      </span>
-    </app-select>
+<app-tenant-page-layout title="Huéspedes" [subtitle]="scopeLine()">
+  <div class="list">
+    <div class="g-tools cardin d1">
+      <div class="g-search" [class.has-value]="query()">
+        <label class="g-search-field">
+          <ng-icon name="bootstrapSearch" size="16px" aria-hidden="true"></ng-icon>
+          <span class="sr-only">Buscar huéspedes</span>
+          <input
+            #searchInput
+            type="search"
+            placeholder="Buscar por nombre, correo o teléfono"
+            [value]="query()"
+            (input)="onQuery(searchInput.value)"
+          />
+        </label>
+        <button
+          type="button"
+          class="g-search-clear"
+          aria-label="Borrar búsqueda"
+          [attr.tabindex]="query() ? null : -1"
+          [attr.aria-hidden]="!query()"
+          (click)="clearQuery(searchInput)"
+        >
+          <ng-icon name="bootstrapXLg" size="12px" aria-hidden="true"></ng-icon>
+        </button>
+      </div>
 
-    <label class="sr-only" for="searchInput">Buscar huésped</label>
-    <app-input
-      id="searchInput"
-      class="search-input"
-      type="text"
-      [placeholder]="searchPlaceholder()"
-      (valueChange)="onSearchTermChange(($event ?? '').toString())"
-    ></app-input>
-
-    <app-select
-      class="status-filter-select"
-      id="crm-status-filter"
-      name="crm-status-filter"
-      size="medium"
-      placeholder=""
-      [options]="statusSelectOptions"
-      [value]="statusFilter()"
-      (valueChange)="onStatusFilterChange($event)"
-    ></app-select>
-  </section>
-
-  @if (availableTags.length > 0) {
-    <div class="tags-filter-section">
-      <span class="tags-filter-label">Etiquetas</span>
-      <div class="tags-filter-row">
-        @for (tag of availableTags; track tag) {
+      <fieldset class="chips">
+        <legend class="sr-only">Estado</legend>
+        @for (chip of statusChips(); track chip.key) {
           <button
-            class="tag-chip"
-            [class.tag-chip--active]="isTagActive(tag)"
-            (click)="toggleTag(tag)"
             type="button"
+            class="chip"
+            [class.on]="statusFilter() === chip.key"
+            [attr.aria-pressed]="statusFilter() === chip.key"
+            (click)="setStatus(chip.key)"
           >
-            {{ tagLabels[tag] }}
+            {{ chip.label }} <span class="chip-n">{{ chip.count }}</span>
           </button>
         }
-      </div>
+      </fieldset>
     </div>
-  }
 
-  <section class="sort-section">
-    <span class="sort-label">Ordenar por</span>
-    <div class="sort-chips">
-      @for (col of sortColumns; track col) {
+    <fieldset class="g-tags cardin d1">
+      <legend class="k-label">Etiquetas</legend>
+      @for (tag of tags; track tag) {
         <button
-          class="sort-chip"
-          [class.sort-chip--active]="sortBy() === col"
-          (click)="setSort(col)"
           type="button"
+          class="chip sm"
+          [class.on]="isTagOn(tag)"
+          [attr.aria-pressed]="isTagOn(tag)"
+          (click)="toggleTag(tag)"
         >
-          {{ sortLabels[col] }}
+          {{ tagLabel(tag) }}
         </button>
       }
-    </div>
-    <button
-      class="sort-direction-btn"
-      (click)="toggleSortDirection()"
-      type="button"
-      [attr.aria-label]="sortDirection() === 'asc' ? 'Orden ascendente' : 'Orden descendente'"
-    >
-      <ng-icon
-        [name]="sortDirection() === 'asc' ? 'bootstrapArrowUp' : 'bootstrapArrowDown'"
-        size="14px"
-      ></ng-icon>
-      {{ sortDirection() === 'asc' ? 'Ascendente' : 'Descendente' }}
-    </button>
-  </section>
+    </fieldset>
 
-  @if (errorMessage()) {
-    <div class="alert alert-error">{{ errorMessage() }}</div>
-  }
-
-  <section class="table-card">
-    <table class="guests-table">
-      <thead>
-        <tr>
-          <th>Nombre del huésped</th>
-          <th>Correo electrónico</th>
-          <th>Teléfono</th>
-          <th>Última reserva</th>
-          <th>Estado</th>
-          <th>Acción</th>
-        </tr>
-      </thead>
-      <tbody>
-        @if (isLoading()) {
-          <tr>
-            <td class="empty-state" colspan="6">Cargando huéspedes...</td>
-          </tr>
-        } @else {
-          @for (guest of paginatedGuests(); track guest.email) {
-            <tr>
-              <td class="guest-name">{{ guest.name }}</td>
-              <td>{{ guest.email }}</td>
-              <td>{{ formatPhone(guest.phone) }}</td>
-              <td>{{ getLatestReservationLabel(guest) }}</td>
-              <td>
-                <span
-                  class="status-pill"
-                  [class.status-active]="guest.status === 'active'"
-                  [class.status-inactive]="guest.status === 'inactive'"
-                >
-                  {{ guest.status === 'active' ? 'Activo' : 'Inactivo' }}
-                </span>
-              </td>
-              <td>
-                <app-button
-                  class="btn-view-profile"
-                  variant="primary"
-                  size="medium"
-                  (clicked)="navigateToFullProfile(guest)"
-                >
-                  Ver perfil
-                </app-button>
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td class="empty-state" colspan="6">No se encontraron huéspedes con ese filtro.</td>
-            </tr>
-          }
-        }
-      </tbody>
-    </table>
-
-    @if (!isLoading() && pageNumbers().length > 0) {
-      <nav class="pagination" aria-label="Paginación de huéspedes">
-        <app-button
-          class="page-btn icon-btn"
-          variant="secondary"
-          size="medium"
-          [disabled]="currentPage() === 1"
-          (clicked)="goToPreviousPage()"
-          aria-label="Página anterior"
-        >
-          <ng-icon name="bootstrapChevronLeft" size="18px"></ng-icon>
-        </app-button>
-
-        @for (page of pageNumbers(); track page) {
-          <app-button
-            class="page-btn"
-            variant="secondary"
-            size="medium"
-            [disabled]="page === currentPage()"
-            (clicked)="goToPage(page)"
-          >
-            {{ page }}
-          </app-button>
-        }
-
-        <app-button
-          class="page-btn icon-btn"
-          variant="secondary"
-          size="medium"
-          [disabled]="currentPage() === totalPages()"
-          (clicked)="goToNextPage()"
-          aria-label="Página siguiente"
-        >
-          <ng-icon name="bootstrapChevronRight" size="18px"></ng-icon>
-        </app-button>
-      </nav>
+    @if (errorMessage()) {
+      <div class="banner cardin" role="alert">
+        <span>{{ errorMessage() }}</span>
+        <app-button variant="secondary" size="small" (clicked)="retry()">Reintentar</app-button>
+      </div>
     }
-  </section>
 
+    <section class="card table-card cardin d2" [attr.aria-busy]="isLoading()">
+      @if (isLoading()) {
+        <!-- placeholder bars in the table's rhythm; not a table, there is no data to head yet -->
+        <p class="sr-only">Cargando huéspedes</p>
+        <div class="skel-list" aria-hidden="true">
+          @for (i of skeletonRows; track i) {
+            <div class="skel-row">
+              <span class="who"><span class="face skel"></span><span class="skel line w-160"></span></span>
+              <span class="skel line w-100"></span>
+              <span class="skel line w-80"></span>
+              <span class="skel line w-24"></span>
+              <span class="skel line w-120"></span>
+              <span class="skel line w-80"></span>
+            </div>
+          }
+        </div>
+      } @else if (pageRows().length > 0) {
+        <div class="tbl-wrap">
+          <table class="tbl guests">
+            <thead>
+              <tr>
+                <th scope="col" class="sortable" [attr.aria-sort]="ariaSort('name')">
+                  <button type="button" class="th-sort" [class.on]="sortKey() === 'name'" [class.desc]="isDesc('name')" (click)="sortBy('name')">
+                    Huésped
+                    <span class="sort-ico" aria-hidden="true">
+                      <ng-icon class="idle" name="bootstrapArrowDownUp" size="11px"></ng-icon>
+                      <ng-icon class="dir" name="bootstrapArrowUp" size="11px"></ng-icon>
+                    </span>
+                  </button>
+                </th>
+                <th scope="col">Teléfono</th>
+                <th scope="col">Etiquetas</th>
+                <th scope="col" class="sortable" [attr.aria-sort]="ariaSort('stays')">
+                  <button type="button" class="th-sort" [class.on]="sortKey() === 'stays'" [class.desc]="isDesc('stays')" (click)="sortBy('stays')">
+                    Estadías
+                    <span class="sort-ico" aria-hidden="true">
+                      <ng-icon class="idle" name="bootstrapArrowDownUp" size="11px"></ng-icon>
+                      <ng-icon class="dir" name="bootstrapArrowUp" size="11px"></ng-icon>
+                    </span>
+                  </button>
+                </th>
+                <th scope="col" class="sortable" [attr.aria-sort]="ariaSort('recent')">
+                  <button type="button" class="th-sort" [class.on]="sortKey() === 'recent'" [class.desc]="isDesc('recent')" (click)="sortBy('recent')">
+                    Fechas
+                    <span class="sort-ico" aria-hidden="true">
+                      <ng-icon class="idle" name="bootstrapArrowDownUp" size="11px"></ng-icon>
+                      <ng-icon class="dir" name="bootstrapArrowUp" size="11px"></ng-icon>
+                    </span>
+                  </button>
+                </th>
+                <th scope="col">Estado</th>
+                <th scope="col"><span class="sr-only">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of pageRows(); track row.id) {
+                <tr class="g-row" [attr.data-id]="row.id">
+                  <td class="c-who">
+                    <div class="who">
+                      <span class="face" aria-hidden="true">{{ row.initials }}</span>
+                      <div class="who-text">
+                        <!-- a real link stretched over the row: Tab, Enter, new tab and "link" for screen readers -->
+                        <a class="arr-who row-link" [routerLink]="profileLink(row)" [state]="navState(row)">{{ row.name }}</a>
+                        <div class="arr-meta ellipsis">{{ row.email }}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="c-phone">
+                    @if (row.phone) {
+                      <span class="mono phone">{{ row.phone }}</span>
+                    } @else {
+                      <span class="muted">Sin teléfono</span>
+                    }
+                  </td>
+                  <td class="c-tags">
+                    <div class="pchips">
+                      @for (tag of row.tags.slice(0, visibleTags); track tag) {
+                        <span class="pchip">{{ tagLabel(tag) }}</span>
+                      }
+                      @if (row.tags.length > visibleTags) {
+                        <span class="pchip more">+{{ row.tags.length - visibleTags }}</span>
+                      }
+                      @if (row.tags.length === 0) {
+                        <span class="muted">Sin etiquetas</span>
+                      }
+                    </div>
+                  </td>
+                  <td class="c-stays">
+                    @if (row.loaded) {
+                      <span class="num">{{ row.stays }}</span>
+                      <span class="m-label">{{ row.stays === 1 ? 'estadía' : 'estadías' }}</span>
+                    } @else {
+                      <span class="skel line w-24" aria-hidden="true"></span>
+                    }
+                  </td>
+                  <td class="c-stay">
+                    @if (!row.loaded) {
+                      <span class="skel line w-120" aria-hidden="true"></span>
+                    } @else if (row.reference; as stay) {
+                      <div class="nowrap">{{ stayRange(stay) }}</div>
+                      <div class="arr-meta">{{ stayPlace(stay) }}</div>
+                    } @else {
+                      <!-- the status already says "Sin estadías"; screen readers still get the cell -->
+                      <span class="sr-only">Sin fechas</span>
+                    }
+                  </td>
+                  <td class="c-status">
+                    @if (row.loaded) {
+                      <app-stay-status [status]="row.status" />
+                    } @else {
+                      <span class="skel line w-80" aria-hidden="true"></span>
+                      <span class="sr-only">Cargando estadías</span>
+                    }
+                  </td>
+                  <td class="c-actions">
+                    <ng-icon class="row-chev" name="bootstrapChevronRight" size="14px" aria-hidden="true"></ng-icon>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="g-foot">
+          <app-crm-pager
+            [line]="pageLine()"
+            [canPrev]="currentPage() > 0"
+            [canNext]="currentPage() < pageCount() - 1"
+            (prev)="prevPage()"
+            (next)="nextPage()"
+          />
+        </div>
+      } @else if (rows().length > 0 && hasFilters()) {
+        <div class="soon center">
+          <b>Ningún huésped coincide con estos filtros</b>
+          <app-button variant="secondary" size="medium" (clicked)="clearFilters()">Limpiar filtros</app-button>
+        </div>
+      } @else if (!errorMessage()) {
+        <div class="soon center">
+          <b>Sin huéspedes todavía</b>
+          <span>Cada reserva, directa, de Booking.com o de Airbnb, agrega a su huésped aquí solo.</span>
+        </div>
+      }
+    </section>
+  </div>
 </app-tenant-page-layout>

@@ -1,11 +1,20 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-/** Row of an `<app-ui-menu>`. Listen to `(click)` on the host. */
+/**
+ * Row of an `<app-ui-menu>`. Listen to `(click)` on the host.
+ * Pass `checked` for a choice among options: the row becomes a `menuitemradio`.
+ */
 @Component({
   selector: 'app-ui-menu-item',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button type="button" role="menuitem" class="item" [class.item--danger]="tone() === 'danger'">
+    <button
+      type="button"
+      class="item"
+      [class.item--danger]="tone() === 'danger'"
+      [attr.role]="checked() === null ? 'menuitem' : 'menuitemradio'"
+      [attr.aria-checked]="checked()"
+    >
       <ng-content />
     </button>
   `,
@@ -54,4 +63,5 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 })
 export class UiMenuItemComponent {
   readonly tone = input<'default' | 'danger'>('default');
+  readonly checked = input<boolean | null>(null);
 }

@@ -54,6 +54,10 @@
     padding: 12px 16px;
   }
 
+  .search {
+    display: none;
+  }
+
   .menu-btn {
     display: inline-flex;
   }

@@ -1,0 +1,122 @@
+:host {
+  display: block;
+  flex: 0 1 320px;
+  min-width: 0;
+}
+
+.search {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 8px 0 16px;
+  border-radius: var(--ly-r-full);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-raised);
+  color: var(--ink-muted);
+  box-sizing: border-box;
+  margin: 0;
+  /* the border (the focus ring) changes at once; only the soft halo eases in and out */
+  transition: box-shadow 0.25s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.search:focus-within {
+  border-color: var(--primary-text);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.search-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  cursor: text;
+}
+
+.search-field ng-icon {
+  transition: color 0.2s ease-out;
+}
+
+.search:focus-within .search-field ng-icon {
+  color: var(--primary-text);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font: 400 14px/20px var(--font-sans);
+  color: var(--ink);
+  outline: none;
+  transition: opacity 0.16s ease-out, transform 0.16s ease-out;
+}
+
+.search input::placeholder {
+  color: var(--ink-muted);
+}
+
+.search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+/* Clearing: the typed text slides out before it empties */
+.search input.clearing {
+  opacity: 0;
+  transform: translateX(-6px);
+}
+
+.search-clear {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--ly-r-full);
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.6) rotate(-90deg);
+  visibility: hidden;
+  transition:
+    opacity 0.18s ease-out,
+    transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1),
+    background-color 0.15s,
+    color 0.15s,
+    visibility 0s 0.25s;
+}
+
+.search.has-value .search-clear {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.search-clear:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+
+.search-clear:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.search-clear:active {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search,
+  .search input,
+  .search-clear,
+  .search-field ng-icon {
+    transition: none;
+  }
+}

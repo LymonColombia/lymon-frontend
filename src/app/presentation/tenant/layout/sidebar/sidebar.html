@@ -17,7 +17,7 @@
     [attr.data-tip]="expanded() ? 'Contraer menú' : 'Expandir menú'"
     (click)="toggleRail()"
   >
-    <app-ui-icon class="chev" name="chevronsRight" [strokeWidth]="1.8" />
+    <ng-icon class="chev" name="bootstrapChevronRight" size="18px" aria-hidden="true" />
     <span class="lbl">{{ expanded() ? 'Contraer menú' : 'Expandir menú' }}</span>
   </button>
 
@@ -29,7 +29,7 @@
       ariaCurrentWhenActive="page"
       [attr.data-tip]="home.label"
     >
-      <app-ui-icon [name]="home.icon" />
+      <ng-icon [name]="home.icon" size="18px" aria-hidden="true" />
       <span class="lbl">{{ home.label }}</span>
     </a>
 
@@ -44,9 +44,9 @@
           [attr.data-tip]="group.label"
           (click)="toggleGroup(group)"
         >
-          <app-ui-icon [name]="group.icon" />
+          <ng-icon [name]="group.icon" size="18px" aria-hidden="true" />
           <span class="lbl">{{ group.label }}</span>
-          <app-ui-icon class="lbl group-chev" name="chevronDown" [size]="16" [strokeWidth]="1.8" />
+          <ng-icon class="lbl group-chev" name="bootstrapChevronDown" size="16px" aria-hidden="true" />
         </button>
 
         <div class="subs-wrap" [id]="'subs-' + group.id">
@@ -70,7 +70,19 @@
   </nav>
 
   <div class="me">
-    <app-ui-avatar [name]="displayName()" />
+    <!-- on the collapsed rail the avatar is the way in: it unfolds the rail and opens the account menu;
+         expanded, the gear is the keyboard path, so the avatar leaves the tab order -->
+    <button
+      type="button"
+      class="me-avatar"
+      aria-label="Cuenta"
+      aria-haspopup="menu"
+      [attr.aria-expanded]="profileOpen()"
+      [attr.tabindex]="expanded() ? -1 : null"
+      (click)="openAccountMenu($event)"
+    >
+      <app-ui-avatar [name]="displayName()" />
+    </button>
     <div class="lbl me-text">
       <div class="me-name">
         <span class="me-name-text">{{ displayName() }}</span>
@@ -97,15 +109,15 @@
         aria-haspopup="menu"
         [attr.aria-expanded]="menu.open()"
       >
-        <app-ui-icon name="settings" [size]="16" />
+        <ng-icon name="bootstrapGear" size="16px" aria-hidden="true" />
       </button>
 
       <app-ui-menu-item (click)="goToSettings()">
-        <app-ui-icon name="settings" [size]="16" />
+        <ng-icon name="bootstrapGear" size="16px" aria-hidden="true" />
         Configuración
       </app-ui-menu-item>
       <app-ui-menu-item tone="danger" (click)="logoutOpen.set(true)">
-        <app-ui-icon name="logout" [size]="16" />
+        <ng-icon name="bootstrapBoxArrowRight" size="16px" aria-hidden="true" />
         Cerrar sesión
       </app-ui-menu-item>
     </app-ui-menu>

@@ -1,0 +1,25 @@
+<form class="search" role="search" [class.has-value]="searchTerm()" (submit)="$event.preventDefault(); submit()">
+  <label class="search-field">
+    <ng-icon name="bootstrapSearch" size="16px" aria-hidden="true"></ng-icon>
+    <span class="sr-only">Buscar huéspedes</span>
+    <input
+      #searchInput
+      type="search"
+      enterkeyhint="search"
+      placeholder="Buscar huéspedes…"
+      [class.clearing]="isClearing()"
+      [value]="searchTerm()"
+      (input)="searchTerm.set(searchInput.value)"
+    />
+  </label>
+  <button
+    type="button"
+    class="search-clear"
+    aria-label="Borrar búsqueda"
+    [attr.tabindex]="searchTerm() ? null : -1"
+    [attr.aria-hidden]="!searchTerm()"
+    (click)="clear(searchInput)"
+  >
+    <ng-icon name="bootstrapXLg" size="12px" aria-hidden="true"></ng-icon>
+  </button>
+</form>

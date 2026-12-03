@@ -1,0 +1,194 @@
+.notification-panel {
+  position: relative;
+  display: inline-flex;
+  font-family: var(--font-sans);
+}
+
+.bell-button {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.bell-button:hover,
+.bell-button[aria-expanded='true'] {
+  background: var(--surface-sunken);
+}
+
+.bell-button:focus-visible,
+.mark-read-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  background: var(--danger);
+  color: var(--on-danger);
+  font: 600 11px/18px var(--font-sans);
+  text-align: center;
+  pointer-events: none;
+  box-sizing: border-box;
+  animation: badge-in 0.25s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@keyframes badge-in {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--surface-raised);
+  box-shadow: var(--ly-shadow-lg);
+  overflow: hidden;
+  animation: menu-in 0.18s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.dropdown-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.dropdown-title {
+  font: 600 15px/20px var(--font-sans);
+  color: var(--ink);
+}
+
+.mark-read-button {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--primary-text);
+  font: 600 12px/16px var(--font-sans);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.mark-read-button:hover {
+  background: var(--primary-soft);
+}
+
+.dropdown-body {
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.empty-state {
+  padding: 24px;
+  text-align: center;
+  font: 400 14px/20px var(--font-sans);
+  color: var(--ink-muted);
+}
+
+.notification-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  transition: background-color 0.15s;
+}
+
+.notification-item:first-child {
+  border-top: 0;
+}
+
+.notification-item.unread {
+  background: var(--primary-soft);
+}
+
+.item-icon {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.item-icon.reservation {
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.item-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.item-type {
+  font: 500 12px/16px var(--font-sans);
+  color: var(--ink-muted);
+}
+
+.item-message {
+  margin: 0;
+  font: 400 14px/20px var(--font-sans);
+  color: var(--ink);
+  overflow-wrap: break-word;
+}
+
+.item-time {
+  font: 500 12px/16px var(--font-mono);
+  color: var(--ink-muted);
+}
+
+/* pressed: controls sink a touch under the pointer */
+.bell-button:active,
+.mark-read-button:active {
+  transform: scale(0.96);
+}
+
+@media (max-width: 480px) {
+  .dropdown {
+    position: fixed;
+    top: 64px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge,
+  .dropdown {
+    animation: none;
+  }
+}

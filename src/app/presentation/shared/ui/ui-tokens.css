@@ -46,7 +46,28 @@
   --scrim: rgba(16, 32, 27, 0.35);
 
   --ly-shadow-sm: 0 1px 2px rgba(16, 32, 27, 0.05);
-  --ly-shadow-lg: 0 24px 48px -12px rgba(16, 32, 27, 0.18);
+  /* floating surfaces carry a hairline, so the shadow stays short and close */
+  --ly-shadow-lg: 0 8px 20px -6px rgba(16, 32, 27, 0.16);
+  /* the lifted active item in the rail */
+  --ly-shadow-active: 0 4px 12px rgba(8, 69, 57, 0.28);
+
+  --info: #1d4ed8;
+  --info-soft: #eff6ff;
+
+  /* booking channels: direct, Booking.com, Airbnb, Vrbo */
+  --ly-bg: var(--primary);
+  --ly-ink: var(--on-primary);
+  --bk-bg: #1d4fa8;
+  --bk-ink: #ffffff;
+  --ab-bg: #c2414a;
+  --ab-ink: #ffffff;
+  --vr-bg: #6d28d9;
+  --vr-ink: #ffffff;
+
+  /* content column shared by the topbar and the views, so their edges line up */
+  --page-max-width: 1400px;
+  --page-pad-left: 32px;
+  --page-pad-right: 32px;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -70,6 +91,12 @@
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
   color-scheme: light;
+
+  /* Bridge for pages not redesigned yet: inside the shell their legacy tokens follow the theme. */
+  --color-bg-primary: var(--surface-raised);
+  --color-bg-secondary: var(--surface);
+  --color-bg-tertiary: var(--surface-sunken);
+  --color-border-light: var(--line);
 }
 
 /* Black-and-white scale, green only where it carries meaning. */
@@ -104,25 +131,58 @@
   --scrim: rgba(0, 0, 0, 0.6);
 
   --ly-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --ly-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
-}
+  --ly-shadow-lg: 0 8px 20px rgba(0, 0, 0, 0.5);
+  --ly-shadow-active: 0 4px 12px rgba(0, 0, 0, 0.45);
 
-/*
- * Bridge for pages that have not been redesigned yet: inside the shell their
- * legacy tokens follow the active theme, so they stay readable in dark mode.
- */
-.ly-theme {
-  --color-bg-primary: var(--surface-raised);
-  --color-bg-secondary: var(--surface);
-  --color-bg-tertiary: var(--surface-sunken);
-  --color-border-light: var(--line);
-}
+  --info: #93c5fd;
+  --info-soft: #172554;
 
-.ly-theme[data-theme='dark'] {
+  --bk-bg: #7aa5f5;
+  --bk-ink: #0a0a0a;
+  --ab-bg: #ff8a84;
+  --ab-ink: #0a0a0a;
+  --vr-bg: #a78bfa;
+  --vr-ink: #0a0a0a;
+
+  /* Bridge for pages not redesigned yet: inside the shell their legacy tokens follow the theme. */
   --color-text-primary: var(--ink);
   --color-text-secondary: var(--ink-muted);
   --color-text-tertiary: var(--ink-muted);
   --color-border-medium: var(--line-strong);
+}
+
+@media (max-width: 900px) {
+  .ly-theme {
+    --page-pad-left: 16px;
+    --page-pad-right: 16px;
+  }
+}
+
+/*
+ * The legacy app-button inside the new dialogs (sign-out, notes) takes the LyHost look:
+ * Geist, pill radius, brand green, no shadows. Global because the dialogs project their
+ * buttons from many components.
+ */
+.ly-theme dialog app-button {
+  --font-primary: var(--font-sans);
+  --font-weight-semibold: 500;
+  --radius-md: var(--ly-r-full);
+  --color-primary: var(--primary);
+  --color-primary-dark: var(--ink);
+  --color-bg-primary: var(--surface-raised);
+  --color-bg-secondary: var(--surface-sunken);
+  --color-text-primary: var(--ink);
+  --color-border-light: var(--line-strong);
+  --color-danger: var(--danger);
+  --shadow-sm: none;
+  --shadow-xs: none;
+  --shadow-md: none;
+  --shadow-primary: none;
+}
+
+.ly-theme dialog app-button.btn-primary,
+.ly-theme dialog app-button.btn-danger {
+  --color-bg-primary: var(--on-primary);
 }
 
 /*
@@ -131,7 +191,7 @@
  * its sun/moon swap keeps its own transform transition.
  */
 .ly-theme--switching,
-.ly-theme--switching *:not(app-ui-theme-toggle *) {
+.ly-theme--switching *:not(app-ui-theme-toggle *, .theme-btn *) {
   transition:
     background-color 300ms ease-out,
     color 300ms ease-out,

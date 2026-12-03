@@ -6,11 +6,10 @@ import {
   contentChild,
   input,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Params, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { bootstrapChevronLeft } from '@ng-icons/bootstrap-icons';
 
-import { FooterComponent } from '@/presentation/shared/components/footer/footer';
 import {
   BreadcrumbComponent,
   BreadcrumbItem,
@@ -42,7 +41,6 @@ export class TenantPageIconDirective {}
   },
   imports: [
     RouterLink,
-    FooterComponent,
     BreadcrumbComponent,
     NgIcon,
   ],
@@ -58,6 +56,8 @@ export class TenantPageLayoutComponent {
   readonly breadcrumbItems = input<readonly BreadcrumbItem[]>([]);
   readonly backLink = input<string | null>(null);
   readonly backLabel = input<string>('Volver');
+  /** Query params for the back link, so a list comes back with its filters. */
+  readonly backQueryParams = input<Params | null>(null);
 
   private readonly metaSlot = contentChild(TenantPageMetaDirective);
   private readonly actionsSlot = contentChild(TenantPageActionsDirective);

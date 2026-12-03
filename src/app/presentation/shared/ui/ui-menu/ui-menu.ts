@@ -52,7 +52,7 @@ export class UiMenuComponent {
 
   protected onPanelClick(event: Event): void {
     const target = event.target as HTMLElement | null;
-    if (target?.closest('[role="menuitem"]')) this.open.set(false);
+    if (target?.closest('[role^="menuitem"]')) this.open.set(false);
   }
 
   protected onPanelKeydown(event: KeyboardEvent): void {
@@ -71,7 +71,7 @@ export class UiMenuComponent {
         items[0].focus();
         break;
       case 'End':
-        items[items.length - 1].focus();
+        items.at(-1)?.focus();
         break;
       default:
         return;
@@ -92,7 +92,7 @@ export class UiMenuComponent {
 
   private items(): HTMLElement[] {
     return Array.from(
-      this.host.nativeElement.querySelectorAll<HTMLElement>('.panel [role="menuitem"]'),
+      this.host.nativeElement.querySelectorAll<HTMLElement>('.panel [role^="menuitem"]'),
     );
   }
 }

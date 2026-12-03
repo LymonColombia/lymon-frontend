@@ -24,8 +24,6 @@ import {
 import { GetReservationsUseCase } from '@/domain/shared/reservation/use-cases/get-reservations.use-case';
 import { GetPropertiesUseCase } from '@/domain/shared/property/use-cases/get-properties.use-case';
 import { GetUnitsUseCase } from '@/domain/shared/property/use-cases/get-units.use-case';
-import { NotificationPollingService } from '@/infrastructure/tenant/services/notification-polling.service';
-import { NotificationPanelComponent } from '@/presentation/tenant/features/dashboard/pages/dashboard/components/notification-panel/notification-panel';
 import { Reservation } from '@/domain/shared/reservation/reservation.model';
 
 const RESERVATIONS_PAGE_LIMIT = 500;
@@ -37,7 +35,7 @@ const REVENUE_STATUSES = [...OCCUPIED_STATUSES, ...FINISHED_STATUSES] as const;
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, NgIcon, NotificationPanelComponent],
+  imports: [CommonModule, NgIcon],
   providers: [provideIcons({ bootstrapCash, bootstrapCurrencyDollar, bootstrapGraphUpArrow })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['./dashboard.css'],
@@ -47,7 +45,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private readonly getReservationsUseCase = inject(GetReservationsUseCase);
   private readonly getPropertiesUseCase = inject(GetPropertiesUseCase);
   private readonly getUnitsUseCase = inject(GetUnitsUseCase);
-  private readonly notificationPollingService = inject(NotificationPollingService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly reservations = signal<Reservation[]>([]);
@@ -128,12 +125,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.notificationPollingService.startPolling();
     this.loadDashboardData();
   }
 
   ngOnDestroy(): void {
-    this.notificationPollingService.stopPolling();
     this.revenueChart?.destroy();
     this.countChart?.destroy();
   }

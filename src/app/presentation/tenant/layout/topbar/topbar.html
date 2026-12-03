@@ -9,7 +9,10 @@
       <app-ui-icon name="menu" [strokeWidth]="1.8" />
     </app-ui-icon-button>
 
-    <app-property-scope />
+    <!-- only where the open view filters by it, so it never promises a filter that is not applied -->
+    @if (scoped()) {
+      <app-property-scope />
+    }
 
     <nav class="crumb" aria-label="Ruta">
       @if (group()) {
@@ -19,6 +22,8 @@
       <span class="now" aria-current="page">{{ label() }}</span>
     </nav>
 
+    <app-guest-search class="search" />
     <app-ui-theme-toggle [theme]="theme()" (toggled)="themeToggled.emit()" />
+    <app-notification-panel />
   </div>
 </header>

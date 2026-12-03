@@ -1,18 +1,16 @@
 :host {
   display: block;
   min-height: 100vh;
-  background-color: var(--color-bg-secondary);
 }
 
 .main-content {
   width: 100%;
   min-height: 100vh;
-  background-color: var(--color-bg-secondary);
+  padding: 0 var(--page-pad-right) 40px var(--page-pad-left);
 }
 
 .dashboard-container {
-  padding: var(--spacing-3xl);
-  max-width: var(--max-width-2xl);
+  max-width: var(--page-max-width);
   margin: 0 auto;
   font-family: var(--font-primary);
   animation: dashboard-enter 220ms ease-out;
@@ -400,10 +398,6 @@
   .main-content {
     margin-left: 0;
     width: 100%;
-  }
-
-  .dashboard-container {
-    padding: var(--spacing-xl);
   }
 
   .kpi-grid {

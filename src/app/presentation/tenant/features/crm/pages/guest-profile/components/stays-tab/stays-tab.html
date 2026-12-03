@@ -1,0 +1,139 @@
+<section #card class="card cardin d1">
+  @if (state.isBookingsLoading()) {
+    <p class="sr-only">Cargando estadías</p>
+    <div class="filters" aria-hidden="true">
+      @for (i of skeletonFilters; track i) {
+        <div class="filter">
+          <span class="skel line sm w-60"></span>
+          <span class="skel sk-field"></span>
+        </div>
+      }
+    </div>
+    <div class="year" aria-hidden="true">
+      <div class="year-h">
+        <span class="skel sk-year w-60"></span>
+        <span class="skel line sm w-120"></span>
+      </div>
+      <div class="timeline">
+        @for (i of skeletonRows; track i) {
+          <div class="stay">
+            <span class="skel sk-tile"></span>
+            <div class="stay-body">
+              <div class="stay-main">
+                <span class="skel line w-200"></span>
+                <span class="skel line w-160"></span>
+                <span class="skel line sm w-200"></span>
+              </div>
+              <span class="skel line w-80"></span>
+              <div class="stay-side">
+                <span class="skel line w-80"></span>
+                <span class="skel line w-100"></span>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  } @else if (state.bookingsError()) {
+    <p class="feedback err">{{ state.bookingsError() }}</p>
+  } @else if (sorted().length === 0) {
+    <p class="feedback">Todavía no tiene estadías.</p>
+  } @else {
+    <div class="filters">
+      <div class="filter">
+        <label class="k-label" for="stays-place">Lugar</label>
+        <app-select id="stays-place" size="medium" [options]="placeOptions()" [value]="filters().place" (valueChange)="setFilter('place', $event)" />
+      </div>
+      <div class="filter">
+        <label class="k-label" for="stays-status">Estado</label>
+        <app-select id="stays-status" size="medium" [options]="statusOptions()" [value]="filters().status" (valueChange)="setFilter('status', $event)" />
+      </div>
+      <div class="filter">
+        <label class="k-label" for="stays-channel">Canal</label>
+        <app-select id="stays-channel" size="medium" [options]="channelOptions()" [value]="filters().channel" (valueChange)="setFilter('channel', $event)" />
+      </div>
+      <div class="filter">
+        <label class="k-label" for="stays-from">Desde</label>
+        <app-shift-date-picker id="stays-from" placeholder="Cualquiera" [value]="filters().from" [maxDate]="filters().to" [rangeAnchor]="filters().to" (dateChange)="setFilter('from', $event)" />
+      </div>
+      <div class="filter">
+        <label class="k-label" for="stays-to">Hasta</label>
+        <app-shift-date-picker id="stays-to" placeholder="Cualquiera" [value]="filters().to" [minDate]="filters().from" [rangeAnchor]="filters().from" (dateChange)="setFilter('to', $event)" />
+      </div>
+      @if (hasFilters()) {
+        <button type="button" class="linkbtn clear" (click)="clearFilters()">Limpiar filtros</button>
+      }
+    </div>
+
+    @if (filtered().length === 0) {
+      <div class="soon center">
+        <b>Ninguna estadía coincide con estos filtros</b>
+        <app-button variant="secondary" size="medium" (clicked)="clearFilters()">Limpiar filtros</app-button>
+      </div>
+    }
+    @for (group of years(); track group.year) {
+      <section class="year" [attr.aria-labelledby]="'stays-' + group.year">
+        <div class="year-h">
+          <h2 class="year-t" [id]="'stays-' + group.year">{{ group.year }}</h2>
+          <span class="arr-meta">{{ group.summary }}</span>
+        </div>
+        <ol class="timeline">
+          @for (row of group.rows; track row.booking.id) {
+            <li class="stay" [class.cancelled]="row.cancelled">
+              <!-- a desk calendar with the arrival date, said in full in the dates line -->
+              <div class="dtile" aria-hidden="true">
+                <span class="dtile-m">{{ row.month }}</span>
+                <b class="dtile-d">{{ row.day }}</b>
+              </div>
+              <!-- fixed-width columns after the stay, so channel, status and amount line up row under row -->
+              <div class="stay-body">
+                <!-- each fact has its own weight: where (bold), how long (bold) and when (plain), then the reference (small) -->
+                <div class="stay-main">
+                  <div class="stay-title">
+                    <span class="place">
+                      @if (row.property) {
+                        <b class="prop">{{ row.property }}</b>
+                      }
+                      @if (row.unit) {
+                        <span class="unit">{{ row.unit }}</span>
+                      }
+                    </span>
+                    @if (row.when) {
+                      <span class="when">{{ row.when }}</span>
+                    }
+                  </div>
+                  <div class="facts">
+                    <b class="nights">{{ row.nights }}</b>
+                    <span>{{ row.dates }}</span>
+                  </div>
+                  <div class="arr-meta facts">
+                    <span>Reserva <span class="mono code">{{ row.code }}</span></span>
+                    @if (row.booked) {
+                      <span>Reservada el {{ row.booked }}</span>
+                    }
+                  </div>
+                </div>
+                <span class="channel {{ row.channelCls }}">{{ row.channel }}</span>
+                <div class="stay-side">
+                  <span class="st {{ row.status.tone }}">{{ row.status.label }}</span>
+                  <span class="mono total">{{ row.total }}</span>
+                </div>
+              </div>
+            </li>
+          }
+        </ol>
+      </section>
+    }
+    @if (filtered().length > 0) {
+      <div class="foot">
+        <app-crm-pager
+          [line]="pageLine()"
+          [canPrev]="currentPage() > 0"
+          [canNext]="currentPage() < pageCount() - 1"
+          (prev)="goToPage(currentPage() - 1)"
+          (next)="goToPage(currentPage() + 1)"
+        />
+      </div>
+    }
+  }
+</section>
