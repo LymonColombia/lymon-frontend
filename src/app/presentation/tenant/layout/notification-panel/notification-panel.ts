@@ -5,27 +5,25 @@ import {
   HostListener,
   inject,
   OnDestroy,
+  OnInit,
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
-  bootstrapBell,
-  bootstrapBellFill,
   bootstrapCalendarEvent,
   bootstrapExclamationTriangle,
 } from '@ng-icons/bootstrap-icons';
 import { NotificationPollingService } from '@/infrastructure/tenant/services/notification-polling.service';
 import { Notification } from '@/domain/tenant/notification/notification.model';
+import { UiIconComponent } from '@/presentation/shared/ui/ui-icon/ui-icon';
 
 @Component({
   selector: 'app-notification-panel',
   standalone: true,
-  imports: [CommonModule, NgIcon],
+  imports: [CommonModule, NgIcon, UiIconComponent],
   providers: [
     provideIcons({
-      bootstrapBell,
-      bootstrapBellFill,
       bootstrapCalendarEvent,
       bootstrapExclamationTriangle,
     }),
@@ -34,7 +32,8 @@ import { Notification } from '@/domain/tenant/notification/notification.model';
   styleUrl: './notification-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class NotificationPanelComponent implements OnDestroy {
+/** Bell in the shell header; it polls for new notifications while the shell is open. */
+export class NotificationPanelComponent implements OnInit, OnDestroy {
   private readonly notificationService = inject(NotificationPollingService);
   private readonly elementRef = inject(ElementRef);
   private readonly nowInterval: ReturnType<typeof setInterval>;
@@ -48,7 +47,12 @@ export class NotificationPanelComponent implements OnDestroy {
     this.nowInterval = setInterval(() => this.now.set(new Date()), 60_000);
   }
 
+  ngOnInit(): void {
+    this.notificationService.startPolling();
+  }
+
   ngOnDestroy(): void {
+    this.notificationService.stopPolling();
     clearInterval(this.nowInterval);
   }
 
