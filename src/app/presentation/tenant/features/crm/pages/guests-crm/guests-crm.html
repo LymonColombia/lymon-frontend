@@ -85,20 +85,32 @@
             <thead>
               <tr>
                 <th scope="col" class="sortable" [attr.aria-sort]="ariaSort('name')">
-                  <button type="button" class="th-sort" [class.on]="sortKey() === 'name'" (click)="sortBy('name')">
-                    Huésped <ng-icon [name]="sortIcon('name')" size="12px" aria-hidden="true"></ng-icon>
+                  <button type="button" class="th-sort" [class.on]="sortKey() === 'name'" [class.desc]="isDesc('name')" (click)="sortBy('name')">
+                    Huésped
+                    <span class="sort-ico" aria-hidden="true">
+                      <ng-icon class="idle" name="bootstrapArrowDownUp" size="11px"></ng-icon>
+                      <ng-icon class="dir" name="bootstrapArrowUp" size="11px"></ng-icon>
+                    </span>
                   </button>
                 </th>
                 <th scope="col">Teléfono</th>
                 <th scope="col">Etiquetas</th>
                 <th scope="col" class="sortable" [attr.aria-sort]="ariaSort('stays')">
-                  <button type="button" class="th-sort" [class.on]="sortKey() === 'stays'" (click)="sortBy('stays')">
-                    Estadías <ng-icon [name]="sortIcon('stays')" size="12px" aria-hidden="true"></ng-icon>
+                  <button type="button" class="th-sort" [class.on]="sortKey() === 'stays'" [class.desc]="isDesc('stays')" (click)="sortBy('stays')">
+                    Estadías
+                    <span class="sort-ico" aria-hidden="true">
+                      <ng-icon class="idle" name="bootstrapArrowDownUp" size="11px"></ng-icon>
+                      <ng-icon class="dir" name="bootstrapArrowUp" size="11px"></ng-icon>
+                    </span>
                   </button>
                 </th>
                 <th scope="col" class="sortable" [attr.aria-sort]="ariaSort('recent')">
-                  <button type="button" class="th-sort" [class.on]="sortKey() === 'recent'" (click)="sortBy('recent')">
-                    Fechas <ng-icon [name]="sortIcon('recent')" size="12px" aria-hidden="true"></ng-icon>
+                  <button type="button" class="th-sort" [class.on]="sortKey() === 'recent'" [class.desc]="isDesc('recent')" (click)="sortBy('recent')">
+                    Fechas
+                    <span class="sort-ico" aria-hidden="true">
+                      <ng-icon class="idle" name="bootstrapArrowDownUp" size="11px"></ng-icon>
+                      <ng-icon class="dir" name="bootstrapArrowUp" size="11px"></ng-icon>
+                    </span>
                   </button>
                 </th>
                 <th scope="col">Estado</th>
@@ -107,12 +119,13 @@
             </thead>
             <tbody>
               @for (row of pageRows(); track row.id) {
-                <tr>
+                <tr class="g-row" [attr.data-id]="row.id">
                   <td class="c-who">
                     <div class="who">
                       <span class="face" aria-hidden="true">{{ row.initials }}</span>
                       <div class="who-text">
-                        <div class="arr-who">{{ row.name }}</div>
+                        <!-- a real link stretched over the row: Tab, Enter, new tab and "link" for screen readers -->
+                        <a class="arr-who row-link" [routerLink]="profileLink(row)" [state]="navState(row)">{{ row.name }}</a>
                         <div class="arr-meta ellipsis">{{ row.email }}</div>
                       </div>
                     </div>
@@ -152,7 +165,7 @@
                       <div class="nowrap">{{ stayRange(stay) }}</div>
                       <div class="arr-meta">{{ stayPlace(stay) }}</div>
                     } @else {
-                      <!-- the status pill already says "Sin estadías"; screen readers still get the cell -->
+                      <!-- the status already says "Sin estadías"; screen readers still get the cell -->
                       <span class="sr-only">Sin fechas</span>
                     }
                   </td>
@@ -165,7 +178,7 @@
                     }
                   </td>
                   <td class="c-actions">
-                    <app-button variant="ghost" size="small" (clicked)="openGuest(row)">Ver perfil</app-button>
+                    <ng-icon class="row-chev" name="bootstrapChevronRight" size="14px" aria-hidden="true"></ng-icon>
                   </td>
                 </tr>
               }
@@ -174,23 +187,13 @@
         </div>
 
         <div class="g-foot">
-          <span class="muted small">{{ pageLine() }}</span>
-          @if (pageCount() > 1) {
-            <div class="pager">
-              <button type="button" class="iconbtn" aria-label="Página anterior" [disabled]="currentPage() === 0" (click)="prevPage()">
-                <ng-icon name="bootstrapChevronLeft" size="14px" aria-hidden="true"></ng-icon>
-              </button>
-              <button
-                type="button"
-                class="iconbtn"
-                aria-label="Página siguiente"
-                [disabled]="currentPage() >= pageCount() - 1"
-                (click)="nextPage()"
-              >
-                <ng-icon name="bootstrapChevronRight" size="14px" aria-hidden="true"></ng-icon>
-              </button>
-            </div>
-          }
+          <app-crm-pager
+            [line]="pageLine()"
+            [canPrev]="currentPage() > 0"
+            [canNext]="currentPage() < pageCount() - 1"
+            (prev)="prevPage()"
+            (next)="nextPage()"
+          />
         </div>
       } @else if (rows().length > 0 && hasFilters()) {
         <div class="soon center">

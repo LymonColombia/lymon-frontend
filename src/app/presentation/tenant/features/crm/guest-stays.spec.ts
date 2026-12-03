@@ -2,6 +2,7 @@ import { CrmGuestBooking } from '@/domain/tenant/crm/crm-guest.model';
 import {
   dayOf,
   formatPhone,
+  formatStayRange,
   initials,
   nightsOf,
   referenceStay,
@@ -46,6 +47,20 @@ describe('guest-stays', () => {
       booking('c', '2026-10-01', '2026-10-03'),
     ]);
     expect(stays.map((s) => s.id)).toEqual(['c']);
+  });
+
+  describe('formatStayRange', () => {
+    it('leaves the year out within the current one', () => {
+      expect(formatStayRange(booking('a', '2026-12-03', '2026-12-05'), ON)).toBe('3 de dic – 5 de dic');
+    });
+
+    it('says another year once, at the end', () => {
+      expect(formatStayRange(booking('a', '2027-02-14', '2027-02-18'), ON)).toBe('14 de feb – 18 de feb de 2027');
+    });
+
+    it('names both years when the stay crosses into a new one', () => {
+      expect(formatStayRange(booking('a', '2025-12-26', '2026-01-02'), ON)).toBe('26 de dic de 2025 – 2 de ene de 2026');
+    });
   });
 
   describe('stayStatus', () => {

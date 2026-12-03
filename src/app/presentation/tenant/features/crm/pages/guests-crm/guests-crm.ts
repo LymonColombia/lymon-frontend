@@ -2,7 +2,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -10,15 +13,13 @@ import {
   untracked,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ActivatedRoute, Params, Router } from '@angular/router';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription, catchError, from, map, mergeMap, of } from 'rxjs';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
-  bootstrapArrowDown,
   bootstrapArrowDownUp,
   bootstrapArrowUp,
-  bootstrapChevronLeft,
   bootstrapChevronRight,
   bootstrapSearch,
   bootstrapXLg,
@@ -29,6 +30,7 @@ import { GetCrmGuestBookingsUseCase } from '@/domain/tenant/crm/use-cases/get-cr
 import { GetCrmGuestsUseCase } from '@/domain/tenant/crm/use-cases/get-crm-guests.use-case';
 import { ButtonComponent } from '@/presentation/shared/components/button/button';
 import { TenantPageLayoutComponent } from '@/presentation/tenant/layout/tenant-page-layout/tenant-page-layout';
+import { CrmPagerComponent } from '@/presentation/tenant/features/crm/components/pager/pager';
 import { StayStatusComponent } from '@/presentation/tenant/features/crm/components/stay-status/stay-status';
 import {
   StayStatus,
@@ -75,6 +77,12 @@ const VISIBLE_TAGS = 2;
 /** Bookings are fetched per guest; a few at a time keeps the API and the browser calm. */
 const BOOKINGS_CONCURRENCY = 4;
 const GUESTS_ROUTE = '/admin/crm/guests';
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+/** Re-sort motion: rows glide to their new place; new ones fade in once the others start moving. */
+const ROW_MOVE_MS = 320;
+const ROW_FADE_MS = 220;
+const ROW_FADE_DELAY_MS = 80;
+const ROW_EASING = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
 
 const STATUS_CHIPS: { key: StatusFilter; label: string }[] = [
   { key: 'all', label: 'Todos' },
@@ -92,13 +100,11 @@ const LOADING_STATUS: StayStatus = { key: 'none', label: 'Cargando', tone: 'off'
   selector: 'app-guests-crm',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TenantPageLayoutComponent, ButtonComponent, NgIcon, StayStatusComponent],
+  imports: [TenantPageLayoutComponent, ButtonComponent, NgIcon, StayStatusComponent, RouterLink, CrmPagerComponent],
   providers: [
     provideIcons({
-      bootstrapArrowDown,
       bootstrapArrowDownUp,
       bootstrapArrowUp,
-      bootstrapChevronLeft,
       bootstrapChevronRight,
       bootstrapSearch,
       bootstrapXLg,
@@ -111,6 +117,8 @@ export class GuestsCrmComponent implements OnInit {
   private readonly getCrmGuestsUseCase = inject(GetCrmGuestsUseCase);
   private readonly getCrmGuestBookingsUseCase = inject(GetCrmGuestBookingsUseCase);
   private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly scope = inject(PropertyScopeService);
@@ -243,6 +251,7 @@ export class GuestsCrmComponent implements OnInit {
   }
 
   sortBy(key: SortKey): void {
+    const before = this.rowTops();
     if (this.sortKey() === key) {
       this.sortDir.update((d) => (d === 1 ? -1 : 1));
     } else {
@@ -251,6 +260,7 @@ export class GuestsCrmComponent implements OnInit {
       this.sortDir.set(key === 'stays' ? -1 : 1);
     }
     this.page.set(0);
+    afterNextRender(() => this.playReorder(before), { injector: this.injector });
   }
 
   ariaSort(key: SortKey): 'ascending' | 'descending' | 'none' {
@@ -258,9 +268,44 @@ export class GuestsCrmComponent implements OnInit {
     return this.sortDir() === 1 ? 'ascending' : 'descending';
   }
 
-  sortIcon(key: SortKey): string {
-    if (this.sortKey() !== key) return 'bootstrapArrowDownUp';
-    return this.sortDir() === 1 ? 'bootstrapArrowUp' : 'bootstrapArrowDown';
+  isDesc(key: SortKey): boolean {
+    return this.sortKey() === key && this.sortDir() === -1;
+  }
+
+  private rowElements(): HTMLElement[] {
+    return [...this.host.nativeElement.querySelectorAll<HTMLElement>('tr.g-row[data-id]')];
+  }
+
+  /** Where each visible row sits before a re-sort, by guest id. */
+  private rowTops(): Map<string, number> {
+    return new Map(this.rowElements().map((tr) => [tr.dataset['id'] ?? '', tr.getBoundingClientRect().top]));
+  }
+
+  /**
+   * FLIP: rows that stay on the page glide from where they were to where the new order puts them,
+   * rows new to the page fade in; nothing moves for people who asked for less motion.
+   */
+  private playReorder(before: Map<string, number>): void {
+    if (globalThis.matchMedia?.(REDUCED_MOTION_QUERY).matches) return;
+    for (const tr of this.rowElements()) {
+      const top = before.get(tr.dataset['id'] ?? '');
+      if (top === undefined) {
+        tr.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], {
+          duration: ROW_FADE_MS,
+          easing: 'ease-out',
+          delay: ROW_FADE_DELAY_MS,
+          fill: 'backwards',
+        });
+        continue;
+      }
+      const dy = top - tr.getBoundingClientRect().top;
+      if (dy !== 0) {
+        tr.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], {
+          duration: ROW_MOVE_MS,
+          easing: ROW_EASING,
+        });
+      }
+    }
   }
 
   clearFilters(): void {
@@ -284,9 +329,13 @@ export class GuestsCrmComponent implements OnInit {
   }
 
   /** Opens the profile handing over the guest (saves a refetch) and the filters (for the way back). */
-  openGuest(row: GuestRow): void {
-    const state: GuestProfileNavState = { guest: row.guest, listQuery: this.queryParams() };
-    void this.router.navigate([GUESTS_ROUTE, row.id], { state });
+  profileLink(row: GuestRow): string[] {
+    return [GUESTS_ROUTE, row.id];
+  }
+
+  /** Hands the profile the guest (no refetch) and the list's filters (for its back link). */
+  navState(row: GuestRow): GuestProfileNavState {
+    return { guest: row.guest, listQuery: this.queryParams() };
   }
 
   stayRange(stay: CrmGuestBooking): string {

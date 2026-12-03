@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { StayStatus } from '@/presentation/tenant/features/crm/guest-stays';
 
-/** Pill with where a guest is today: in house, arriving, past or without stays. */
+/** Where a guest is today (in house, arriving, past or without stays), as a word in its tone. */
 @Component({
   selector: 'app-stay-status',
   standalone: true,

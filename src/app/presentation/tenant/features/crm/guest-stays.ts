@@ -6,7 +6,8 @@ import {
 
 /** Where a guest is relative to today, worked out from their stays. */
 export type StayStatusKey = 'none' | 'in' | 'soon' | 'past';
-export type StayStatusTone = 'ok' | 'wait' | 'off';
+/** ok and wait are today's business (strong), plain is ahead (ink), off is behind or nothing (muted). */
+export type StayStatusTone = 'ok' | 'wait' | 'plain' | 'off';
 
 export interface StayStatus {
   key: StayStatusKey;
@@ -96,7 +97,7 @@ export function stayStatus(bookings: readonly CrmGuestBooking[], on = today()): 
     if (daysBetween(on, dayOf(now.checkOut)) === 0) return { key: 'in', label: 'Sale hoy', tone: 'ok' };
     return { key: 'in', label: 'Hospedado', tone: 'ok' };
   }
-  if (nextStay(stays, on)) return { key: 'soon', label: 'Por llegar', tone: 'wait' };
+  if (nextStay(stays, on)) return { key: 'soon', label: 'Por llegar', tone: 'plain' };
   return { key: 'past', label: 'Anterior', tone: 'off' };
 }
 
@@ -150,8 +151,21 @@ export function formatDateTime(iso: string): string {
   return Number.isNaN(date.getTime()) ? NO_DATE : clean(DATE_TIME.format(date));
 }
 
-export function formatStayRange(booking: CrmGuestBooking): string {
-  return `${formatShortDate(booking.checkIn)} – ${formatShortDate(booking.checkOut)}`;
+/**
+ * "3 de dic – 5 de dic", the year said once at the end when it is not this one ("… – 18 de feb de 2027").
+ * A stay that crosses into a new year names both years.
+ */
+export function formatStayRange(booking: CrmGuestBooking, on = today()): string {
+  const start = dayOf(booking.checkIn);
+  const end = dayOf(booking.checkOut);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return `${formatShortDate(booking.checkIn)} – ${formatShortDate(booking.checkOut)}`;
+  }
+  if (start.getFullYear() !== end.getFullYear()) {
+    return `${clean(SHORT_DATE_YEAR.format(start))} – ${clean(SHORT_DATE_YEAR.format(end))}`;
+  }
+  const showYear = end.getFullYear() !== on.getFullYear();
+  return `${clean(SHORT_DATE.format(start))} – ${clean((showYear ? SHORT_DATE_YEAR : SHORT_DATE).format(end))}`;
 }
 
 const MONEY = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });

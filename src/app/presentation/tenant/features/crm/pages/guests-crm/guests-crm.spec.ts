@@ -160,14 +160,12 @@ describe('GuestsCrmComponent', () => {
     expect(c.isLoading()).toBe(false);
   });
 
-  it('opens the profile handing over the guest and the current filters', () => {
+  it('links each row to the profile, handing over the guest and the current filters', () => {
     const c = create();
     c.setStatus('in');
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    c.openGuest(c.rows()[0]);
-    expect(navigate).toHaveBeenCalledWith(['/admin/crm/guests', 'g1'], {
-      state: { guest: GUESTS[0], listQuery: expect.objectContaining({ estado: 'in' }) },
-    });
+    const row = c.rows()[0];
+    expect(c.profileLink(row)).toEqual(['/admin/crm/guests', 'g1']);
+    expect(c.navState(row)).toEqual({ guest: GUESTS[0], listQuery: expect.objectContaining({ estado: 'in' }) });
   });
 
   it('restores filters, sort and page from the URL and ignores unknown values', async () => {
