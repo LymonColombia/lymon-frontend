@@ -1,392 +1,398 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  computed,
   DestroyRef,
-  effect,
-  ElementRef,
+  computed,
   inject,
-  OnDestroy,
   OnInit,
   signal,
-  viewChild,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { concatMap, forkJoin, Observable, of } from 'rxjs';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import Chart from 'chart.js/auto';
-import { NgIcon, provideIcons } from '@ng-icons/core';
-import {
-  bootstrapCash,
-  bootstrapCurrencyDollar,
-  bootstrapGraphUpArrow,
-} from '@ng-icons/bootstrap-icons';
-import { GetReservationsUseCase } from '@/domain/shared/reservation/use-cases/get-reservations.use-case';
-import { GetPropertiesUseCase } from '@/domain/shared/property/use-cases/get-properties.use-case';
-import { GetUnitsUseCase } from '@/domain/shared/property/use-cases/get-units.use-case';
-import { NotificationPollingService } from '@/infrastructure/tenant/services/notification-polling.service';
-import { NotificationPanelComponent } from '@/presentation/tenant/features/dashboard/pages/dashboard/components/notification-panel/notification-panel';
+import { Router } from '@angular/router';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { catchError, distinctUntilChanged, forkJoin, map, Observable, of, switchMap } from 'rxjs';
+
 import { Reservation } from '@/domain/shared/reservation/reservation.model';
+import { Unit } from '@/domain/shared/property/property.model';
+import { GetReservationsUseCase } from '@/domain/shared/reservation/use-cases/get-reservations.use-case';
+import { CheckInReservationUseCase } from '@/domain/shared/reservation/use-cases/check-in-reservation.use-case';
+import { CheckOutReservationUseCase } from '@/domain/shared/reservation/use-cases/check-out-reservation.use-case';
+import { GetUnitsUseCase } from '@/domain/shared/property/use-cases/get-units.use-case';
+import { GetTenantGuestsUseCase } from '@/domain/tenant/tenant-guest/use-cases/get-tenant-guests.use-case';
+import { TenantGuest } from '@/domain/tenant/tenant-guest/tenant-guest.model';
+import { GetStaffUseCase } from '@/domain/tenant/staff/use-cases/get-staff.use-case';
+import { StaffMember } from '@/domain/tenant/staff/staff.model';
+import { GetShiftsUseCase } from '@/domain/tenant/shift/use-cases/get-shifts.use-case';
+import { UserSessionService } from '@/infrastructure/tenant/services/user-session.service';
+import { UiButtonComponent } from '@/presentation/shared/ui/ui-button/ui-button';
+import { PropertyScopeService } from '@/presentation/tenant/services/property-scope.service';
+import { ToastService } from '@/presentation/tenant/services/toast.service';
+import { todayNumber } from '@/presentation/tenant/features/reservations/components/reservation-calendar/calendar.utils';
+import {
+  SLOTS,
+  cellKey,
+  cellsOf,
+  isoOf,
+  toBoardShift,
+} from '@/presentation/tenant/features/shifts/pages/shift-board/shift-board.utils';
+import { memberId, memberName } from '@/presentation/tenant/features/staff/pages/staff-management/staff-management.utils';
+import {
+  CHANNEL_NAMES,
+  HomeBooking,
+  HomeProperty,
+  HomeTab,
+  MONTHS_LONG,
+  Move,
+  TILE_STATES,
+  TileKind,
+  Tile,
+  TodoItem,
+  buildMoves,
+  channelMix,
+  heatDays,
+  heatNote,
+  heatRows,
+  homeTitle,
+  monthBookings,
+  plural,
+  pulseItems,
+  snapshot,
+  staysByGuest,
+  tileCounts,
+  toHomeBooking,
+  todoItems,
+  unitGroups,
+} from './dashboard.utils';
 
-const RESERVATIONS_PAGE_LIMIT = 500;
-const MONTH_LABELS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-const OCCUPIED_STATUSES = ['active', 'check-in', 'checked-in'] as const;
-const FINISHED_STATUSES = ['finished', 'checked-out', 'finalizada'] as const;
-const REVENUE_STATUSES = [...OCCUPIED_STATUSES, ...FINISHED_STATUSES] as const;
+const RESERVATIONS_LIMIT = 10000;
+const TILE_KEY_ORDER: readonly TileKind[] = ['occ', 'arr', 'dep', 'swap', 'clean', 'free'];
+const SHIFTS_PER_WEEK = 7 * SLOTS.length;
 
+interface ShiftGap {
+  id: string;
+  gaps: number;
+}
+
+/**
+ * Inicio · operación: today at the front desk, the units right now, the next two
+ * weeks and what is still pending. Follows the property chosen in the header.
+ */
 @Component({
   selector: 'app-dashboard',
-  standalone: true,
-  imports: [CommonModule, NgIcon, NotificationPanelComponent],
-  providers: [provideIcons({ bootstrapCash, bootstrapCurrencyDollar, bootstrapGraphUpArrow })],
+  imports: [UiButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrls: ['./dashboard.css'],
   templateUrl: './dashboard.html',
+  styleUrl: './dashboard.css',
 })
-export class DashboardComponent implements OnInit, OnDestroy {
-  private readonly getReservationsUseCase = inject(GetReservationsUseCase);
-  private readonly getPropertiesUseCase = inject(GetPropertiesUseCase);
-  private readonly getUnitsUseCase = inject(GetUnitsUseCase);
-  private readonly notificationPollingService = inject(NotificationPollingService);
+export class DashboardComponent implements OnInit {
+  private readonly getReservations = inject(GetReservationsUseCase);
+  private readonly checkIn = inject(CheckInReservationUseCase);
+  private readonly checkOut = inject(CheckOutReservationUseCase);
+  private readonly getUnits = inject(GetUnitsUseCase);
+  private readonly getGuests = inject(GetTenantGuestsUseCase);
+  private readonly getStaff = inject(GetStaffUseCase);
+  private readonly getShifts = inject(GetShiftsUseCase);
+  private readonly session = inject(UserSessionService);
+  private readonly scope = inject(PropertyScopeService);
+  private readonly toast = inject(ToastService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly reservations = signal<Reservation[]>([]);
-  readonly isLoading = signal(false);
-  readonly loadError = signal<string | null>(null);
-  readonly totalRooms = signal(0);
+  protected readonly today = todayNumber();
+  protected readonly channels = CHANNEL_NAMES;
+  protected readonly title = homeTitle(this.today);
+  private readonly monthName = MONTHS_LONG[new Date().getMonth()];
+  protected readonly monthLabel = this.monthName;
 
-  readonly revenueCanvas = viewChild<ElementRef<HTMLCanvasElement>>('revenueCanvas');
-  readonly countCanvas = viewChild<ElementRef<HTMLCanvasElement>>('countCanvas');
+  protected readonly loading = signal(true);
+  protected readonly error = signal<string | null>(null);
+  protected readonly tab = signal<HomeTab>('all');
+  /** Check-ins and check-outs on their way to the server. */
+  protected readonly busy = signal<ReadonlySet<string>>(new Set());
 
-  private revenueChart?: Chart;
-  private countChart?: Chart;
+  private readonly reservations = signal<Reservation[]>([]);
+  private readonly guests = signal<TenantGuest[]>([]);
+  private readonly me = signal<StaffMember | null>(null);
+  private readonly units = signal<ReadonlyMap<string, Unit[]>>(new Map());
+  private readonly shiftGaps = signal<ShiftGap[] | null>(null);
 
-  readonly currentYear = new Date().getFullYear();
-  readonly monthLabels = MONTH_LABELS;
+  /** Admins see money; staff see the units to prepare instead. */
+  protected readonly isAdmin = computed(() => this.session.currentUser()?.role !== 'STAFF');
 
-  readonly occupiedRooms = computed(() => {
-    const today = this.startOfDay(new Date());
-    return this.reservations().filter(
-      (r) => this.isActiveReservation(r.status) && this.isStayInProgress(r.checkIn, r.checkOut, today),
-    ).length;
+  private readonly allProperties = computed<HomeProperty[]>(() => {
+    const units = this.units();
+    return this.scope.properties().map((p) => ({
+      id: p.id,
+      name: p.name || 'Propiedad sin nombre',
+      city: p.city || '',
+      units: (units.get(p.id) ?? []).map((u) => ({ id: u.id, name: u.name || 'Unidad' })),
+    }));
   });
 
-  readonly occupancyRate = computed(() => {
-    const total = this.totalRooms();
-    if (total === 0) return null;
-    return Math.round((this.occupiedRooms() / total) * 1000) / 10;
+  protected readonly shown = computed<HomeProperty[]>(() => {
+    const id = this.scope.selected()?.id;
+    const all = this.allProperties();
+    return id ? all.filter((p) => p.id === id) : all;
   });
 
-  readonly occupancyDisplay = computed(() => {
-    const rate = this.occupancyRate();
-    return rate === null ? 'Sin datos' : `${rate.toFixed(1)}%`;
+  protected readonly noProps = computed(() => this.scope.loaded() && this.scope.properties().length === 0);
+  protected readonly setup = computed(() => this.noProps() && this.isAdmin());
+
+  protected readonly scopeLong = computed(() => {
+    const all = this.allProperties();
+    if (!all.length) return 'aún no hay propiedades';
+    const one = this.scope.selected();
+    if (one) return one.city ? `${one.name}, ${one.city}` : one.name;
+    return this.isAdmin() ? `todas las propiedades (${all.length})` : `tus ${all.length} propiedades`;
   });
 
-  readonly monthlyRevenue = computed(() =>
-    this.reservations()
-      .filter((r) => this.isRevenueReservation(r.status) && this.isInCurrentMonth(r.checkIn))
-      .reduce((total, r) => total + this.normalizeAmount(r.totalPrice), 0),
-  );
+  protected readonly firstName = computed(() => {
+    const me = this.me();
+    const name = me ? memberName(me) : memberName({ email: this.session.currentUser()?.email ?? '' } as StaffMember);
+    return name.split(' ')[0];
+  });
 
-  readonly totalEarnings = computed(() =>
-    this.reservations()
-      .filter((r) => this.isRevenueReservation(r.status) && this.parseDateOnly(r.checkIn) !== null)
-      .reduce((total, r) => total + this.normalizeAmount(r.totalPrice), 0),
-  );
+  private readonly guestNames = computed(() => {
+    const names = new Map<string, string>();
+    for (const g of this.guests()) names.set(g.id, g.fullName || g.name || g.primaryEmail || g.email || '');
+    return names;
+  });
 
-  readonly finishedReservationsCurrentYear = computed(() =>
-    this.reservations().filter(
-      (r) => this.isFinishedReservation(r.status) && this.isInYear(r.checkOut, this.currentYear),
-    ),
-  );
+  private readonly allBookings = computed<HomeBooking[]>(() => {
+    const names = this.guestNames();
+    return this.reservations()
+      .map((r) => toHomeBooking(r, this.today, names.get(r.guestId) || r.guestName || 'Huésped'))
+      .filter((b): b is HomeBooking => !!b);
+  });
 
-  readonly revenueReservationsCurrentYear = computed(() =>
-    this.reservations().filter(
-      (r) => this.isRevenueReservation(r.status) && this.isInYear(r.checkOut, this.currentYear),
-    ),
-  );
+  private readonly bookings = computed(() => {
+    const ids = new Set(this.shown().map((p) => p.id));
+    return this.allBookings().filter((b) => ids.has(b.propertyId));
+  });
 
-  readonly monthlyStats = computed(() => {
-    const stats = this.monthLabels.map((label) => ({ label, revenue: 0, count: 0 }));
-    for (const reservation of this.revenueReservationsCurrentYear()) {
-      const checkOut = this.parseDateOnly(reservation.checkOut);
-      if (!checkOut) continue;
-      stats[checkOut.getMonth()].revenue += this.normalizeAmount(reservation.totalPrice);
-    }
-    for (const reservation of this.finishedReservationsCurrentYear()) {
-      const checkOut = this.parseDateOnly(reservation.checkOut);
-      if (!checkOut) continue;
-      stats[checkOut.getMonth()].count += 1;
-    }
-    return stats;
+  protected readonly hasBookings = computed(() => this.bookings().length > 0);
+  protected readonly multi = computed(() => this.shown().length > 1);
+
+  private readonly snap = computed(() => snapshot(this.shown(), this.bookings()));
+  protected readonly groups = computed(() => unitGroups(this.shown(), this.bookings()));
+  private readonly counts = computed(() => tileCounts(this.groups()));
+  protected readonly unitsCount = computed(() => plural(this.snap().units, 'unidad', 'unidades'));
+
+  protected readonly tileKey = computed(() => {
+    const counts = this.counts();
+    return TILE_KEY_ORDER.filter((k) => counts[k] > 0 || k === 'occ' || k === 'free').map((k) => ({
+      kind: k,
+      label: TILE_STATES[k],
+      n: counts[k],
+    }));
+  });
+
+  /** Every stay up to today counts, whatever the header says, to tell who comes back. */
+  private readonly stays = computed(() => staysByGuest(this.allBookings()));
+  protected readonly allMoves = computed(() => buildMoves(this.bookings(), this.shown(), this.stays()));
+  protected readonly moves = computed(() => {
+    const tab = this.tab();
+    return this.allMoves().filter((m) => tab === 'all' || m.kind === tab);
+  });
+
+  protected readonly tabs = computed(() => {
+    const snap = this.snap();
+    return [
+      { id: 'all' as const, label: 'Todo', n: this.allMoves().length },
+      { id: 'arr' as const, label: 'Llegadas', n: snap.arrivals.length },
+      { id: 'dep' as const, label: 'Salidas', n: snap.departures.length },
+    ];
+  });
+
+  protected readonly noMovesMsg = computed(() => {
+    if (!this.allMoves().length) return 'Hoy no hay llegadas ni salidas.';
+    return `No hay ${this.tab() === 'arr' ? 'llegadas' : 'salidas'} hoy.`;
+  });
+
+  protected readonly days = heatDays(this.today);
+  protected readonly heat = computed(() => heatRows(this.shown(), this.bookings(), this.today));
+  protected readonly heatNote = computed(() => heatNote(this.heat()[0], this.days, this.today, this.isAdmin()));
+
+  private readonly month = computed(() => monthBookings(this.bookings(), this.today));
+  protected readonly mix = computed(() => channelMix(this.month(), this.monthName, this.isAdmin()));
+
+  protected readonly pulse = computed(() => {
+    const counts = this.counts();
+    return pulseItems(this.snap(), this.month(), this.monthName, counts.swap + counts.clean + counts.dep, this.isAdmin());
+  });
+
+  protected readonly todo = computed<TodoItem[]>(() => {
+    const unitName = new Map(this.shown().flatMap((p) => p.units.map((u) => [u.id, u.name] as const)));
+    const names = new Map(this.shown().map((p) => [p.id, p.name]));
+    const gaps = this.shiftGaps();
+    return todoItems({
+      snap: this.snap(),
+      counts: this.counts(),
+      moves: this.allMoves(),
+      unitName: (id) => unitName.get(id) ?? 'Unidad',
+      shiftGaps: gaps && gaps.filter((g) => names.has(g.id)).map((g) => ({ name: names.get(g.id) ?? '', gaps: g.gaps })),
+    });
   });
 
   constructor() {
-    effect(() => {
-      this.renderCharts(this.monthlyStats());
-    });
+    this.scope.load();
+
+    // Units are fetched once per property list; the header only filters them.
+    toObservable(this.scope.properties)
+      .pipe(
+        map((list) => list.map((p) => p.id).filter(Boolean)),
+        distinctUntilChanged((a, b) => a.join() === b.join()),
+        switchMap((ids) => this.fetchUnits(ids)),
+        takeUntilDestroyed(),
+      )
+      .subscribe((units) => this.units.set(units));
+
+    // Shift gaps follow the properties in view.
+    toObservable(computed(() => this.shown().map((p) => p.id).join()))
+      .pipe(
+        distinctUntilChanged(),
+        switchMap((key) => this.fetchShiftGaps(key ? key.split(',') : [])),
+        takeUntilDestroyed(),
+      )
+      .subscribe((gaps) => this.shiftGaps.set(gaps));
   }
 
   ngOnInit(): void {
-    this.notificationPollingService.startPolling();
-    this.loadDashboardData();
+    this.load();
   }
 
-  ngOnDestroy(): void {
-    this.notificationPollingService.stopPolling();
-    this.revenueChart?.destroy();
-    this.countChart?.destroy();
-  }
-
-  loadDashboardData(): void {
-    this.isLoading.set(true);
-    this.loadError.set(null);
-
-    this.loadAllReservations()
+  protected load(): void {
+    this.loading.set(true);
+    this.error.set(null);
+    forkJoin({
+      reservations: this.getReservations.execute({ page: 1, limit: RESERVATIONS_LIMIT }).pipe(map((r) => r.reservations ?? [])),
+      guests: this.getGuests.execute().pipe(catchError(() => of<TenantGuest[]>([]))),
+      staff: this.getStaff.execute().pipe(catchError(() => of<StaffMember[]>([]))),
+    })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (reservations) => {
+        next: ({ reservations, guests, staff }) => {
           this.reservations.set(reservations);
-          this.isLoading.set(false);
+          this.guests.set(guests ?? []);
+          this.me.set(this.findMe(staff ?? []));
+          this.loading.set(false);
         },
-        error: (err) => {
-          this.loadError.set('No se pudo cargar la información del dashboard.');
-          this.isLoading.set(false);
-          console.error('Error loading reservations', err);
+        error: () => {
+          this.error.set('No se pudo cargar el inicio. Intenta de nuevo.');
+          this.loading.set(false);
         },
       });
-
-    this.loadRoomCapacity();
   }
 
-  retry(): void {
-    this.loadDashboardData();
+  protected pickTab(tab: HomeTab): void {
+    this.tab.set(tab);
   }
 
-  private loadAllReservations(page = 1, acc: Reservation[] = []): Observable<Reservation[]> {
-    return this.getReservationsUseCase.execute({ page, limit: RESERVATIONS_PAGE_LIMIT }).pipe(
-      concatMap(({ reservations, total }) => {
-        const merged = [...acc, ...reservations];
-        if (merged.length >= total || reservations.length === 0) {
-          return of(merged);
-        }
-        return this.loadAllReservations(page + 1, merged);
+  protected act(move: Move): void {
+    if (this.busy().has(move.id)) return;
+    const arrival = move.kind === 'arr';
+    const first = move.guest.replace('Familia ', '').split(' ')[0];
+    this.setBusy(move.id, true);
+    (arrival ? this.checkIn : this.checkOut)
+      .execute(move.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.mark(move.id, arrival);
+          this.setBusy(move.id, false);
+          this.toast.success(`${arrival ? 'Check-in' : 'Check-out'} de ${first} registrado · ${move.unit}.`);
+        },
+        error: () => {
+          this.setBusy(move.id, false);
+          this.toast.error(`No se pudo registrar el ${arrival ? 'check-in' : 'check-out'} de ${first}.`);
+        },
+      });
+  }
+
+  protected openGuest(guestId: string): void {
+    if (guestId) void this.router.navigate(['/admin/crm/guests', guestId]);
+  }
+
+  protected openTile(tile: Tile): void {
+    if (tile.bookingId) void this.router.navigate(['/admin/reservations']);
+  }
+
+  protected runTodo(item: TodoItem): void {
+    switch (item.action) {
+      case 'arr':
+      case 'dep':
+        this.tab.set(item.action);
+        break;
+      case 'res':
+        void this.router.navigate(['/admin/reservations']);
+        break;
+      case 'tur':
+        void this.router.navigate(['/admin/shifts']);
+        break;
+      case 'guest':
+        this.openGuest(item.target ?? '');
+        break;
+      default:
+        break;
+    }
+  }
+
+  protected createProperty(): void {
+    void this.router.navigate(['/admin/properties']);
+  }
+
+  private setBusy(id: string, on: boolean): void {
+    const next = new Set(this.busy());
+    if (on) next.add(id);
+    else next.delete(id);
+    this.busy.set(next);
+  }
+
+  /** Reflects a check-in or check-out at once, without reloading every reservation. */
+  private mark(id: string, arrival: boolean): void {
+    const now = new Date().toISOString();
+    this.reservations.update((list) =>
+      list.map((r) => {
+        if (r.id !== id) return r;
+        return arrival ? { ...r, checkInActualAt: now } : { ...r, checkOutActualAt: now };
       }),
     );
   }
 
-  private loadRoomCapacity(): void {
-    this.getPropertiesUseCase
-      .execute()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (properties) => {
-          const propertyIds = properties.map((p) => p.id).filter(Boolean);
-          if (propertyIds.length === 0) return;
-
-          forkJoin(propertyIds.map((id) => this.getUnitsUseCase.execute(id)))
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe({
-              next: (unitsPerProperty) => {
-                const uniqueUnitIds = new Set<string>();
-                for (const units of unitsPerProperty) {
-                  for (const unit of units) {
-                    if (unit.id) uniqueUnitIds.add(unit.id);
-                  }
-                }
-                this.totalRooms.set(uniqueUnitIds.size);
-              },
-              error: (err) => console.error('Error loading units for capacity', err),
-            });
-        },
-        error: (err) => console.error('Error loading properties for capacity', err),
-      });
+  private findMe(staff: StaffMember[]): StaffMember | null {
+    const user = this.session.currentUser();
+    if (!user) return null;
+    const email = user.email?.toLowerCase();
+    return staff.find((m) => memberId(m) === user.userId || (!!email && m.email?.toLowerCase() === email)) ?? null;
   }
 
-  private renderCharts(stats: { label: string; revenue: number; count: number }[]): void {
-    const revenueCanvas = this.revenueCanvas();
-    const countCanvas = this.countCanvas();
-    if (!revenueCanvas || !countCanvas) return;
-
-    const revenueData = stats.map((s) => s.revenue);
-    const countData = stats.map((s) => s.count);
-
-    if (this.revenueChart) {
-      this.revenueChart.data.datasets[0].data = revenueData;
-      this.revenueChart.update();
-    } else {
-      this.revenueChart = new Chart(revenueCanvas.nativeElement, {
-        type: 'line',
-        data: {
-          labels: this.monthLabels,
-          datasets: [
-            {
-              label: 'Ganancias',
-              data: revenueData,
-              fill: true,
-              borderColor: '#2f80ed',
-              backgroundColor: 'rgba(47, 128, 237, 0.12)',
-              tension: 0.4,
-              pointBackgroundColor: '#2f80ed',
-              pointBorderColor: '#ffffff',
-              pointBorderWidth: 2,
-              pointRadius: 4,
-              pointHoverRadius: 6,
-            },
-          ],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              callbacks: {
-                label: (ctx) => ` ${this.formatCurrency(Number(ctx.parsed.y))}`,
-              },
-            },
-          },
-          scales: {
-            x: {
-              grid: { display: false },
-              ticks: { color: '#64748b', font: { size: 12 } },
-              border: { display: false },
-            },
-            y: {
-              min: 0,
-              grid: { color: 'rgba(100, 116, 139, 0.08)' },
-              ticks: {
-                color: '#64748b',
-                font: { size: 12 },
-                callback: (value) => this.formatCurrency(Number(value)),
-              },
-              border: { display: false },
-            },
-          },
-        },
-      });
-    }
-
-    if (this.countChart) {
-      this.countChart.data.datasets[0].data = countData;
-      this.countChart.update();
-    } else {
-      this.countChart = new Chart(countCanvas.nativeElement, {
-        type: 'bar',
-        data: {
-          labels: this.monthLabels,
-          datasets: [
-            {
-              label: 'Reservas finalizadas',
-              data: countData,
-              backgroundColor: '#6cc24a',
-              borderRadius: 6,
-              barThickness: 24,
-            },
-          ],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              callbacks: {
-                label: (ctx) => ` ${ctx.parsed.y} reservas`,
-              },
-            },
-          },
-          scales: {
-            x: {
-              grid: { display: false },
-              ticks: { color: '#64748b', font: { size: 12 } },
-              border: { display: false },
-            },
-            y: {
-              min: 0,
-              grid: { color: 'rgba(100, 116, 139, 0.08)' },
-              ticks: {
-                stepSize: 1,
-                color: '#64748b',
-                font: { size: 12 },
-                callback: (value) => String(Number(value)),
-              },
-              border: { display: false },
-            },
-          },
-        },
-      });
-    }
-  }
-
-  private formatCurrency(value: number): string {
-    return new Intl.NumberFormat('es-CO', {
-      style: 'currency',
-      currency: 'COP',
-      maximumFractionDigits: 0,
-    }).format(value);
-  }
-
-  private normalizeReservationStatus(status: string): string {
-    return String(status ?? '').trim().toLowerCase().replaceAll('_', '-');
-  }
-
-  private isActiveReservation(status: string): boolean {
-    return OCCUPIED_STATUSES.includes(
-      this.normalizeReservationStatus(status) as (typeof OCCUPIED_STATUSES)[number],
+  private fetchUnits(ids: string[]): Observable<ReadonlyMap<string, Unit[]>> {
+    if (!ids.length) return of(new Map());
+    return forkJoin(ids.map((id) => this.getUnits.execute(id).pipe(catchError(() => of<Unit[]>([]))))).pipe(
+      map((lists) => new Map(ids.map((id, i) => [id, lists[i] ?? []]))),
     );
   }
 
-  private isFinishedReservation(status: string): boolean {
-    return FINISHED_STATUSES.includes(
-      this.normalizeReservationStatus(status) as (typeof FINISHED_STATUSES)[number],
-    );
-  }
-
-  private isRevenueReservation(status: string): boolean {
-    return REVENUE_STATUSES.includes(
-      this.normalizeReservationStatus(status) as (typeof REVENUE_STATUSES)[number],
-    );
-  }
-
-  private isStayInProgress(checkInValue: string, checkOutValue: string, today: Date): boolean {
-    const checkIn = this.parseDateOnly(checkInValue);
-    const checkOut = this.parseDateOnly(checkOutValue);
-    if (!checkIn || !checkOut) return false;
-    return checkIn <= today && today <= checkOut;
-  }
-
-  private isInCurrentMonth(dateValue: string): boolean {
-    const reservationDate = this.parseDateOnly(dateValue);
-    if (!reservationDate) return false;
-
-    const now = new Date();
-    return (
-      reservationDate.getMonth() === now.getMonth() &&
-      reservationDate.getFullYear() === now.getFullYear()
-    );
-  }
-
-  private isInYear(dateValue: string, year: number): boolean {
-    const reservationDate = this.parseDateOnly(dateValue);
-    if (!reservationDate) return false;
-    return reservationDate.getFullYear() === year;
-  }
-
-  private startOfDay(date: Date): Date {
-    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  }
-
-  private parseDateOnly(value: string): Date | null {
-    if (!value) return null;
-    const [datePart] = value.split('T');
-    const [year, month, day] = datePart.split('-').map(Number);
-    if (!year || !month || !day) return null;
-    return new Date(year, month - 1, day);
-  }
-
-  private normalizeAmount(value: unknown): number {
-    const parsedValue = Number(value);
-    return Number.isFinite(parsedValue) ? parsedValue : 0;
+  /** Empty cells of the board in the seven days from today, per property. */
+  private fetchShiftGaps(ids: string[]): Observable<ShiftGap[] | null> {
+    if (!ids.length) return of([]);
+    const from = this.today;
+    return forkJoin(
+      ids.map((id) =>
+        this.getShifts.execute(id, isoOf(from), isoOf(from + 6)).pipe(
+          map((list) => {
+            const shifts = (list ?? [])
+              .map((s) => toBoardShift(s))
+              .filter((s): s is NonNullable<typeof s> => !!s && (!s.propertyId || s.propertyId === id));
+            const cells = cellsOf(shifts, from);
+            let covered = 0;
+            for (let day = from; day <= from + 6; day++) {
+              for (const slot of SLOTS) if (cells[cellKey(day, slot.id)]?.length) covered++;
+            }
+            return { id, gaps: SHIFTS_PER_WEEK - covered };
+          }),
+          catchError(() => of({ id, gaps: 0 })),
+        ),
+      ),
+    ).pipe(catchError(() => of(null)));
   }
 }

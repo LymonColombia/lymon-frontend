@@ -1,0 +1,204 @@
+import { describe, expect, it } from 'vitest';
+
+import { Reservation } from '@/domain/shared/reservation/reservation.model';
+import { dayNumber } from '@/presentation/tenant/features/reservations/components/reservation-calendar/calendar.utils';
+import {
+  HomeBooking,
+  HomeProperty,
+  buildMoves,
+  channelMix,
+  heatDays,
+  heatLevel,
+  heatNote,
+  heatRows,
+  homeTitle,
+  listNames,
+  money,
+  monthBookings,
+  pulseItems,
+  snapshot,
+  staysByGuest,
+  tileCounts,
+  toHomeBooking,
+  todoItems,
+  unitGroups,
+} from './dashboard.utils';
+
+// Monday 16 Nov 2026, the prototype's "today".
+const TODAY = dayNumber('2026-11-16');
+
+const props: HomeProperty[] = [
+  { id: 'p1', name: 'Casa Laureles', city: 'Medellín', units: [{ id: 'u1', name: 'Hab. 101' }, { id: 'u2', name: 'Hab. 102' }, { id: 'u3', name: 'Hab. 103' }] },
+  { id: 'p2', name: 'Hostal Centro', city: 'Medellín', units: [{ id: 'u4', name: 'Cama 10' }] },
+];
+
+function booking(over: Partial<HomeBooking>): HomeBooking {
+  return {
+    id: 'b',
+    propertyId: 'p1',
+    unitId: 'u1',
+    guestId: 'g',
+    guest: 'Ana Ruiz',
+    channel: 'ly',
+    start: 0,
+    nights: 2,
+    pax: 2,
+    total: 1_000_000,
+    checkedIn: false,
+    checkedOut: false,
+    ...over,
+  };
+}
+
+function reservation(over: Partial<Reservation>): Reservation {
+  return {
+    id: 'r1',
+    tenantId: 't',
+    propertyId: 'p1',
+    unitId: 'u1',
+    guestId: 'g1',
+    checkIn: '2026-11-16',
+    checkOut: '2026-11-18',
+    nights: 2,
+    source: 'BOOKING',
+    status: 'confirmed',
+    guestsCount: 2,
+    pricePerNight: 100,
+    totalPrice: 200,
+    createdAt: '',
+    updatedAt: '',
+    ...over,
+  };
+}
+
+describe('dashboard utils', () => {
+  it('formats money, names and the title like the design', () => {
+    expect(money(68_080_000)).toBe('$ 68.080.000');
+    expect(listNames(['Ana', 'Luis', 'Marta'])).toBe('Ana, Luis y Marta');
+    expect(listNames(['Ana'])).toBe('Ana');
+    expect(homeTitle(TODAY)).toBe('Lunes 16 de noviembre');
+  });
+
+  it('turns a reservation into a stay seen from today', () => {
+    const b = toHomeBooking(reservation({ checkIn: '2026-11-14', status: 'active' }), TODAY, 'Ana');
+    expect(b).toMatchObject({ start: -2, nights: 4, channel: 'bk', checkedIn: true, checkedOut: false });
+  });
+
+  it('drops cancelled stays and ones without a unit or dates', () => {
+    expect(toHomeBooking(reservation({ status: 'cancelled' }), TODAY, 'Ana')).toBeNull();
+    expect(toHomeBooking(reservation({ unitId: '' }), TODAY, 'Ana')).toBeNull();
+    expect(toHomeBooking(reservation({ checkOut: '2026-11-16' }), TODAY, 'Ana')).toBeNull();
+  });
+
+  it('counts tonight, arrivals, departures and guests in the house', () => {
+    const list = [
+      booking({ id: 'a', unitId: 'u1', start: 0, checkedIn: true, pax: 2 }),
+      booking({ id: 'b', unitId: 'u2', start: -3, nights: 3, pax: 1 }),
+      booking({ id: 'c', unitId: 'u3', start: -1, nights: 4, pax: 3 }),
+    ];
+    const snap = snapshot(props, list);
+    expect(snap.units).toBe(4);
+    expect(snap.occupied).toBe(2);
+    expect(snap.occupancy).toBe(50);
+    expect(snap.arrivals).toHaveLength(1);
+    expect(snap.departures).toHaveLength(1);
+    expect(snap.arrivalsDone).toBe(1);
+    expect(snap.paxIn).toBe(6);
+    expect(snap.unitsIn).toBe(3);
+  });
+
+  it('gives each unit the state the design describes', () => {
+    const list = [
+      booking({ id: 'stay', unitId: 'u1', start: -1, nights: 3 }),
+      booking({ id: 'out', unitId: 'u2', start: -2, nights: 2, guest: 'Luis' }),
+      booking({ id: 'in', unitId: 'u2', start: 0, guest: 'Marta' }),
+      booking({ id: 'gone', unitId: 'u3', start: -2, nights: 2, checkedOut: true }),
+    ];
+    const groups = unitGroups(props, list);
+    expect(groups[0].tiles.map((t) => t.kind)).toEqual(['occ', 'swap', 'clean']);
+    expect(groups[0].tiles[1].tip).toContain('Luis sale · Marta llega');
+    expect(groups[1].tiles[0]).toMatchObject({ kind: 'free', bookingId: null });
+    expect(tileCounts(groups)).toEqual({ occ: 1, arr: 0, dep: 0, swap: 1, clean: 1, free: 1 });
+  });
+
+  it('lists departures before arrivals and marks returning guests', () => {
+    const list = [
+      booking({ id: 'in', guestId: 'g1', guest: 'Ana', start: 0 }),
+      booking({ id: 'out', guestId: 'g2', guest: 'Luis', start: -2, nights: 2 }),
+    ];
+    const stays = staysByGuest([...list, booking({ id: 'old', guestId: 'g1', start: -60 })]);
+    const moves = buildMoves(list, props, stays);
+    expect(moves.map((m) => m.kind)).toEqual(['dep', 'arr']);
+    expect(moves[1].back).toBe('Vuelve · 2.ª estadía');
+    expect(moves[0].meta).toBe('Hab. 101 · Casa Laureles · 2 noches · 2 huéspedes · salida hasta la 1:00 p. m.');
+  });
+
+  it('builds the heat map with a total row when there is more than one property', () => {
+    const list = [booking({ unitId: 'u1', start: 0, nights: 1 }), booking({ id: 'x', unitId: 'u4', propertyId: 'p2', start: 0, nights: 2 })];
+    const rows = heatRows(props, list, TODAY);
+    expect(rows.map((r) => r.label)).toEqual(['Todas', 'Casa Laureles', 'Hostal Centro']);
+    expect(rows[0].cells[0].value).toBe(50);
+    expect(rows[0].cells[1].value).toBe(25);
+    expect(heatLevel(0)).toBe(0);
+    expect(heatLevel(83)).toBe(5);
+    expect(heatLevel(56)).toBe(3);
+
+    const days = heatDays(TODAY);
+    expect(days[0]).toMatchObject({ dow: 'lun', dn: 16, today: true });
+    expect(days[4].weekend).toBe(true);
+    expect(heatNote(rows[0], days, TODAY, false)).toContain('Esta noche vas al 50 %.');
+  });
+
+  it('splits this month by channel, with money only for admins', () => {
+    const list = [
+      booking({ id: 'a', channel: 'ly', total: 1_000_000 }),
+      booking({ id: 'b', channel: 'bk', total: 2_000_000 }),
+      booking({ id: 'c', channel: 'ab', total: 1_000_000, start: 30 }),
+    ];
+    const month = monthBookings(list, TODAY);
+    expect(month).toHaveLength(2);
+
+    const admin = channelMix(month, 'noviembre', true);
+    expect(admin.rows.map((r) => r.cells)).toEqual([
+      ['1 · 50 %', '$ 1.000.000', 'Sin comisión'],
+      ['1 · 50 %', '$ 2.000.000', '$ 300.000'],
+      ['0 · 0 %', '$ 0', '$ 0'],
+    ]);
+    expect(admin.save).toContain('$ 150.000');
+
+    const staff = channelMix(month, 'noviembre', false);
+    expect(staff.head).toEqual(['Reservas']);
+    expect(staff.save).toBe('5 de cada 10 reservas de noviembre llegaron directo a LyHost, sin comisión de canal.');
+  });
+
+  it('collects the pending items in the design order', () => {
+    const list = [
+      booking({ id: 'in', guestId: 'g1', guest: 'Ana', start: 0 }),
+      booking({ id: 'out', unitId: 'u2', start: -2, nights: 2 }),
+    ];
+    const stays = new Map([['g1', 3]]);
+    const groups = unitGroups(props, list);
+    const items = todoItems({
+      snap: snapshot(props, list),
+      counts: tileCounts(groups),
+      moves: buildMoves(list, props, stays),
+      unitName: (id) => (id === 'u2' ? 'Hab. 102' : 'Unidad'),
+      shiftGaps: [{ name: 'Casa Laureles', gaps: 4 }],
+    });
+    expect(items.map((i) => i.title)).toEqual([
+      '1 llegada sin check-in',
+      '1 salida por registrar',
+      '1 unidad por preparar hoy',
+      '4 turnos sin cubrir esta semana',
+      'Vuelve hoy: Ana',
+    ]);
+    expect(items[1].sub).toBe('Check-out hasta la 1:00 p. m. · Hab. 102');
+    expect(items[4]).toMatchObject({ action: 'guest', target: 'g1' });
+  });
+
+  it('shows money in the strip for admins and units to prepare for staff', () => {
+    const snap = snapshot(props, []);
+    expect(pulseItems(snap, [], 'noviembre', 2, true)[4].label).toBe('Reservado en noviembre');
+    expect(pulseItems(snap, [], 'noviembre', 2, false)[4]).toMatchObject({ label: 'Por preparar hoy', value: '2' });
+  });
+});
