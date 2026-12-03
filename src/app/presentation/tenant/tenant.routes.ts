@@ -27,6 +27,7 @@ import { TenantReservations } from '@/presentation/tenant/features/reservations/
 import { TenantSettingsComponent } from '@/presentation/tenant/features/settings/pages/settings/settings';
 import { PlansComponent } from '@/presentation/tenant/features/plans/pages/plans/plans';
 import { AuditLogComponent } from '@/presentation/tenant/features/audit-log/pages/audit-log/audit-log';
+import { GuestReportComponent } from '@/presentation/tenant/features/reports/pages/guest-report/guest-report';
 import { StorageTestComponent } from '@/presentation/tenant/features/storage-test/pages/storage-test/storage-test';
 
 /**
@@ -86,6 +87,7 @@ export const tenantRoutes: Routes = [
       { path: 'reservations', component: TenantReservations },
       { path: 'settings', component: TenantSettingsComponent },
       { path: 'plans', component: PlansComponent },
+      { path: 'reports', component: GuestReportComponent },
       { path: 'audit-log', component: AuditLogComponent },
       { path: 'storage-test', component: StorageTestComponent },
       { path: 'change-password', redirectTo: 'settings', pathMatch: 'full' },
