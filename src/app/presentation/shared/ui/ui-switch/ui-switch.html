@@ -1,0 +1,17 @@
+<label class="switch-row" [class.switch-row--off]="disabled()">
+  <input
+    type="checkbox"
+    role="switch"
+    [attr.aria-checked]="checked()"
+    [checked]="checked()"
+    [disabled]="disabled()"
+    (change)="onChange($event)"
+  />
+  <span class="sw" aria-hidden="true"></span>
+  <span class="sw-t">
+    <b>{{ label() }}</b>
+    @if (hint()) {
+      <span class="sw-h">{{ hint() }}</span>
+    }
+  </span>
+</label>

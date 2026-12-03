@@ -15,6 +15,7 @@ const ICON_PATHS = {
   chevronLeft: 'm15 6-6 6 6 6',
   chevronRight: 'm9 6 6 6-6 6',
   plus: 'M12 5v14M5 12h14',
+  close: 'M6 6l12 12M18 6 6 18',
   building: 'M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   calendarPlus: 'M7 3v3M17 3v3M4 6h16v14H4zM4 10h16M12 13v4M10 15h4',

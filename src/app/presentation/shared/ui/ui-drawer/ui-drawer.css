@@ -1,0 +1,144 @@
+.drawer {
+  /* The global `* { margin: 0 }` reset removes the UA placement, so set it. */
+  position: fixed;
+  inset: 12px 12px 12px auto;
+  width: min(480px, calc(100vw - 24px));
+  max-width: none;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--ly-r-xl);
+  background: var(--surface-raised);
+  color: var(--ink);
+  box-shadow: var(--ly-shadow-lg);
+  font-family: var(--font-sans);
+  overflow: hidden;
+
+  /* Closed state: the exit plays because display/overlay switch after the slide. */
+  opacity: 0;
+  transform: translateX(24px);
+  transition:
+    opacity 200ms var(--ease-drawer),
+    transform 280ms var(--ease-drawer),
+    overlay 280ms allow-discrete,
+    display 280ms allow-discrete;
+}
+
+.drawer[open] {
+  display: flex;
+  opacity: 1;
+  transform: none;
+}
+
+@starting-style {
+  .drawer[open] {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+.drawer::backdrop {
+  background: var(--scrim, rgba(16, 32, 27, 0.35));
+  opacity: 0;
+  transition:
+    opacity 240ms ease-out,
+    overlay 240ms allow-discrete,
+    display 240ms allow-discrete;
+}
+
+.drawer[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .drawer[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+.drawer-head {
+  flex: none;
+  padding: 24px 24px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.drawer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.drawer-title {
+  margin: 0;
+  font: 600 22px/28px var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.drawer-sub {
+  margin: 8px 0 10px;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.drawer-track {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 10px;
+  border-radius: var(--ly-r-full);
+  background: var(--surface-sunken);
+  overflow: hidden;
+}
+
+.drawer-sub + .drawer-track {
+  margin-top: 0;
+}
+
+.drawer-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--ly-r-full);
+  background: var(--primary);
+  transition: width 350ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.drawer-body {
+  flex: 1;
+  min-height: 0;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.drawer-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer {
+    transform: none;
+    transition:
+      opacity 120ms linear,
+      overlay 120ms allow-discrete,
+      display 120ms allow-discrete;
+  }
+
+  @starting-style {
+    .drawer[open] {
+      transform: none;
+    }
+  }
+
+  .drawer-fill {
+    transition: none;
+  }
+}
