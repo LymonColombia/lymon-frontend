@@ -152,22 +152,27 @@
             </div>
           </div>
           <div class="heat-wrap">
-            <div class="heat" role="table" aria-label="Ocupación por noche en las próximas dos semanas">
-              <div class="hm-row" role="row">
-                <span class="hm-l" role="columnheader">Noche</span>
-                @for (d of days; track $index) {
-                  <span class="hm-h" [class.we]="d.weekend" [class.today]="d.today" role="columnheader">{{ d.dow }}<b>{{ d.dn }}</b></span>
-                }
-              </div>
-              @for (hr of heat(); track hr.label) {
-                <div class="hm-row" [class.total]="hr.total" role="row">
-                  <span class="hm-l" role="rowheader">{{ hr.label }}</span>
-                  @for (c of hr.cells; track $index) {
-                    <span class="hm-c l{{ c.level }}" role="cell" [title]="c.tip" [attr.aria-label]="c.tip">{{ c.value }}</span>
+            <table class="heat">
+              <caption class="sr">Ocupación por noche en las próximas dos semanas</caption>
+              <thead>
+                <tr class="hm-row">
+                  <th class="hm-l" scope="col">Noche</th>
+                  @for (d of days; track $index) {
+                    <th class="hm-h" [class.we]="d.weekend" [class.today]="d.today" scope="col">{{ d.dow }}<b>{{ d.dn }}</b></th>
                   }
-                </div>
-              }
-            </div>
+                </tr>
+              </thead>
+              <tbody>
+                @for (hr of heat(); track hr.label) {
+                  <tr class="hm-row" [class.total]="hr.total">
+                    <th class="hm-l" scope="row">{{ hr.label }}</th>
+                    @for (c of hr.cells; track $index) {
+                      <td class="hm-c l{{ c.level }}" [title]="c.tip">{{ c.value }}</td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
           </div>
         </section>
 
@@ -177,7 +182,8 @@
             <span class="muted mono count">{{ mix().count }} {{ mix().count === 1 ? 'reserva' : 'reservas' }}</span>
           </div>
           @if (mix().segments.length) {
-            <div class="chbar" role="img" [attr.aria-label]="mix().aria">
+            <p class="sr">{{ mix().aria }}</p>
+            <div class="chbar" aria-hidden="true">
               @for (sg of mix().segments; track sg.channel) {
                 <span class="chseg {{ sg.channel }}" [style.flex-grow]="sg.flex">{{ sg.label }}</span>
               }
