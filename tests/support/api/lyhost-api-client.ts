@@ -8,7 +8,8 @@ import { APIRequestContext, expect } from '@playwright/test';
  * before/after UI tests.
  */
 export class LyhostApiClient {
-  private baseUrl = 'https://lymon-backend-development.onrender.com';
+  private baseUrl =
+    process.env.BACKEND_URL ?? 'https://lymon-backend-development.onrender.com';
   private authToken: string | null = null;
 
   constructor(private request: APIRequestContext) {}
@@ -16,7 +17,7 @@ export class LyhostApiClient {
   /**
    * Register a new tenant/user
    */
-  async registerTenant(data: any) {
+  async registerTenant(data: Record<string, unknown>) {
     const response = await this.request.post(`${this.baseUrl}/auth/register`, {
       data,
     });
@@ -73,7 +74,7 @@ export class LyhostApiClient {
   /**
    * Create a property (pre-requisite for units)
    */
-  async createProperty(propertyData: any) {
+  async createProperty(propertyData: Record<string, unknown>) {
     await this.ensureAuth();
     const response = await this.request.post(`${this.baseUrl}/properties`, {
       data: propertyData,
@@ -115,9 +116,11 @@ export class LyhostApiClient {
       return;
     }
 
-    const json = await listResponse.json();
-    const properties = json?.data || [];
-    const matchingProperties = properties.filter((p: any) => p.name === identifier);
+    const json = (await listResponse.json()) as {
+      data?: { id?: string; _id?: string; name?: string }[];
+    };
+    const properties = json.data ?? [];
+    const matchingProperties = properties.filter((p) => p.name === identifier);
 
     for (const property of matchingProperties) {
       const propertyId = property.id || property._id;
@@ -139,10 +142,29 @@ export class LyhostApiClient {
   /**
    * Create a unit
    */
-  async createUnit(unitData: any) {
+  async createUnit(unitData: Record<string, unknown>) {
     await this.ensureAuth();
     const response = await this.request.post(`${this.baseUrl}/units`, {
       data: unitData,
+      headers: this.getAuthHeader(),
+    });
+    expect(response.ok()).toBeTruthy();
+    return response.json();
+  }
+
+  /**
+   * Create a guest (used to seed an "already registered" guest)
+   */
+  async createGuest(guestData: {
+    fullName: string;
+    primaryEmail: string;
+    identity?: { documentNumber: string };
+    phone?: string;
+    tags?: string[];
+  }) {
+    await this.ensureAuth();
+    const response = await this.request.post(`${this.baseUrl}/guests`, {
+      data: guestData,
       headers: this.getAuthHeader(),
     });
     expect(response.ok()).toBeTruthy();
@@ -154,16 +176,6 @@ export class LyhostApiClient {
    */
   async deleteUnit(unitId: string) {
     await this.ensureAuth();
-    const response = await this.request.delete(`${this.baseUrl}/units/${unitId}`, {
-      headers: this.getAuthHeader(),
-    });
-    expect(response.ok()).toBeTruthy();
-  }
-
-  /**
-   * Delete a unit
-   */
-  async deleteUnit(unitId: string) {
     const response = await this.request.delete(`${this.baseUrl}/units/${unitId}`, {
       headers: this.getAuthHeader(),
     });

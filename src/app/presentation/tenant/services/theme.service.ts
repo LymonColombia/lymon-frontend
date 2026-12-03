@@ -1,7 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 
-
-export type UiTheme = 'light' | 'dark';
+import { UiTheme } from '@/presentation/shared/ui/ui-theme-toggle/ui-theme-toggle';
 
 const STORAGE_KEY = 'lyhost-theme';
 /** Matches the colour cross-fade in tenant-shell.css. */

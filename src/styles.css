@@ -155,44 +155,6 @@
 }
 
 /* ========================================
-   TUTORIAL HIGHLIGHT ANIMATION
-   ======================================== */
-
-@keyframes tutorial-pulse {
-  0% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 50%, transparent);
-  }
-
-  50% {
-    transform: scale(1.03);
-    box-shadow: 0 0 0 12px color-mix(in srgb, var(--color-primary) 0%, transparent);
-  }
-
-  100% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 0%, transparent);
-  }
-}
-
-.tutorial-highlight-pulse:not(app-button) {
-  animation: tutorial-pulse 1.5s ease-in-out infinite;
-}
-
-app-button.tutorial-highlight-pulse .btn-inner {
-  animation: tutorial-pulse 1.5s ease-in-out infinite;
-}
-
-/* the highlight stays, without the pulse */
-@media (prefers-reduced-motion: reduce) {
-  .tutorial-highlight-pulse:not(app-button),
-  app-button.tutorial-highlight-pulse .btn-inner {
-    animation: none;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 50%, transparent);
-  }
-}
-
-/* ========================================
    GLOBAL RESETS & BASE STYLES
    ======================================== */
 
@@ -210,6 +172,11 @@ html {
 html,
 body {
   overflow-x: clip;
+}
+
+/* the admin keeps the scrollbar's lane, so content does not shift sideways when a page grows past the fold */
+html:has(app-tenant-shell) {
+  scrollbar-gutter: stable;
 }
 
 body {

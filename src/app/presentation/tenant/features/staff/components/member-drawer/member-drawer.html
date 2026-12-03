@@ -1,0 +1,141 @@
+<app-ui-drawer
+  [(open)]="open"
+  heading="Agregar persona"
+  [subtitle]="subtitle()"
+  [progress]="progress()"
+>
+  <div class="pane">
+    @switch (step()) {
+      @case (0) {
+        <app-ui-text-field
+          (keydown.enter)="onEnter($event)"
+          label="Nombre completo"
+          placeholder="Laura Gómez"
+          autocomplete="name"
+          [value]="form().fullName"
+          (valueChange)="set('fullName', $event)"
+          [error]="errors().fullName ?? ''"
+        />
+        <app-ui-text-field
+          (keydown.enter)="onEnter($event)"
+          label="Documento"
+          placeholder="1017123456"
+          inputmode="numeric"
+          [value]="form().document"
+          (valueChange)="set('document', $event)"
+          [error]="errors().document ?? ''"
+        />
+        <app-ui-text-field
+          (keydown.enter)="onEnter($event)"
+          label="Correo"
+          type="email"
+          placeholder="laura@tuhotel.com"
+          autocomplete="off"
+          [value]="form().email"
+          (valueChange)="set('email', $event)"
+          [error]="errors().email ?? ''"
+        />
+        <app-ui-text-field
+          (keydown.enter)="onEnter($event)"
+          label="Contraseña"
+          type="password"
+          autocomplete="new-password"
+          hint="Mínimo 8 caracteres. Compártela con la persona de forma segura."
+          [value]="form().password"
+          (valueChange)="set('password', $event)"
+          [error]="errors().password ?? ''"
+        />
+      }
+
+      @case (1) {
+        <app-ui-switch
+          label="Todas las propiedades"
+          hint="Incluidas las que agregues después."
+          [checked]="form().all"
+          (checkedChange)="set('all', $event)"
+        />
+        @if (properties().length > 0) {
+          <div class="checks">
+            @for (p of properties(); track p.id) {
+              <label class="check-row" [class.check-row--off]="form().all">
+                <input
+                  type="checkbox"
+                  [checked]="isChecked(p.id)"
+                  [disabled]="form().all"
+                  (change)="toggleProperty(p.id)"
+                />
+                <span>
+                  <b>{{ p.name }}</b>
+                  <span class="meta">{{ p.meta }}</span>
+                </span>
+              </label>
+            }
+          </div>
+        } @else {
+          <p class="note">Aún no hay propiedades. Activa «Todas las propiedades» para que vea las que crees.</p>
+        }
+        @if (errors().properties) {
+          <p class="err" role="alert">{{ errors().properties }}</p>
+        }
+      }
+
+      @case (2) {
+        <span class="fld-l" id="member-role-l">Rol</span>
+        @if (rolesLoading()) {
+          <p class="muted">Cargando roles…</p>
+        } @else if (rolesFailed()) {
+          <p class="err" role="alert">{{ messages.error.loadRoles }}</p>
+          <app-ui-button variant="secondary" (click)="loadRoles()">Reintentar</app-ui-button>
+        } @else {
+          <fieldset class="chips" aria-labelledby="member-role-l">
+            @for (r of roleOptions(); track r.id) {
+              <button
+                type="button"
+                class="chip"
+                [class.on]="form().roleId === r.id"
+                [attr.aria-pressed]="form().roleId === r.id"
+                (click)="set('roleId', r.id)"
+              >
+                {{ r.label }}
+              </button>
+            }
+          </fieldset>
+          @if (role()) {
+            <p class="note">
+              @if (adminRole()) {
+                Un administrador ve y gestiona todo: reservas, finanzas, propiedades y el equipo.
+              } @else {
+                {{ roleNote() }}
+              }
+            </p>
+          }
+        }
+        @if (errors().role) {
+          <p class="err" role="alert">{{ errors().role }}</p>
+        }
+      }
+
+      @case (3) {
+        <div class="sum">
+          <p class="sum-t">{{ summary() }}</p>
+        </div>
+        <dl class="rows">
+          @for (r of rows(); track r.k) {
+            <div>
+              <dt>{{ r.k }}</dt>
+              <dd>{{ r.v }}</dd>
+            </div>
+          }
+        </dl>
+        <p class="note">Crearemos la cuenta con la contraseña que definiste. La persona podrá entrar de inmediato.</p>
+      }
+    }
+  </div>
+
+  @if (step() > 0) {
+    <app-ui-button drawerActions variant="secondary" [disabled]="saving()" (click)="back()">Atrás</app-ui-button>
+  }
+  <app-ui-button drawerActions class="push" [disabled]="saving()" (click)="next()">
+    {{ lastStep() ? (saving() ? 'Agregando…' : 'Agregar al equipo') : 'Continuar' }}
+  </app-ui-button>
+</app-ui-drawer>

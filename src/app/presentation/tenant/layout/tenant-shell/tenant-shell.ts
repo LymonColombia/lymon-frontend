@@ -2,34 +2,29 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
-  afterNextRender,
+  computed,
   inject,
   signal,
-  viewChild,
 } from '@angular/core';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { filter } from 'rxjs';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { filter, map, startWith } from 'rxjs';
 
 import { SidebarComponent } from '@/presentation/tenant/layout/sidebar/sidebar';
-import { TenantTopbarComponent } from '@/presentation/tenant/layout/tenant-topbar/tenant-topbar';
-import { TutorialOverlayComponent } from '@/presentation/tenant/layout/tutorial-overlay/tutorial-overlay';
+import { TenantTopbarComponent } from '@/presentation/tenant/layout/topbar/topbar';
+import { resolveCrumb } from '@/presentation/tenant/layout/nav.config';
+import { PROPERTY_SCOPE_ROUTE_DATA } from '@/presentation/tenant/services/property-scope.service';
 import { ThemeService } from '@/presentation/tenant/services/theme.service';
-import { TutorialService } from '@/presentation/tenant/services/tutorial.service';
 
-/** Below this width the rail is a drawer; matches the 900px breakpoint in the shell and rail styles. */
 const MOBILE_QUERY = '(max-width: 900px)';
 
 @Component({
   selector: 'app-tenant-shell',
-  standalone: true,
-  imports: [RouterOutlet, SidebarComponent, TenantTopbarComponent, TutorialOverlayComponent],
+  imports: [RouterOutlet, SidebarComponent, TenantTopbarComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tenant-shell.html',
   styleUrl: './tenant-shell.css',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    // the LyHost tokens (shared/ui/ui-tokens.css) hang off this class
     class: 'ly-theme',
     '[attr.data-theme]': 'theme()',
     '[class.ly-theme--switching]': 'themeService.switching()',
@@ -37,69 +32,53 @@ const MOBILE_QUERY = '(max-width: 900px)';
   },
 })
 export class TenantShellComponent {
-  readonly tutorialService = inject(TutorialService);
-  readonly themeService = inject(ThemeService);
-
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly main = viewChild<ElementRef<HTMLElement>>('main');
 
-  readonly theme = this.themeService.theme;
-  readonly menuOpen = signal(false);
+  protected readonly themeService = inject(ThemeService);
+
+  protected readonly theme = this.themeService.theme;
+  protected readonly menuOpen = signal(false);
+
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects),
+      startWith(this.router.url),
+    ),
+    { requireSync: true },
+  );
+
+  protected readonly crumb = computed(() => resolveCrumb(this.url()));
+
+  /** Whether the open view filters by the chosen property; only then does the header offer the picker. */
+  protected readonly scoped = computed(() => {
+    this.url(); // re-read the route on every navigation
+    let route: ActivatedRouteSnapshot | null = this.router.routerState.snapshot.root;
+    while (route?.firstChild) route = route.firstChild;
+    return route?.data[PROPERTY_SCOPE_ROUTE_DATA] === true;
+  });
 
   constructor() {
-    // The content scrolls inside <main>, not the window, so route changes reset it here.
-    inject(Router)
-      .events.pipe(
+    // The drawer closes after navigating and when the viewport grows past the breakpoint.
+    this.router.events
+      .pipe(
         filter((e) => e instanceof NavigationEnd),
-        takeUntilDestroyed(),
+        takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(() => {
-        const main = this.main()?.nativeElement;
-        if (main) main.scrollTop = 0;
-      });
+      .subscribe(() => this.menuOpen.set(false));
 
-    // A drawer left open on a phone must not stay open when the window grows past the breakpoint.
     const mobile = globalThis.matchMedia?.(MOBILE_QUERY);
     if (mobile) {
-      const onChange = (e: MediaQueryListEvent): void => {
+      const onChange = (e: MediaQueryListEvent) => {
         if (!e.matches) this.menuOpen.set(false);
       };
       mobile.addEventListener('change', onChange);
       this.destroyRef.onDestroy(() => mobile.removeEventListener('change', onChange));
     }
-
-    afterNextRender(() => this.watchMain());
   }
 
-  /** Feeds main's scrollbar width (--main-sbw) and scroll offset (--sy, for the background) to the shell. */
-  private watchMain(): void {
-    const main = this.main()?.nativeElement;
-    if (!main) return;
-    const host = this.host.nativeElement;
-
-    // The topbar sits outside main's scroll, so it needs main's scrollbar width to line up with the views.
-    const syncScrollbar = (): void =>
-      host.style.setProperty('--main-sbw', `${main.offsetWidth - main.clientWidth}px`);
-    const resize = new ResizeObserver(syncScrollbar);
-    resize.observe(main);
-    syncScrollbar();
-
-    // one write per frame at most; the background reads it in CSS
-    let frame = 0;
-    const onScroll = (): void => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        host.style.setProperty('--sy', String(main.scrollTop));
-      });
-    };
-    main.addEventListener('scroll', onScroll, { passive: true });
-
-    this.destroyRef.onDestroy(() => {
-      resize.disconnect();
-      main.removeEventListener('scroll', onScroll);
-      cancelAnimationFrame(frame);
-    });
+  protected toggleMenu(): void {
+    this.menuOpen.update((v) => !v);
   }
 }

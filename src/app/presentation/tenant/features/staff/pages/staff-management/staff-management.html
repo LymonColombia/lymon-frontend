@@ -1,325 +1,171 @@
-<app-tenant-page-layout
-  title="Gestión de Empleados"
-  subtitle="Visualiza todos los usuarios registrados por tu tenant"
-  iconName="bootstrapPeople"
->
+<div class="page">
   <app-toast />
-  <section class="summary-grid" aria-label="Resumen de empleados">
-    <article class="summary-card">
-      <p class="summary-label">Total de usuarios</p>
-      <p class="summary-value">{{ totalEmployees() }}</p>
-      <p class="summary-hint">Registros creados por el tenant</p>
-    </article>
 
-    <article class="summary-card">
-      <p class="summary-label">Usuarios activos</p>
-      <p class="summary-value">{{ activeEmployees() }}</p>
-      <p class="summary-hint">Con acceso vigente al sistema</p>
-    </article>
-  </section>
+  <div class="cardin pagehead" style="--d: 0">
+    <div>
+      <h1 class="h1">Equipo</h1>
+      <p class="muted sub">{{ summary() }}</p>
+    </div>
+    @if (canManage()) {
+      <app-ui-button (click)="openAdd()">
+        <app-ui-icon name="plus" [size]="16" [strokeWidth]="2" />
+        Agregar persona
+      </app-ui-button>
+    }
+  </div>
 
-  <section class="list-card" aria-label="Listado de empleados registrados">
-    <header class="list-header">
-      <div class="header-content">
-        <div>
-          <h2 class="list-title">Usuarios registrados</h2>
-          <p class="list-subtitle">Maneja el registro de tus empleados.</p>
-        </div>
-        <div class="search-container">
-          <div class="search-input-wrapper">
-            <ng-icon name="bootstrapSearch" class="search-icon"></ng-icon>
-            <input
-              type="text"
-              placeholder="Buscar por nombre, correo o rol..."
-              (input)="onSearchChange($event)"
-              class="search-input"
-              aria-label="Buscar empleados"
-            />
-          </div>
-        </div>
-        <app-button variant="primary" size="medium" (clicked)="navigateToRegister()">
-          <ng-icon name="bootstrapPersonAdd" size="16px" aria-hidden="true"></ng-icon>
-          Registrar empleado
-        </app-button>
+  <section class="card cardin" style="--d: 1" aria-label="Personas del equipo">
+    @if (error()) {
+      <div class="state" role="alert">
+        <b>{{ error() }}</b>
+        <app-ui-button variant="secondary" (click)="refresh()">Reintentar</app-ui-button>
       </div>
-
-      <div class="alphabet-filter">
-        <span class="alphabet-label">Nombre</span>
-        <div class="alphabet-list">
-          <button
-            type="button"
-            class="alphabet-btn"
-            [class.alphabet-btn--active]="selectedLetter() === null"
-            (click)="selectLetter(null)"
-          >
-            Todos
-          </button>
-          @for (letter of alphabet; track letter) {
-            <button
-              type="button"
-              class="alphabet-btn"
-              [class.alphabet-btn--active]="selectedLetter() === letter"
-              (click)="selectLetter(letter)"
-            >
-              {{ letter }}
-            </button>
-          }
-        </div>
-      </div>
-    </header>
-
-    @if (errorMessage()) {
-      <div class="alert alert-error">{{ errorMessage() }}</div>
-    } @else if (isLoading()) {
-      <div class="loading-state">
-        <div class="spinner" aria-hidden="true"></div>
-        <p>{{ messages.state.loading }}</p>
-      </div>
-    } @else if (filteredEmployees().length === 0) {
-      <div class="empty-state">
-        <p class="empty-title">{{ messages.state.emptyTitle }}</p>
-        <p class="empty-subtitle">{{ messages.state.emptySubtitle }}</p>
+    } @else if (loading()) {
+      <output class="state">
+        <span class="spinner" aria-hidden="true"></span>
+        <span class="muted">{{ messages.state.loading }}</span>
+      </output>
+    } @else if (rows().length === 0) {
+      <div class="state">
+        <b>No hay personas en esta propiedad</b>
+        <span class="muted">Elige otra propiedad en el encabezado o agrega a alguien al equipo.</span>
       </div>
     } @else {
-      <div class="table-wrapper">
-        <table class="employees-table">
+      <div class="tbl-wrap">
+        <table class="tbl team">
+          <colgroup>
+            <col style="width: 23%" />
+            <col style="width: 12%" />
+            <col style="width: 12%" />
+            <col style="width: 22%" />
+            <col style="width: 15%" />
+            <col style="width: 16%" />
+          </colgroup>
           <thead>
             <tr>
-              <th class="col-name">Nombre</th>
-              <th class="col-email">Correo</th>
-              <th class="col-role">Rol</th>
-              <th class="col-status">Estado</th>
-              <th class="col-date">Fecha de registro</th>
-              <th class="col-actions">Acciones</th>
+              <th scope="col">Persona</th>
+              <th scope="col">Cargo</th>
+              <th scope="col">Acceso a LyHost</th>
+              <th scope="col">Propiedades</th>
+              <th scope="col">Estado</th>
+              <th scope="col"><span class="sr">Acciones</span></th>
             </tr>
           </thead>
           <tbody>
-            @for (employee of filteredEmployees(); track employee.id) {
-              <tr
-                class="employee-row"
-                (click)="openDetails(employee)"
-                (keydown.enter)="openDetails(employee)"
-                tabindex="0"
-                aria-label="Ver detalles de empleado"
-              >
+            @for (row of rows(); track row.id) {
+              <tr>
                 <td>
-                  <div class="name-cell">
-                    <span class="avatar">{{ employee.fullName.charAt(0) }}</span>
-                    <span>{{ employee.fullName }}</span>
+                  <div class="who">
+                    <app-ui-avatar [name]="row.name" />
+                    <div class="who-t">
+                      <div class="arr-who">{{ row.name }}</div>
+                      <div class="arr-meta">{{ row.email }}</div>
+                    </div>
                   </div>
                 </td>
-                <td>{{ employee.email }}</td>
+                <td>{{ row.job }}</td>
                 <td>
-                  <span class="role-pill" [class.role-pill--admin]="employee.role === 'ADMIN'">
-                    {{ roleLabel(employee.role) }}
-                  </span>
+                  <span class="role" [class.adm]="row.access !== 'member'">{{ row.accessLabel }}</span>
                 </td>
                 <td>
-                  <span
-                    class="status-pill"
-                    [class.status-pill--active]="employee.status === 'ACTIVO'"
-                    [class.status-pill--inactive]="employee.status === 'INACTIVO'"
-                  >
-                    {{ employee.status }}
-                  </span>
+                  <div class="pchips">
+                    @if (row.allProperties) {
+                      <span class="pchip">Todas</span>
+                    } @else if (row.properties.length === 0) {
+                      <span class="muted">Sin asignar</span>
+                    } @else {
+                      @for (name of row.properties.slice(0, 2); track name) {
+                        <span class="pchip">{{ name }}</span>
+                      }
+                      @if (row.properties.length > 2) {
+                        <span class="pchip more">+{{ row.properties.length - 2 }}</span>
+                      }
+                    }
+                  </div>
                 </td>
-                <td>{{ formatDate(employee.createdAt) }}</td>
-                <td
-                  class="actions-cell"
-                  (click)="$event.stopPropagation()"
-                  (keydown.enter)="$event.stopPropagation()"
-                >
-                  <app-button
-                    variant="text"
-                    size="small"
-                    (clicked)="openConfirmDelete(employee)"
-                    [disabled]="isDeleting() === employee.id"
+                <td>
+                  <span class="st" [class.ok]="row.verified" [class.wait]="!row.verified">
+                    {{ row.verified ? 'Activo' : 'Invitación enviada' }}
+                  </span>
+                  <div class="arr-meta since">
+                    {{ !row.verified ? 'Aún no entra' : row.createdAt ? 'Desde ' + formatDate(row.createdAt) : '' }}
+                  </div>
+                </td>
+                <td class="acts">
+                  @if (isMe(row)) {
+                    <span class="muted note">Eres tú</span>
+                  } @else if (row.access === 'owner') {
+                    <span class="muted note">Titular</span>
+                  }
+                  <app-ui-button
+                    variant="ghost"
+                    size="sm"
+                    [ariaLabel]="'Ver detalles de ' + row.name"
+                    (click)="openDetails(row)"
                   >
-                    <ng-icon
-                      name="bootstrapTrash"
-                      size="18px"
-                      class="delete-icon"
-                      [class.spinning]="isDeleting() === employee.id"
-                    ></ng-icon>
-                  </app-button>
+                    Detalles
+                  </app-ui-button>
+                  @if (canDelete(row)) {
+                    <app-ui-button
+                      variant="ghost"
+                      size="sm"
+                      [ariaLabel]="'Eliminar a ' + row.name"
+                      (click)="askDelete(row)"
+                    >
+                      Eliminar
+                    </app-ui-button>
+                  }
                 </td>
               </tr>
             }
           </tbody>
         </table>
       </div>
-
-      @if (totalPages() > 1) {
-        <div class="pagination">
-          <div class="pagination-info">
-            Mostrando <strong>{{ showingFrom() }}</strong> a <strong>{{ showingTo() }}</strong> de
-            <strong>{{ totalEmployees() }}</strong> empleados
-          </div>
-          <div class="pagination-controls">
-            <button
-              class="page-btn"
-              [disabled]="currentPage() === 1"
-              (click)="goToPage(currentPage() - 1)"
-              title="Anterior"
-            >
-              <ng-icon name="bootstrapChevronLeft" size="16"></ng-icon>
-            </button>
-
-            @if (pageNumbers()[0] > 1) {
-              <button class="page-btn" (click)="goToPage(1)">1</button>
-              @if (pageNumbers()[0] > 2) {
-                <span class="page-ellipsis">…</span>
-              }
-            }
-
-            @for (p of pageNumbers(); track p) {
-              <button class="page-btn" [class.active]="p === currentPage()" (click)="goToPage(p)">
-                {{ p }}
-              </button>
-            }
-
-            @if (pageNumbers()[pageNumbers().length - 1] < totalPages()) {
-              @if (pageNumbers()[pageNumbers().length - 1] < totalPages() - 1) {
-                <span class="page-ellipsis">…</span>
-              }
-              <button class="page-btn" (click)="goToPage(totalPages())">
-                {{ totalPages() }}
-              </button>
-            }
-
-            <button
-              class="page-btn"
-              [disabled]="currentPage() === totalPages()"
-              (click)="goToPage(currentPage() + 1)"
-              title="Siguiente"
-            >
-              <ng-icon name="bootstrapChevronRight" size="16"></ng-icon>
-            </button>
-          </div>
-        </div>
-      }
     }
   </section>
+</div>
 
-  @if (isConfirmDeleteModalOpen()) {
-    <button type="button" class="modal-backdrop modal-backdrop--confirm" (click)="closeConfirmDelete()" aria-label="Cerrar confirmación"></button>
-    <dialog class="modal-card modal-card--confirm" open aria-modal="true">
-      <header class="modal-header">
-        <div class="confirm-icon-wrapper confirm-icon-wrapper--danger">
-          <ng-icon name="bootstrapTrash" size="24"></ng-icon>
-        </div>
-        <h2 id="delete-modal-title">{{ messages.confirmation.deleteTitle }}</h2>
-      </header>
+<app-member-drawer [(open)]="addOpen" (created)="refresh()" />
 
-      <div class="modal-body">
-        <p>{{ messages.confirmation.deleteMessage(employeeToDelete()?.fullName ?? '') }}</p>
-        <p class="confirm-detail">{{ messages.confirmation.deleteWarning }}</p>
+<app-ui-dialog [(open)]="detailsOpen" [heading]="selected()?.name ?? 'Detalles'">
+  @if (selected(); as person) {
+    <dl class="facts">
+      <div>
+        <dt>Correo electrónico</dt>
+        <dd>
+          {{ person.email }}
+          <button type="button" class="copy" (click)="copy(person.email)">Copiar</button>
+        </dd>
       </div>
-
-      <footer class="modal-actions">
-        <button type="button" class="btn-ghost" (click)="closeConfirmDelete()" [disabled]="isDeleting() !== null">
-          {{ messages.confirmation.deleteCancel }}
-        </button>
-        <button type="button" class="btn-primary btn-primary--danger" (click)="confirmDeleteStaff()" [disabled]="isDeleting() !== null">
-          {{ isDeleting() !== null ? messages.confirmation.deleteLoading : messages.confirmation.deleteConfirm }}
-        </button>
-      </footer>
-    </dialog>
-  }
-
-  @if (isDetailsModalOpen()) {
-    <button type="button" class="modal-backdrop" (click)="closeDetails()" aria-label="Cerrar detalles"></button>
-    <dialog class="modal-card details-card" open aria-modal="true">
-      <header class="details-header">
-        <div class="user-main-info">
-          <div class="details-avatar">
-            {{ selectedEmployee()?.fullName?.charAt(0) }}
-          </div>
-          <div>
-            <h3>{{ selectedEmployee()?.fullName }}</h3>
-            <span class="status-pill" [class.status-pill--active]="selectedEmployee()?.status === 'ACTIVO'">
-              {{ selectedEmployee()?.status }}
-            </span>
-          </div>
-        </div>
-        <button class="close-btn" (click)="closeDetails()">
-          <ng-icon name="bootstrapX" size="24"></ng-icon>
-        </button>
-      </header>
-
-      <div class="modal-body details-body">
-        <div class="info-grid">
-          <button
-            type="button"
-            class="info-item info-item--clickable"
-            (click)="copyToClipboard(selectedEmployee()?.email ?? '')"
-            (keydown.enter)="copyToClipboard(selectedEmployee()?.email ?? '')"
-            aria-label="Copiar correo electrónico"
-          >
-            <div class="info-icon">
-              <ng-icon name="bootstrapEnvelope" size="18"></ng-icon>
-            </div>
-            <div class="info-content">
-              <span class="info-label">Correo electrónico</span>
-              <div id="detail-email" class="info-text-with-action">
-                <p>{{ selectedEmployee()?.email }}</p>
-                <ng-icon name="bootstrapClipboard" size="14" class="copy-hint-icon" title="Copiar"></ng-icon>
-              </div>
-            </div>
-          </button>
-
-          <div class="info-item">
-            <div class="info-icon">
-              <ng-icon name="bootstrapShieldCheck" size="18"></ng-icon>
-            </div>
-            <div class="info-content">
-              <span class="info-label">Rol asignado</span>
-              <p id="detail-role">{{ roleLabel(selectedEmployee()?.role ?? '') }}</p>
-            </div>
-          </div>
-
-          <div class="info-item">
-            <div class="info-icon">
-              <ng-icon name="bootstrapCalendar3" size="18"></ng-icon>
-            </div>
-            <div class="info-content">
-              <span class="info-label">Miembro desde</span>
-              <p id="detail-date">{{ formatDate(selectedEmployee()?.createdAt ?? '') }}</p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            class="info-item info-item--clickable"
-            (click)="copyToClipboard(selectedEmployee()?.document ?? '')"
-            (keydown.enter)="copyToClipboard(selectedEmployee()?.document ?? '')"
-            aria-label="Copiar número de documento"
-          >
-            <div class="info-icon">
-              <ng-icon name="bootstrapPersonBadge" size="18"></ng-icon>
-            </div>
-            <div class="info-content">
-              <span class="info-label">Número de documento</span>
-              <div id="detail-document" class="info-text-with-action">
-                <p>{{ selectedEmployee()?.document }}</p>
-                <ng-icon name="bootstrapClipboard" size="14" class="copy-hint-icon" title="Copiar"></ng-icon>
-              </div>
-            </div>
-          </button>
-        </div>
+      <div>
+        <dt>Acceso a LyHost</dt>
+        <dd>{{ person.accessLabel }} · {{ person.job }}</dd>
       </div>
-
-      <footer class="modal-actions details-footer">
-        <app-button (clicked)="closeDetails()">
-          Entendido
-        </app-button>
-      </footer>
-    </dialog>
+      <div>
+        <dt>Documento</dt>
+        <dd>
+          {{ person.document }}
+          @if (person.document !== 'No registrado') {
+            <button type="button" class="copy" (click)="copy(person.document)">Copiar</button>
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Miembro desde</dt>
+        <dd>{{ formatDate(person.createdAt) }}</dd>
+      </div>
+    </dl>
   }
+  <app-ui-button dialogActions variant="secondary" (click)="detailsOpen.set(false)">Cerrar</app-ui-button>
+</app-ui-dialog>
 
-  @if (copyNotification().show) {
-    <div class="toast-notification">
-      {{ copyNotification().message }}
-    </div>
-  }
-</app-tenant-page-layout>
+<app-ui-dialog [(open)]="deleteOpen" [heading]="messages.confirmation.deleteTitle">
+  <p class="confirm">{{ messages.confirmation.deleteMessage(selected()?.name ?? '') }}</p>
+  <p class="muted confirm">{{ messages.confirmation.deleteWarning }}</p>
+  <app-ui-button dialogActions variant="secondary" [disabled]="deleting()" (click)="deleteOpen.set(false)">
+    {{ messages.confirmation.deleteCancel }}
+  </app-ui-button>
+  <app-ui-button dialogActions variant="danger" [disabled]="deleting()" (click)="confirmDelete()">
+    {{ deleting() ? messages.confirmation.deleteLoading : messages.confirmation.deleteConfirm }}
+  </app-ui-button>
+</app-ui-dialog>

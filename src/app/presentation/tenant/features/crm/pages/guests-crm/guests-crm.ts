@@ -146,7 +146,7 @@ export class GuestsCrmComponent implements OnInit {
 
   /** Guests who booked the property chosen in the topbar; every guest when none is chosen. */
   readonly scopedRows = computed(() => {
-    const propertyId = this.scope.selectedId();
+    const propertyId = this.scope.selected()?.id;
     return propertyId ? this.rows().filter((r) => r.propertyIds.has(propertyId)) : this.rows();
   });
 
@@ -194,7 +194,7 @@ export class GuestsCrmComponent implements OnInit {
       !!this.query().trim() ||
       this.statusFilter() !== 'all' ||
       this.activeTags().size > 0 ||
-      this.scope.selectedId() !== null,
+      this.scope.selected() !== null,
   );
 
   /** The list's state as URL params; defaults are left out so a clean list has a clean URL. */

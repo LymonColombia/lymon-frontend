@@ -1,6 +1,8 @@
 import { expect, Page } from '@playwright/test';
 import { BrowseTheWeb } from './abilities/browse-the-web.ability';
 import { ManagerActor } from './actors/manager.actor';
+import { ActorQuestion } from './actors/actor.types';
+import { LyhostApiClient } from '../api/lyhost-api-client';
 import {
   openLyhostHome,
   openManagerLogin,
@@ -31,6 +33,19 @@ import {
 } from './tasks/incident-report/create-incident-report.task';
 import { openAuditLogPage } from './tasks/audit/audit-log.task';
 import { errorMessageFrom } from './questions/error-message.question';
+import {
+  openReservationsPage,
+  openCreateReservationWizard,
+  lookupNewGuest,
+  lookupExistingGuest,
+  fillNewGuestForm,
+  submitNewGuestForm,
+  fillReservationDetails,
+  selectReservationDates,
+  submitReservationForm,
+  closeReservationWizard,
+  NewGuestData,
+} from './tasks/reservations/manual-reservation.task';
 
 const DASHBOARD_ARIA_SNAPSHOT = `
   - heading "Dashboard" [level=1]
@@ -135,15 +150,15 @@ export class ManagerFlow {
     await this.actor.attemptsTo(deleteUnitByName(unitName));
   }
 
-  async asks<T>(question: any): Promise<T> {
+  async asks<T>(question: ActorQuestion<T>): Promise<T> {
     return this.actor.asks(question);
   }
 
-  async setupPropertyViaApi(apiClient: any, propertyData: any): Promise<any> {
+  async setupPropertyViaApi(apiClient: LyhostApiClient, propertyData: unknown): Promise<unknown> {
     return await apiClient.createProperty(propertyData);
   }
 
-  async cleanupPropertyViaApi(apiClient: any, propertyId: string): Promise<void> {
+  async cleanupPropertyViaApi(apiClient: LyhostApiClient, propertyId: string): Promise<void> {
     await apiClient.deleteProperty(propertyId);
   }
 
@@ -165,5 +180,50 @@ export class ManagerFlow {
 
   async expectManagerLoginError(message: string | RegExp): Promise<void> {
     await expect(await this.actor.asks(errorMessageFrom('app-login'))).toContainText(message);
+  }
+
+  async openReservationsPage(): Promise<void> {
+    await this.actor.attemptsTo(openReservationsPage());
+  }
+
+  async openCreateReservationWizard(): Promise<void> {
+    await this.actor.attemptsTo(openCreateReservationWizard());
+  }
+
+  async lookupNewGuest(idNumber: string): Promise<void> {
+    await this.actor.attemptsTo(lookupNewGuest(idNumber));
+  }
+
+  async lookupExistingGuest(idNumber: string): Promise<void> {
+    await this.actor.attemptsTo(lookupExistingGuest(idNumber));
+  }
+
+  async fillNewGuestForm(data: NewGuestData): Promise<void> {
+    await this.actor.attemptsTo(fillNewGuestForm(data));
+  }
+
+  async submitNewGuestForm(): Promise<void> {
+    await this.actor.attemptsTo(submitNewGuestForm());
+  }
+
+  async fillReservationDetails(data: {
+    propertyName?: string;
+    unitName?: string;
+    guestsCount?: number;
+    notes?: string;
+  }): Promise<void> {
+    await this.actor.attemptsTo(fillReservationDetails(data));
+  }
+
+  async selectReservationDates(): Promise<void> {
+    await this.actor.attemptsTo(selectReservationDates());
+  }
+
+  async submitReservationForm(): Promise<void> {
+    await this.actor.attemptsTo(submitReservationForm());
+  }
+
+  async closeReservationWizard(): Promise<void> {
+    await this.actor.attemptsTo(closeReservationWizard());
   }
 }

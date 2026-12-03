@@ -1,24 +1,31 @@
-<div class="bgart" aria-hidden="true"><b class="a"></b><b class="d"></b></div>
-
-<app-tenant-topbar class="topbar" [dark]="theme() === 'dark'" (themeToggle)="themeService.toggle()" (menuOpen)="menuOpen.set(true)" />
-
-<div class="rail-slot">
-  <app-sidebar [mobileOpen]="menuOpen()" />
+<div class="bg-art" aria-hidden="true">
+  <b class="sq sq-a"></b>
+  <b class="sq sq-b"></b>
+  <b class="sq sq-c"></b>
 </div>
+
+<app-sidebar [mobileOpen]="menuOpen()" />
 
 <button
   type="button"
   class="scrim"
-  [class.on]="menuOpen()"
+  [class.scrim--on]="menuOpen()"
   tabindex="-1"
   aria-label="Cerrar menú"
   (click)="menuOpen.set(false)"
 ></button>
 
-<main class="main" #main>
-  <router-outlet></router-outlet>
-</main>
-
-@if (tutorialService.isActive()) {
-  <app-tutorial-overlay />
-}
+<div class="shell-content">
+  <app-tenant-topbar
+    [group]="crumb().group"
+    [label]="crumb().label"
+    [theme]="theme()"
+    [menuOpen]="menuOpen()"
+    [scoped]="scoped()"
+    (menuToggled)="toggleMenu()"
+    (themeToggled)="themeService.toggle()"
+  />
+  <main class="shell-main">
+    <router-outlet />
+  </main>
+</div>

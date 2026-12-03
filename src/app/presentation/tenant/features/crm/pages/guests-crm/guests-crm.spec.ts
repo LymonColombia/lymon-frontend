@@ -48,12 +48,11 @@ const BOOKINGS: Record<string, CrmGuestBooking[]> = {
 
 /** The topbar's property scope, without loading properties. */
 function fakeScope() {
-  const selectedId = signal<string | null>(null);
+  const chosen = signal<string | null>(null);
   const properties = [{ id: 'p1', name: 'Casa Laureles', propertyType: 'HOTEL', city: 'Medellín' }];
   return {
-    selectedId,
-    selected: computed(() => properties.find((p) => p.id === selectedId()) ?? null),
-    select: (id: string | null) => selectedId.set(id),
+    selected: computed(() => properties.find((p) => p.id === chosen()) ?? null),
+    select: (id: string | null) => chosen.set(id),
   };
 }
 
@@ -207,7 +206,7 @@ describe('GuestsCrmComponent', () => {
     expect(c.scopeLine()).toBe('Mostrando: Casa Laureles');
     expect(c.hasFilters()).toBe(true);
     c.clearFilters();
-    expect(scope.selectedId()).toBeNull();
+    expect(scope.selected()).toBeNull();
     expect(c.scopeLine()).toBe('Mostrando: todas las propiedades');
     BOOKINGS['g2'] = [stay('c1', -40, -37), stay('c2', -10, -8)];
   });
