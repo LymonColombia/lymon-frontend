@@ -202,7 +202,7 @@ export function toHomeBooking(r: Reservation, today: number, guest: string): Hom
   const status = statusOf(r);
   const from = dayNumber(r.checkIn);
   const to = dayNumber(r.checkOut);
-  if (CANCELLED.has(status) || !r.unitId || !Number.isFinite(from) || !(to > from)) return null;
+  if (CANCELLED.has(status) || !r.unitId || !Number.isFinite(from) || !Number.isFinite(to) || to <= from) return null;
   return {
     id: r.id,
     propertyId: r.propertyId,
@@ -444,6 +444,8 @@ export function channelMix(month: readonly HomeBooking[], monthName: string, see
     return { channel: c, name: CHANNEL_NAMES[c].long, cells };
   });
 
+  const shares = shown.map((c) => `${CHANNEL_NAMES[c].label} ${pct(c)} %`).join(', ');
+
   const save = seesMoney
     ? `Las reservas directas de ${monthName} te ahorraron cerca de ${money(revenue.ly * CHANNEL_FEE)} en comisiones de canal (estimado al 15 %).`
     : `${Math.round((count.ly / n) * 10)} de cada 10 reservas de ${monthName} llegaron directo a LyHost, sin comisión de canal.`;
@@ -455,7 +457,7 @@ export function channelMix(month: readonly HomeBooking[], monthName: string, see
       .map((c) => ({ channel: c, flex: count[c], label: pct(c) >= 14 ? `${CHANNEL_NAMES[c].label} ${pct(c)} %` : '' })),
     head: seesMoney ? ['Reservas', 'Ingresos', 'Comisión est.'] : ['Reservas'],
     rows,
-    aria: `Reservas de ${monthName} por canal: ${shown.map((c) => `${CHANNEL_NAMES[c].label} ${pct(c)} %`).join(', ')}`,
+    aria: `Reservas de ${monthName} por canal: ${shares}`,
     save,
   };
 }
