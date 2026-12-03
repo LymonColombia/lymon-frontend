@@ -2,29 +2,152 @@
   display: block;
 }
 
-/* one containment layer: the card holds the rows, hairlines part them */
-.stays {
-  display: flex;
-  flex-direction: column;
+/* a new page scrolls the card's top into view, with a little air above it */
+:host .card {
+  scroll-margin-top: 16px;
 }
 
-.stay {
+/* Filters: one row of labelled fields over the timeline; they wrap on narrow cards */
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  align-items: end;
+  gap: 12px 16px;
+  margin-bottom: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.filter {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 0;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* the select pads to 43px; trimmed so it matches the 40px date pickers beside it and the labels line up */
+.filter app-select {
+  --input-padding: 8px 12px;
+}
+
+/* sits on the fields' baseline row, centred on the 40px control rather than on the label + control */
+.clear {
+  justify-self: start;
+  align-self: end;
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+}
+
+.sk-field {
+  height: 40px;
+  border-radius: 9999px;
+}
+
+/* the page's footer: where we are and how to move on */
+.foot {
+  display: flex;
+  margin-top: 24px;
+  padding-top: 16px;
   border-top: 1px solid var(--line);
 }
 
-.stay:first-child {
-  border-top: 0;
-  padding-top: 0;
+/* One year per group, newest first; the year is the group's head, its tally beside it */
+.year + .year {
+  margin-top: 28px;
 }
 
-.stay.cancelled .arr-who {
-  color: var(--ink-muted);
-  text-decoration: line-through;
+.year-h {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.year-t {
+  margin: 0;
+  font: 600 20px/28px var(--font-display);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+/* The timeline: a hairline runs behind the date tiles and ties the stays of the year together */
+.timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 27px;
+  width: 1px;
+  background: var(--line);
+}
+
+.stay {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+/* Arrival date as a desk calendar: the month on a green band, the day on the sheet below.
+   60px tall, the height of the three text lines beside it (20 + 20 + 16 and two 2px gaps), so both start and end level. */
+.dtile {
+  /* positioned, so it paints over the timeline's hairline */
+  position: relative;
+  display: grid;
+  grid-template-rows: 22px minmax(0, 1fr);
+  width: 56px;
+  height: 60px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface-raised);
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.dtile-m {
+  display: grid;
+  place-items: center;
+  background: var(--primary);
+  color: var(--on-primary);
+  font: 600 12px/16px var(--font-sans);
+}
+
+.dtile-d {
+  display: grid;
+  place-items: center;
+  font: 600 24px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+/* hairlines part the stays; they run under the text only, the timeline keeps its column */
+.stay-body {
+  display: grid;
+  /* the stay, then two fixed columns: the channel, and status over amount */
+  grid-template-columns: minmax(0, 1fr) 128px 128px;
+  align-items: center;
+  gap: 8px 24px;
+  min-width: 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.stay:last-child .stay-body {
+  border-bottom: 0;
+  padding-bottom: 0;
 }
 
 .stay-main {
@@ -34,49 +157,133 @@
   min-width: 0;
 }
 
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-}
-
 .stay-side {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 8px;
-  flex: none;
+  gap: 4px;
 }
 
-.pills {
+/* Channel: like the statuses, the word is the mark, tone and weight rank it. The outside channels
+   speak in their brand colour (the --*-bg tokens, which have a light and a dark value), the direct
+   one in ours, a booking the team typed in stays plain. */
+.channel {
+  font: 600 14px/20px var(--font-sans);
+  overflow-wrap: break-word;
+}
+
+.channel.airbnb { color: var(--ab-bg); }
+.channel.booking { color: var(--bk-bg); }
+.channel.vrbo { color: var(--vr-bg); }
+.channel.direct { color: var(--primary-text); }
+.channel.manual { color: var(--ink); font-weight: 400; }
+
+.stay-title {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
+  min-width: 0;
+}
+
+.place {
+  display: flex;
+  align-items: baseline;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  gap: 0 8px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.prop {
+  font: 600 15px/20px var(--font-sans);
+  color: var(--ink);
+}
+
+.unit {
+  font: 400 14px/20px var(--font-sans);
+  color: var(--ink-muted);
+}
+
+.nights {
+  font-weight: 600;
+}
+
+.code {
+  color: var(--ink);
 }
 
 .when {
+  flex: none;
   font: 600 12px/16px var(--font-sans);
   color: var(--primary-text);
 }
 
-.total {
-  font-size: 13px;
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 14px;
+  line-height: 20px;
   color: var(--ink);
 }
 
-@media (max-width: 600px) {
-  .stay {
-    flex-direction: column;
-  }
-
-  .stay-side {
-    align-items: flex-start;
-  }
-
-  .pills {
-    justify-content: flex-start;
-  }
+.facts.arr-meta {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-muted);
 }
 
+.total {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink);
+}
+
+/* cancelled: kept in the record, the calendar greys, the stay fades, place and amount struck through.
+   The calendar greys through its colours, not opacity: it must stay solid over the timeline's hairline. */
+.stay.cancelled .dtile-m {
+  background: var(--ink-muted);
+}
+
+.stay.cancelled .dtile-d {
+  color: var(--ink-muted);
+}
+
+.stay.cancelled .stay-main,
+.stay.cancelled .channel,
+.stay.cancelled .stay-side {
+  opacity: 0.6;
+}
+
+.stay.cancelled .prop,
+.stay.cancelled .unit,
+.stay.cancelled .total {
+  text-decoration: line-through;
+}
+
+/* placeholders sized to the line boxes they stand in for */
+.sk-year {
+  height: 18px;
+  margin-block: 5px;
+  border-radius: 8px;
+}
+
+/* the shimmer is translucent; a solid sheet under it keeps the timeline's hairline from showing through */
+.sk-tile {
+  position: relative;
+  background-color: var(--surface-raised);
+  width: 56px;
+  height: 60px;
+  border-radius: 12px;
+}
+
+/* narrow cards: channel and status drop under the stay, side by side, the amount at the end */
+@media (max-width: 600px) {
+  .stay-body {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .stay-main {
+    grid-column: 1 / -1;
+  }
+}
