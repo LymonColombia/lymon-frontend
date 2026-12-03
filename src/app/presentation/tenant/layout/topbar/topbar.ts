@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
+import { PropertyScopeComponent } from '@/presentation/tenant/layout/property-scope/property-scope';
 import { UiIconComponent } from '@/presentation/shared/ui/ui-icon/ui-icon';
 import { UiIconButtonComponent } from '@/presentation/shared/ui/ui-icon-button/ui-icon-button';
 import {
@@ -7,10 +8,10 @@ import {
   UiThemeToggleComponent,
 } from '@/presentation/shared/ui/ui-theme-toggle/ui-theme-toggle';
 
-/** Header of the admin shell: where you are, and the theme switch. */
+/** Header of the admin shell: property picker, where you are, and the theme switch. */
 @Component({
   selector: 'app-tenant-topbar',
-  imports: [UiIconComponent, UiIconButtonComponent, UiThemeToggleComponent],
+  imports: [PropertyScopeComponent, UiIconComponent, UiIconButtonComponent, UiThemeToggleComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './topbar.html',
   styleUrl: './topbar.css',

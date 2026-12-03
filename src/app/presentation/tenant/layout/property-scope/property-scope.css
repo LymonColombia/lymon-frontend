@@ -1,0 +1,126 @@
+:host {
+  display: block;
+  flex: none;
+  min-width: 0;
+}
+
+/* Same pill, border and surface as the shell's other header controls. */
+.scope-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  height: 40px;
+  padding: 0 14px 0 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--ly-r-full);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: 600 14px/20px var(--font-sans);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease-out,
+    transform 160ms var(--ease-out);
+}
+
+.scope-btn:active {
+  transform: scale(0.98);
+}
+
+.scope-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.scope-btn--static {
+  cursor: default;
+}
+
+.scope-btn--static:active {
+  transform: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .scope-btn:hover:not(.scope-btn--static) {
+    background: var(--surface-sunken);
+  }
+}
+
+.scope-ic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--ly-r-full);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+.scope-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scope-n {
+  color: var(--ink-muted);
+  font: 500 12px/16px var(--font-mono);
+}
+
+.scope-caret {
+  color: var(--ink-muted);
+}
+
+/* ---------- Menu rows ---------- */
+
+.opt-text {
+  display: block;
+  min-width: 0;
+}
+
+.opt-sub {
+  display: block;
+  color: var(--ink-muted);
+  font: 400 12px/16px var(--font-sans);
+}
+
+.tick {
+  margin-left: auto;
+  color: var(--primary-text);
+}
+
+.add {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--primary-text);
+  font-weight: 600;
+}
+
+.sep {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--line);
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .scope-label {
+    max-width: 150px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scope-btn {
+    transition: none;
+  }
+}

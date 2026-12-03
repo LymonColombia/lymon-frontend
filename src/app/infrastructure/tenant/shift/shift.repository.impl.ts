@@ -23,11 +23,12 @@ export class ShiftRepositoryImpl extends ShiftRepository {
     if (propertyId) {
       params = params.set('propertyId', propertyId);
     }
+    // The API filters by `dateFrom` / `dateTo`; it rejects any other query key.
     if (startDate) {
-      params = params.set('startDate', startDate);
+      params = params.set('dateFrom', startDate);
     }
     if (endDate) {
-      params = params.set('endDate', endDate);
+      params = params.set('dateTo', endDate);
     }
 
     return this.http

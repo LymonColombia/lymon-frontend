@@ -1,0 +1,61 @@
+@if (scope.loaded()) {
+  @if (count() > 0) {
+    <app-ui-menu #menu label="Propiedades" placement="below" align="start" [(open)]="open">
+      <button
+        menuTrigger
+        type="button"
+        class="scope-btn"
+        aria-haspopup="menu"
+        [attr.aria-expanded]="menu.open()"
+      >
+        <span class="scope-ic"><app-ui-icon name="building" [size]="15" [strokeWidth]="1.8" /></span>
+        <span class="scope-label">{{ label() }}</span>
+        @if (!scope.selected()) {
+          <span class="scope-n">{{ count() }}</span>
+        }
+        <app-ui-icon class="scope-caret" name="chevronDown" [size]="14" [strokeWidth]="2" />
+      </button>
+
+      <app-ui-menu-item (click)="pick(null)">
+        <span class="opt-text">
+          Todas las propiedades
+          <span class="opt-sub">{{ count() }} {{ count() === 1 ? 'propiedad' : 'propiedades' }}</span>
+        </span>
+        @if (!scope.selected()) {
+          <app-ui-icon class="tick" name="check" [size]="16" [strokeWidth]="2.2" />
+          <span class="sr">seleccionada</span>
+        }
+      </app-ui-menu-item>
+
+      <div class="sep" role="separator"></div>
+
+      @for (p of scope.properties(); track p.id) {
+        <app-ui-menu-item (click)="pick(p.id)">
+          <span class="opt-text">
+            {{ p.name }}
+            <span class="opt-sub">{{ p.city }}</span>
+          </span>
+          @if (scope.selected()?.id === p.id) {
+            <app-ui-icon class="tick" name="check" [size]="16" [strokeWidth]="2.2" />
+            <span class="sr">seleccionada</span>
+          }
+        </app-ui-menu-item>
+      }
+
+      @if (canAdd()) {
+        <div class="sep" role="separator"></div>
+        <app-ui-menu-item (click)="addProperty()">
+          <span class="add">
+            <app-ui-icon name="plus" [size]="16" [strokeWidth]="2" />
+            Nueva propiedad
+          </span>
+        </app-ui-menu-item>
+      }
+    </app-ui-menu>
+  } @else {
+    <span class="scope-btn scope-btn--static">
+      <span class="scope-ic"><app-ui-icon name="building" [size]="15" [strokeWidth]="1.8" /></span>
+      <span class="scope-label">Sin propiedades</span>
+    </span>
+  }
+}

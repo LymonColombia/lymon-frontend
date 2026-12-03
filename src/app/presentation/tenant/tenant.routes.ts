@@ -14,7 +14,7 @@ import { InventoryComponent } from '@/presentation/tenant/features/inventory/pag
 import { PropertyUnitsComponent } from '@/presentation/tenant/features/units/pages/property-units/property-units';
 import { RegisterEmployeeComponent } from '@/presentation/tenant/features/staff/pages/register-employee/register-employee';
 import { StaffManagementComponent } from '@/presentation/tenant/features/staff/pages/staff-management/staff-management';
-import { StaffShiftComponent } from '@/presentation/tenant/features/shifts/pages/staff-shift/staff-shift';
+import { ShiftBoardComponent } from '@/presentation/tenant/features/shifts/pages/shift-board/shift-board';
 import { GuestsCrmComponent } from '@/presentation/tenant/features/crm/pages/guests-crm/guests-crm';
 import { GuestProfileComponent } from '@/presentation/tenant/features/crm/pages/guest-profile/guest-profile';
 import { CreateIncidentReportComponent } from '@/presentation/tenant/features/incidents/pages/create-incident-report/create-incident-report';
@@ -72,7 +72,7 @@ export const tenantRoutes: Routes = [
       { path: 'units', component: PropertyUnitsComponent },
       { path: 'staff', component: StaffManagementComponent },
       { path: 'staff/new', component: RegisterEmployeeComponent },
-      { path: 'shifts', component: StaffShiftComponent },
+      { path: 'shifts', component: ShiftBoardComponent },
       { path: 'crm/guests', component: GuestsCrmComponent },
       { path: 'crm/guests/:guestId', component: GuestProfileComponent },
       { path: 'incidents', component: IncidentReportListComponent },
