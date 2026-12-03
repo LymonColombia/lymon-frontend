@@ -18,10 +18,20 @@ import { UserSessionService } from '@/infrastructure/tenant/services/user-sessio
 import { UiAvatarComponent } from '@/presentation/shared/ui/ui-avatar/ui-avatar';
 import { UiButtonComponent } from '@/presentation/shared/ui/ui-button/ui-button';
 import { UiDialogComponent } from '@/presentation/shared/ui/ui-dialog/ui-dialog';
-import { UiIconComponent } from '@/presentation/shared/ui/ui-icon/ui-icon';
 import { UiLogoComponent } from '@/presentation/shared/ui/ui-logo/ui-logo';
 import { UiMenuComponent } from '@/presentation/shared/ui/ui-menu/ui-menu';
 import { UiMenuItemComponent } from '@/presentation/shared/ui/ui-menu/ui-menu-item';
+import { NgIconComponent, provideIcons } from '@ng-icons/core';
+import {
+  bootstrapBarChart,
+  bootstrapBoxArrowRight,
+  bootstrapCalendar,
+  bootstrapChevronDown,
+  bootstrapChevronRight,
+  bootstrapGear,
+  bootstrapGrid,
+  bootstrapPeople,
+} from '@ng-icons/bootstrap-icons';
 import { HOME_NAV, NAV_GROUPS, NavGroup, groupOfUrl } from '@/presentation/tenant/layout/nav.config';
 
 /**
@@ -37,10 +47,22 @@ import { HOME_NAV, NAV_GROUPS, NavGroup, groupOfUrl } from '@/presentation/tenan
     UiAvatarComponent,
     UiButtonComponent,
     UiDialogComponent,
-    UiIconComponent,
+    NgIconComponent,
     UiLogoComponent,
     UiMenuComponent,
     UiMenuItemComponent,
+  ],
+  viewProviders: [
+    provideIcons({
+      bootstrapBarChart,
+      bootstrapBoxArrowRight,
+      bootstrapCalendar,
+      bootstrapChevronDown,
+      bootstrapChevronRight,
+      bootstrapGear,
+      bootstrapGrid,
+      bootstrapPeople,
+    }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sidebar.html',

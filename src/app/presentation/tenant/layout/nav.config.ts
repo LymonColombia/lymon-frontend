@@ -1,5 +1,3 @@
-import { UiIconName } from '@/presentation/shared/ui/ui-icon/ui-icon';
-
 export interface NavLeaf {
   readonly label: string;
   readonly route: string;
@@ -8,21 +6,22 @@ export interface NavLeaf {
 export interface NavGroup {
   readonly id: string;
   readonly label: string;
-  readonly icon: UiIconName;
+  /** ng-icons name; the sidebar registers it with provideIcons. */
+  readonly icon: string;
   readonly items: readonly NavLeaf[];
 }
 
-export const HOME_NAV: NavLeaf & { readonly icon: UiIconName } = {
+export const HOME_NAV: NavLeaf & { readonly icon: string } = {
   label: 'Inicio',
   route: '/admin/dashboard',
-  icon: 'home',
+  icon: 'bootstrapGrid',
 };
 
 export const NAV_GROUPS: readonly NavGroup[] = [
   {
     id: 'operation',
     label: 'Operación',
-    icon: 'operation',
+    icon: 'bootstrapCalendar',
     items: [
       { label: 'Reservas', route: '/admin/reservations' },
       // Needs a property: without ?propertyId the page sends you to Propiedades to pick one.
@@ -34,7 +33,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     id: 'team',
     label: 'Equipo',
-    icon: 'team',
+    icon: 'bootstrapPeople',
     items: [
       { label: 'Personas', route: '/admin/staff' },
       { label: 'Turnos', route: '/admin/shifts' },
@@ -43,7 +42,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     id: 'business',
     label: 'Negocio',
-    icon: 'business',
+    icon: 'bootstrapBarChart',
     items: [
       { label: 'Propiedades', route: '/admin/properties' },
       // No reports page exists yet; the audit log stands in until one does.
