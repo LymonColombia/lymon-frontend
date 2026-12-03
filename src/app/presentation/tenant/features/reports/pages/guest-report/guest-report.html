@@ -1,0 +1,198 @@
+<div class="page">
+  <div class="cardin pagehead" style="--d: 0">
+    <div>
+      <h1 class="h1">Reportes · Huéspedes</h1>
+      <p class="muted lead-in">Mostrando: <b class="scope">{{ scopeLong() }}</b> · últimos 12 meses</p>
+    </div>
+  </div>
+
+  @if (!unlocked()) {
+    <div class="soon cardin" style="--d: 1">
+      <b class="soon-t">Los reportes llegan con LyHost Plus</b>
+      <span>Con Plus ves quiénes son tus mejores huéspedes, cuántos vuelven y cómo reservan, para fidelizarlos.</span>
+      <app-ui-button (click)="seePlans()">Ver planes</app-ui-button>
+    </div>
+  } @else if (loading()) {
+    <output class="soon state">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Cargando el reporte…</span>
+    </output>
+  } @else if (error()) {
+    <div class="soon state" role="alert">
+      <b class="soon-t">{{ error() }}</b>
+      <app-ui-button variant="secondary" size="sm" (click)="load()">Reintentar</app-ui-button>
+    </div>
+  } @else if (!hasData()) {
+    <div class="soon cardin" style="--d: 1">
+      <b class="soon-t">Aún no hay huéspedes para analizar</b>
+      <span>Este reporte se llena solo con las reservas.</span>
+    </div>
+  } @else {
+    <div class="rep-kpis">
+      @for (k of kpis(); track k.label; let i = $index) {
+        <section class="card cardin kpi" [style.--d]="i + 1">
+          <h2 class="k-label">{{ k.label }}</h2>
+          <p class="k-val">{{ k.value }}</p>
+          <span class="k-foot">{{ k.sub }}</span>
+        </section>
+      }
+    </div>
+
+    <div class="grid">
+      <section class="card cardin s7 flush" style="--d: 6">
+        <div class="card-h">
+          <h2 class="card-t">{{ topTitle() }}</h2>
+          @if (seesMoney()) {
+            <fieldset class="chips">
+              <legend class="sr">Ordenar</legend>
+              @for (so of sortOptions; track so.id) {
+                <button type="button" class="chip sm" [class.on]="sortBy() === so.id" [attr.aria-pressed]="sortBy() === so.id" (click)="pickSort(so.id)">
+                  {{ so.label }}
+                </button>
+              }
+            </fieldset>
+          }
+        </div>
+        <div class="tbl-wrap">
+          <table class="tbl top">
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">Huésped</th>
+                <th scope="col" class="num">Estadías</th>
+                <th scope="col" class="num">Noches</th>
+                @if (seesMoney()) {
+                  <th scope="col" class="num">Gastado</th>
+                }
+                <th scope="col" class="num">Última visita</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of top(); track r.rank) {
+                <tr>
+                  <td class="mono muted">{{ r.rank }}</td>
+                  <td>
+                    <div class="who">
+                      <span class="face" aria-hidden="true">{{ r.initials }}</span>
+                      <div class="who-b">
+                        @if (r.id) {
+                          <button type="button" class="namebtn" (click)="openGuest(r.id)">{{ r.name }}</button>
+                        } @else {
+                          <span class="namebtn plain">{{ r.name }}</span>
+                        }
+                        <div class="topbar" aria-hidden="true"><span [style.width.%]="r.bar"></span></div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="num">{{ r.stays }}</td>
+                  <td class="num">{{ r.nights }}</td>
+                  @if (seesMoney()) {
+                    <td class="num">{{ r.paid }}</td>
+                  }
+                  <td class="num nowrap">{{ r.last }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card cardin s5" style="--d: 7">
+        <div class="card-h">
+          <h2 class="card-t">Cómo reservan</h2>
+          <span class="muted note">Por estadías</span>
+        </div>
+        <p class="sr">Estadías por canal: {{ channelsText() }}</p>
+        <div class="segbar" aria-hidden="true">
+          @for (c of channels(); track c.channel) {
+            <span class="seg-c {{ c.channel }}" [style.flex-grow]="c.n"></span>
+          }
+        </div>
+        <ul class="seg-legend">
+          @for (c of channels(); track c.channel) {
+            <li>
+              <span class="seg-c dot {{ c.channel }}" aria-hidden="true"></span>
+              <b>{{ c.label }}</b>
+              <span class="mono">{{ c.pct }} %</span>
+              <span class="arr-meta mono">{{ c.n }}</span>
+            </li>
+          }
+        </ul>
+
+        @if (multi()) {
+          <div class="rep-props">
+            @for (p of byProperty(); track p.id) {
+              <div>
+                <div class="rep-prop-h">
+                  <span>{{ p.name }}</span>
+                  <span class="arr-meta">{{ p.count }}</span>
+                </div>
+                <div class="segbar thin" aria-hidden="true">
+                  @for (c of p.segments; track c.channel) {
+                    <span class="seg-c {{ c.channel }}" [style.flex-grow]="c.n"></span>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        <h3 class="card-t sub">Anticipación por canal</h3>
+        @if (leads().length) {
+          <ul class="seg-legend flat">
+            @for (c of leads(); track c.channel) {
+              <li>
+                <span class="seg-c dot {{ c.channel }}" aria-hidden="true"></span>
+                <b>{{ c.label }}</b>
+                <span class="mono">{{ c.value }}</span>
+                <span></span>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted empty-line">Sin fecha de reserva para calcularla.</p>
+        }
+      </section>
+
+      @if (tagList().length) {
+        <section class="card cardin s12 flush" style="--d: 8">
+          <div class="card-h">
+            <h2 class="card-t">Por etiqueta</h2>
+            <span class="muted note">Un huésped puede tener varias</span>
+          </div>
+          <div class="tbl-wrap">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th scope="col">Etiqueta</th>
+                  <th scope="col" class="num">Huéspedes</th>
+                  <th scope="col" class="num">Vuelven</th>
+                  @if (seesMoney()) {
+                    <th scope="col" class="avg-h">Gasto promedio</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (t of tagList(); track t.tag) {
+                  <tr>
+                    <td><span class="pchip">{{ t.tag }}</span></td>
+                    <td class="num">{{ t.guests }}</td>
+                    <td class="num">{{ t.back }}</td>
+                    @if (seesMoney()) {
+                      <td>
+                        <div class="vrow">
+                          <div class="vtrack" aria-hidden="true"><span class="vbar" [style.width.%]="t.bar"></span></div>
+                          <b class="mono">{{ t.avg }}</b>
+                        </div>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+    </div>
+  }
+</div>
