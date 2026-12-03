@@ -29,7 +29,7 @@
           </label>
         }
       </fieldset>
-      <app-button class="push" variant="primary" size="medium" [loading]="isSaving()" (clicked)="save()">Guardar nota</app-button>
+      <app-button class="push" variant="primary" size="medium" [loading]="isSaving()" [disabled]="!state.guestId()" (clicked)="save()">Guardar nota</app-button>
     </div>
   </section>
 
@@ -53,7 +53,12 @@
     </div>
 
     @if (state.isNotesLoading() && state.notes().length === 0) {
-      <p class="feedback">Cargando notas…</p>
+      <p class="sr-only">Cargando notas</p>
+      <div class="notes">
+        @for (i of skeletonNotes; track i) {
+          <app-note-skeleton />
+        }
+      </div>
     } @else if (shownNotes().length === 0) {
       <p class="feedback">{{ filter() === 'all' ? 'Todavía no hay notas sobre este huésped.' : 'No hay notas de este tipo.' }}</p>
     } @else {
@@ -90,7 +95,7 @@
     <textarea
       #editBox
       id="note-edit"
-      class="ta"
+      class="ta tall"
       rows="5"
       [attr.maxlength]="maxLength"
       [value]="editText()"

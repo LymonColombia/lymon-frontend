@@ -8,6 +8,63 @@
   gap: 16px;
 }
 
+/* Who: avatar, name and today's status, contact under the name; the actions wrap below on narrow cards */
+.gp-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px 20px;
+}
+
+.gp-face {
+  width: 56px;
+  height: 56px;
+  font-size: 18px;
+}
+
+.gp-id {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.gp-name-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.gp-name {
+  margin: 0;
+  min-width: 0;
+  font: 600 28px/34px var(--font-display);
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  overflow-wrap: break-word;
+}
+
+/* placeholders sized to the line boxes they stand in for */
+.sk-name {
+  height: 28px;
+  margin-block: 3px;
+  border-radius: 10px;
+}
+
+.sk-act {
+  height: 40px;
+  border-radius: 9999px;
+}
+
+.sk-value {
+  height: 22px;
+  margin-block: 4px;
+  border-radius: 8px;
+}
+
 .gp-contact {
   display: flex;
   align-items: center;

@@ -5,14 +5,7 @@ import { bootstrapEnvelope, bootstrapFileEarmark, bootstrapPlusLg, bootstrapWhat
 
 import { CrmGuest } from '@/domain/tenant/crm/crm-guest.model';
 import { ButtonComponent } from '@/presentation/shared/components/button/button';
-import {
-  TenantPageActionsDirective,
-  TenantPageIconDirective,
-  TenantPageLayoutComponent,
-  TenantPageMetaDirective,
-} from '@/presentation/tenant/layout/tenant-page-layout/tenant-page-layout';
-import { StayStatusComponent } from '@/presentation/tenant/features/crm/components/stay-status/stay-status';
-import { initials } from '@/presentation/tenant/features/crm/guest-stays';
+import { TenantPageLayoutComponent } from '@/presentation/tenant/layout/tenant-page-layout/tenant-page-layout';
 import { GuestProfileNavState } from '@/presentation/tenant/features/crm/guest-profile-nav';
 import { GuestProfileStateService } from '@/presentation/tenant/features/crm/pages/guest-profile/guest-profile-state.service';
 import { MessagesTabComponent } from '@/presentation/tenant/features/crm/pages/guest-profile/components/messages-tab/messages-tab';
@@ -41,12 +34,8 @@ const WHATSAPP_URL = 'https://wa.me/';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TenantPageLayoutComponent,
-    TenantPageIconDirective,
-    TenantPageMetaDirective,
-    TenantPageActionsDirective,
     ButtonComponent,
     NgIcon,
-    StayStatusComponent,
     ProfileHeaderComponent,
     SummaryTabComponent,
     StatsTabComponent,
@@ -76,18 +65,18 @@ export class GuestProfileComponent implements OnInit {
   /** Which composer to focus when a header action opens its tab. */
   readonly focusTarget = signal<'notes' | 'messages' | null>(null);
 
-  readonly initials = computed(() => initials(this.state.guest()?.name ?? ''));
   readonly whatsappUrl = computed(() => {
     const digits = (this.state.guest()?.phone ?? '').replaceAll(/\D/g, '');
     return digits ? `${WHATSAPP_URL}${digits}` : null;
   });
 
+  /** A count shows once its list has loaded, so a tab never says 0 before it knows. */
   readonly tabs = computed(() => [
     { id: 'summary' as ProfileTab, label: 'Resumen', count: null },
     { id: 'stats' as ProfileTab, label: 'Estadísticas', count: null },
-    { id: 'stays' as ProfileTab, label: 'Estadías', count: this.state.bookings().length },
-    { id: 'notes' as ProfileTab, label: 'Notas', count: this.state.notes().length },
-    { id: 'messages' as ProfileTab, label: 'Mensajes', count: this.state.emails().length },
+    { id: 'stays' as ProfileTab, label: 'Estadías', count: this.state.isBookingsLoading() ? null : this.state.bookings().length },
+    { id: 'notes' as ProfileTab, label: 'Notas', count: this.state.isNotesLoading() ? null : this.state.notes().length },
+    { id: 'messages' as ProfileTab, label: 'Mensajes', count: this.state.isEmailsLoading() ? null : this.state.emails().length },
     { id: 'documents' as ProfileTab, label: 'Documentos', count: null },
   ]);
 

@@ -1,7 +1,5 @@
 <div class="grid">
-  @if (state.isBookingsLoading()) {
-    <section class="card cardin d1 s12"><p class="feedback">Cargando estadías…</p></section>
-  } @else if (!hasTrends()) {
+  @if (!showTrends()) {
     <section class="soon cardin d1 s12">
       <b>Aún no hay suficientes estadías para ver tendencias</b>
       <span>Las tendencias aparecen desde la segunda estadía del huésped.</span>
@@ -12,8 +10,13 @@
         <h2 class="card-t">Gasto por mes</h2>
         <span class="muted small">Lo que pagó en cada mes con reservas</span>
       </div>
-      @if (state.isStatsLoading()) {
-        <p class="feedback">Cargando gasto…</p>
+      @if (state.isStatsLoading() || state.isBookingsLoading()) {
+        <p class="sr-only">Cargando gasto</p>
+        <div class="skel-bars spend" aria-hidden="true">
+          @for (i of spendSkeleton; track i) {
+            <span class="skel"></span>
+          }
+        </div>
       } @else if (state.statsError()) {
         <p class="feedback err">{{ state.statsError() }}</p>
       } @else if (spendBars().length === 0) {
@@ -28,14 +31,24 @@
             <text class="axis" [attr.x]="bar.cx" [attr.y]="spendGeo.labelY" text-anchor="middle">{{ bar.label }}</text>
           }
           <line class="avg" x1="0" x2="560" [attr.y1]="spendAverage().y" [attr.y2]="spendAverage().y"></line>
-          <text class="axis" x="556" [attr.y]="spendAverage().y - 6" text-anchor="end">{{ spendAverage().label }}</text>
         </svg>
+        <!-- the average reads as a key under the chart: inside the plot the bars covered it -->
+        <p class="avg-key"><span class="avg-dash" aria-hidden="true"></span>Promedio <b class="mono">{{ spendAverage().value }}</b></p>
       }
     </section>
 
     <section class="card cardin d2 s5">
       <div class="card-h"><h2 class="card-t">Cómo reserva</h2></div>
-      @if (channels().length > 0) {
+      @if (state.isStatsLoading()) {
+        <div aria-hidden="true">
+          <span class="skel line w-full"></span>
+          <div class="seg-legend">
+            @for (i of legendSkeleton; track i) {
+              <span class="skel line w-full"></span>
+            }
+          </div>
+        </div>
+      } @else if (channels().length > 0) {
         <!-- the legend below says the same in text, so the bar itself is hidden from assistive tech -->
         <div class="segbar" aria-hidden="true">
           @for (c of channels(); track c.label) {
@@ -52,16 +65,26 @@
             </div>
           }
         </div>
-      } @else if (!state.isStatsLoading()) {
+      } @else {
         <p class="feedback">Sin datos de canales.</p>
       }
       <div class="mgrid two">
-        @for (t of habits(); track t.label) {
-          <div class="mtile">
-            <span class="k-label">{{ t.label }}</span>
-            <b>{{ t.value }}</b>
-            <span class="arr-meta">{{ t.sub }}</span>
-          </div>
+        @if (state.isBookingsLoading()) {
+          @for (i of tileSkeleton; track i) {
+            <div class="mtile" aria-hidden="true">
+              <span class="skel deep line w-80"></span>
+              <span class="skel deep sk-value w-100"></span>
+              <span class="skel deep line sm w-120"></span>
+            </div>
+          }
+        } @else {
+          @for (t of habits(); track t.label) {
+            <div class="mtile">
+              <span class="k-label">{{ t.label }}</span>
+              <b>{{ t.value }}</b>
+              <span class="arr-meta">{{ t.sub }}</span>
+            </div>
+          }
         }
       </div>
     </section>
@@ -69,21 +92,31 @@
     <section class="card cardin d3 s7">
       <div class="card-h">
         <h2 class="card-t">Noches por mes</h2>
-        <span class="muted small">{{ nightsSub() }}</span>
-      </div>
-      <svg class="chart" viewBox="0 0 536 112" role="img" aria-label="Noches por mes en los últimos 12 meses">
-        @for (bar of nightBars(); track $index) {
-          <rect class="bar soft" [class.has]="bar.value" [attr.x]="bar.x" [attr.y]="bar.y" [attr.width]="bar.width" [attr.height]="bar.height" rx="4">
-            <title>{{ bar.tip }}</title>
-          </rect>
-          <text class="axis ink" [attr.x]="bar.cx" [attr.y]="bar.y - 4" text-anchor="middle">{{ bar.value }}</text>
-          <text class="axis" [attr.x]="bar.cx" [attr.y]="nightsGeo.labelY" text-anchor="middle">{{ bar.label }}</text>
+        @if (!state.isBookingsLoading()) {
+          <span class="muted small">{{ nightsSub() }}</span>
         }
-      </svg>
+      </div>
+      @if (state.isBookingsLoading()) {
+        <div class="skel-bars nights" aria-hidden="true">
+          @for (i of nightsSkeleton; track i) {
+            <span class="skel"></span>
+          }
+        </div>
+      } @else {
+        <svg class="chart" viewBox="0 0 536 112" role="img" aria-label="Noches por mes en los últimos 12 meses">
+          @for (bar of nightBars(); track $index) {
+            <rect class="bar soft" [class.has]="bar.value" [attr.x]="bar.x" [attr.y]="bar.y" [attr.width]="bar.width" [attr.height]="bar.height" rx="4">
+              <title>{{ bar.tip }}</title>
+            </rect>
+            <text class="axis ink" [attr.x]="bar.cx" [attr.y]="bar.y - 4" text-anchor="middle">{{ bar.value }}</text>
+            <text class="axis" [attr.x]="bar.cx" [attr.y]="nightsGeo.labelY" text-anchor="middle">{{ bar.label }}</text>
+          }
+        </svg>
+      }
     </section>
   }
 
-  <section class="card cardin d4" [class.s5]="hasTrends()" [class.s12]="!hasTrends()">
+  <section class="card cardin d4" [class.s5]="showTrends()" [class.s12]="!showTrends()">
     <div class="card-h">
       <h2 class="card-t">Reseñas que dejó</h2>
       @if (state.ratingsAverage() !== null && state.ratings().length > 0) {
@@ -96,7 +129,16 @@
       }
     </div>
     @if (state.isRatingsLoading()) {
-      <p class="feedback">Cargando reseñas…</p>
+      <p class="sr-only">Cargando reseñas</p>
+      <div class="reviews" aria-hidden="true">
+        @for (i of reviewSkeleton; track i) {
+          <div class="review">
+            <div class="review-top"><span class="skel line w-120"></span><span class="skel line sm w-80"></span></div>
+            <span class="skel line w-full"></span>
+            <span class="skel line sm w-80"></span>
+          </div>
+        }
+      </div>
     } @else if (state.ratingsError()) {
       <p class="feedback err">{{ state.ratingsError() }}</p>
     } @else if (state.ratings().length === 0) {

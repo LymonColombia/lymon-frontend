@@ -16,6 +16,7 @@ import { StayStatusTone, formatDateTime } from '@/presentation/tenant/features/c
 import { GuestProfileStateService } from '@/presentation/tenant/features/crm/pages/guest-profile/guest-profile-state.service';
 
 const HISTORY_LIMIT = 5;
+const SKELETON_EMAILS = [0, 1, 2];
 
 const TEMPLATES: { id: CrmGuestMessageTemplateId; label: string }[] = [
   { id: 'guest-message', label: 'Mensaje general' },
@@ -44,6 +45,7 @@ export class MessagesTabComponent {
   private readonly subjectInput = viewChild<ElementRef<HTMLInputElement>>('subjectInput');
 
   readonly templates = TEMPLATES;
+  readonly skeletonEmails = SKELETON_EMAILS;
   readonly subject = signal('');
   readonly body = signal('');
   readonly templateId = signal<CrmGuestMessageTemplateId>('guest-message');

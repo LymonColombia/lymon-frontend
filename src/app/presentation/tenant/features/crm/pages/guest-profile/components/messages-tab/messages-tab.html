@@ -34,7 +34,7 @@
         <textarea
           #bodyBox
           id="msg-body"
-          class="ta"
+          class="ta tall"
           rows="5"
           placeholder="Escribe el mensaje"
           [value]="body()"
@@ -58,7 +58,18 @@
   <section class="card cardin d2">
     <div class="card-h"><h2 class="card-t">Correos enviados</h2></div>
     @if (state.isEmailsLoading() && state.emails().length === 0) {
-      <p class="feedback">Cargando correos…</p>
+      <p class="sr-only">Cargando correos</p>
+      <div class="thread" aria-hidden="true">
+        @for (i of skeletonEmails; track i) {
+          <div class="msg sk-msg">
+            <span class="skel line w-full"></span>
+            <div class="msg-meta">
+              <span class="skel line sm w-120"></span>
+              <span class="skel line w-60"></span>
+            </div>
+          </div>
+        }
+      </div>
     } @else if (state.emailsError()) {
       <p class="feedback err">{{ state.emailsError() }}</p>
     } @else if (state.emails().length === 0) {

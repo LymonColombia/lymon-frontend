@@ -16,6 +16,7 @@ import {
 } from '@/presentation/tenant/features/crm/guest-stays';
 import { GuestProfileStateService } from '@/presentation/tenant/features/crm/pages/guest-profile/guest-profile-state.service';
 import { NoteRowComponent } from '@/presentation/tenant/features/crm/pages/guest-profile/components/note-row/note-row';
+import { NoteSkeletonComponent } from '@/presentation/tenant/features/crm/pages/guest-profile/components/note-skeleton/note-skeleton';
 
 interface Metric {
   label: string;
@@ -32,6 +33,10 @@ function incidentsLine(count: number): string {
 const KEY_NOTE_LIMIT = 4;
 const SHORT_CODE_LENGTH = 8;
 const NO_DATA = 'Sin datos';
+/* placeholders while loading: the tiles, the stay's four detail rows, two notes */
+const SKELETON_TILES = [0, 1, 2, 3];
+const SKELETON_ROWS = [0, 1, 2, 3];
+const SKELETON_NOTES = [0, 1];
 
 function mostFrequent<T extends string>(values: readonly T[]): T | null {
   const counts = new Map<T, number>();
@@ -45,7 +50,7 @@ function mostFrequent<T extends string>(values: readonly T[]): T | null {
 @Component({
   selector: 'app-summary-tab',
   standalone: true,
-  imports: [NoteRowComponent],
+  imports: [NoteRowComponent, NoteSkeletonComponent],
   templateUrl: './summary-tab.html',
   styleUrls: ['../../../../styles/crm-ui.css', './summary-tab.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,6 +58,9 @@ function mostFrequent<T extends string>(values: readonly T[]): T | null {
 export class SummaryTabComponent {
   readonly state = inject(GuestProfileStateService);
   readonly showNotes = output<void>();
+  readonly skeletonTiles = SKELETON_TILES;
+  readonly skeletonRows = SKELETON_ROWS;
+  readonly skeletonNotes = SKELETON_NOTES;
 
   readonly metrics = computed<Metric[]>(() => {
     const stays = this.state.stays();

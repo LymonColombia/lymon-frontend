@@ -1,40 +1,8 @@
+<!-- the profile card heads the page (name, status, actions); the layout titles only the pages without one -->
 <app-tenant-page-layout
-  [title]="state.guest()?.name ?? 'Perfil del huésped'"
-  backLink="/admin/crm/guests"
-  backLabel="Huéspedes"
-  [backQueryParams]="listQuery"
->
-  <!-- one @if per slot: a block with several roots is not projected into a select slot -->
-  @if (state.guest()) {
-    <span appTenantPageIcon class="gp-face" aria-hidden="true">{{ initials() }}</span>
-  }
-  @if (state.guest() && state.status().key !== 'none') {
-    <div appTenantPageMeta>
-      <app-stay-status [status]="state.status()" />
-    </div>
-  }
-  @if (state.guest()) {
-    <div appTenantPageActions class="gp-acts">
-      @if (whatsappUrl(); as url) {
-        <a class="wa-link" [href]="url" target="_blank" rel="noopener noreferrer">
-          <ng-icon name="bootstrapWhatsapp" size="16px" aria-hidden="true"></ng-icon>
-          WhatsApp
-        </a>
-      }
-      <app-button variant="secondary" size="medium" (clicked)="compose('messages')">
-        <ng-icon name="bootstrapEnvelope" size="16px" aria-hidden="true"></ng-icon>
-        Correo
-      </app-button>
-      <app-button variant="primary" size="medium" (clicked)="compose('notes')">
-        <ng-icon name="bootstrapPlusLg" size="16px" aria-hidden="true"></ng-icon>
-        Nueva nota
-      </app-button>
-    </div>
-  }
-
-  @if (state.isGuestLoading()) {
-    <section class="card cardin"><p class="feedback">Cargando perfil…</p></section>
-  } @else if (state.guestError()) {
+  [title]="state.guestError() || state.notFound() ? 'Perfil del huésped' : ''"
+  backLink="/admin/crm/guests" backLabel="Huéspedes" [backQueryParams]="listQuery">
+  @if (state.guestError()) {
     <p class="banner" role="alert">{{ state.guestError() }}</p>
   } @else if (state.notFound()) {
     <div class="soon">
@@ -42,8 +10,26 @@
       <span>Puede que lo hayan eliminado o que el enlace esté mal.</span>
     </div>
   } @else {
+    <!-- while the guest loads, the card and the open tab show placeholders in their own shape -->
     <div class="profile">
-      <app-profile-header class="cardin" />
+      <app-profile-header class="cardin">
+        <div appProfileActions class="gp-acts">
+          @if (whatsappUrl(); as url) {
+            <a class="wa-link" [href]="url" target="_blank" rel="noopener noreferrer">
+              <ng-icon name="bootstrapWhatsapp" size="16px" aria-hidden="true"></ng-icon>
+              WhatsApp
+            </a>
+          }
+          <app-button variant="secondary" size="medium" (clicked)="compose('messages')">
+            <ng-icon name="bootstrapEnvelope" size="16px" aria-hidden="true"></ng-icon>
+            Correo
+          </app-button>
+          <app-button variant="primary" size="medium" (clicked)="compose('notes')">
+            <ng-icon name="bootstrapPlusLg" size="16px" aria-hidden="true"></ng-icon>
+            Nueva nota
+          </app-button>
+        </div>
+      </app-profile-header>
 
       <div class="gtabs cardin d1" role="tablist" aria-label="Perfil del huésped">
         @for (t of tabs(); track t.id) {

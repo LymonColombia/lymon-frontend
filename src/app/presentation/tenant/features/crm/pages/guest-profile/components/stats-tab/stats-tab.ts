@@ -36,6 +36,12 @@ interface Tile {
 const MIN_STAYS_FOR_TRENDS = 2;
 const STARS = 5;
 const MONTHS_SHOWN = 12;
+/* placeholders while loading, in each chart's and list's own count */
+const SPEND_SKELETON_BARS = 8;
+const LEGEND_SKELETON_ROWS = 2;
+const TILE_SKELETONS = 4;
+const REVIEW_SKELETONS = 3;
+const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
 
 /* SVG geometry: spend chart 560x170, nights chart 536x112 */
 const SPEND = { width: 560, base: 150, max: 120, labelY: 166, barMax: 36 };
@@ -66,7 +72,15 @@ export class StatsTabComponent {
   readonly spendGeo = SPEND;
   readonly nightsGeo = NIGHTS;
 
+  readonly spendSkeleton = range(SPEND_SKELETON_BARS);
+  readonly legendSkeleton = range(LEGEND_SKELETON_ROWS);
+  readonly tileSkeleton = range(TILE_SKELETONS);
+  readonly nightsSkeleton = range(MONTHS_SHOWN);
+  readonly reviewSkeleton = range(REVIEW_SKELETONS);
+
   readonly hasTrends = computed(() => this.state.stays().length >= MIN_STAYS_FOR_TRENDS);
+  /** While the stays load the trend cards hold their place in skeleton; after, only from the second stay on. */
+  readonly showTrends = computed(() => this.state.isBookingsLoading() || this.hasTrends());
 
   readonly spendBars = computed<Bar[]>(() => {
     const months = this.state.stats()?.monthlySpending ?? [];
@@ -94,7 +108,7 @@ export class StatsTabComponent {
     const months = this.state.stats()?.monthlySpending ?? [];
     const avg = average(months.map((m) => m.totalSpend));
     const max = Math.max(1, ...months.map((m) => m.totalSpend));
-    return { y: SPEND.base - (avg / max) * SPEND.max, label: `Promedio ${formatMoney(avg)}` };
+    return { y: SPEND.base - (avg / max) * SPEND.max, value: formatMoney(avg) };
   });
 
   readonly channels = computed(() =>

@@ -44,6 +44,27 @@
   stroke-dasharray: 5 5;
 }
 
+.avg-key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.avg-key b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* the same 5/5 dash as the line in the chart, so the key is read at a glance */
+.avg-dash {
+  width: 20px;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--ink-muted) 0 5px, transparent 5px 10px);
+}
+
 @keyframes grow-y {
   from { transform: scaleY(0); }
   to { transform: scaleY(1); }
@@ -143,6 +164,38 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Loading bars: a row of shimmering columns at the chart's own height, a few heights so it reads as a chart */
+.skel-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 8px;
+  aspect-ratio: 560 / 170;
+  padding-bottom: 20px;
+  box-sizing: border-box;
+}
+
+.skel-bars.nights {
+  aspect-ratio: 536 / 112;
+  justify-content: space-between;
+}
+
+.skel-bars .skel {
+  flex: 0 1 36px;
+  height: 45%;
+  border-radius: 6px;
+}
+
+.skel-bars .skel:nth-child(3n + 1) { height: 70%; }
+.skel-bars .skel:nth-child(4n + 2) { height: 30%; }
+.skel-bars .skel:nth-child(5n) { height: 85%; }
+
+.sk-value {
+  height: 18px;
+  margin-block: 4px;
+  border-radius: 8px;
 }
 
 /* Reviews */

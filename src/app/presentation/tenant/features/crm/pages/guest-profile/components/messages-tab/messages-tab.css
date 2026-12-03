@@ -58,3 +58,9 @@
   justify-content: space-between;
   gap: 12px;
 }
+
+/* placeholder bubbles: same shape, a fixed width since there is no subject yet to size them */
+.sk-msg {
+  width: min(360px, 85%);
+  box-sizing: border-box;
+}

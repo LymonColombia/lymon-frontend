@@ -14,12 +14,6 @@
   z-index: 2;
 }
 
-/* Initials fill the page-head icon chip */
-.gp-face {
-  font: 600 13px/1 var(--font-sans);
-  color: var(--primary-text);
-}
-
 .gp-acts {
   display: flex;
   align-items: center;

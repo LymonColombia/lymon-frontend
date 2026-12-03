@@ -16,6 +16,7 @@ import { ButtonComponent } from '@/presentation/shared/components/button/button'
 import { UiDialogComponent } from '@/presentation/shared/ui/ui-dialog/ui-dialog';
 import { GuestProfileStateService } from '@/presentation/tenant/features/crm/pages/guest-profile/guest-profile-state.service';
 import { NoteRowComponent } from '@/presentation/tenant/features/crm/pages/guest-profile/components/note-row/note-row';
+import { NoteSkeletonComponent } from '@/presentation/tenant/features/crm/pages/guest-profile/components/note-skeleton/note-skeleton';
 import {
   NOTE_CATEGORIES,
   NOTE_MAX_LENGTH,
@@ -25,6 +26,7 @@ import {
 type NoteFilter = CrmGuestNoteCategory | 'all';
 
 const PREVIEW_LENGTH = 60;
+const SKELETON_NOTES = [0, 1, 2];
 /** How long the "saved" line and the new note's tint stay. */
 const SAVED_FEEDBACK_MS = 3000;
 const SAVE_ERROR = 'No se pudo guardar la nota. Inténtalo de nuevo.';
@@ -33,7 +35,7 @@ const SAVE_ERROR = 'No se pudo guardar la nota. Inténtalo de nuevo.';
 @Component({
   selector: 'app-notes-tab',
   standalone: true,
-  imports: [ButtonComponent, UiDialogComponent, NoteRowComponent],
+  imports: [ButtonComponent, UiDialogComponent, NoteRowComponent, NoteSkeletonComponent],
   templateUrl: './notes-tab.html',
   styleUrls: ['../../../../styles/crm-ui.css', './notes-tab.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,6 +48,7 @@ export class NotesTabComponent {
 
   readonly categories = NOTE_CATEGORIES;
   readonly maxLength = NOTE_MAX_LENGTH;
+  readonly skeletonNotes = SKELETON_NOTES;
 
   readonly draft = signal('');
   readonly draftCategory = signal<CrmGuestNoteCategory>('general');

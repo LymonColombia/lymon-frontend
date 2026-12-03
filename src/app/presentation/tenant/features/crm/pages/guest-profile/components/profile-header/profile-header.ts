@@ -8,6 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   bootstrapCheck2,
@@ -23,12 +24,17 @@ import {
   formatMoney,
   formatPhone,
   formatShortDate,
+  initials,
   lastStartedStay,
   nightsOf,
   today,
 } from '@/presentation/tenant/features/crm/guest-stays';
+import { StayStatusComponent } from '@/presentation/tenant/features/crm/components/stay-status/stay-status';
 import { GUEST_TAGS, tagLabel } from '@/presentation/tenant/features/crm/guest-tags';
 import { GuestProfileStateService } from '@/presentation/tenant/features/crm/pages/guest-profile/guest-profile-state.service';
+
+/** One placeholder per key stat while the stays load. */
+const SKELETON_STATS = [0, 1, 2, 3];
 
 interface KeyStat {
   label: string;
@@ -36,11 +42,14 @@ interface KeyStat {
   sub: string;
 }
 
-/** The guest's contact, tags and the four numbers staff look for first. */
+/**
+ * The guest's card: who they are (the page's h1), where they stand today, contact, tags and the four
+ * numbers staff look for first. The page projects its actions in through [appProfileActions].
+ */
 @Component({
   selector: 'app-profile-header',
   standalone: true,
-  imports: [NgIcon],
+  imports: [NgIcon, NgTemplateOutlet, StayStatusComponent],
   providers: [
     provideIcons({ bootstrapCheck2, bootstrapEnvelope, bootstrapPlusLg, bootstrapSearch, bootstrapTelephone, bootstrapX }),
   ],
@@ -60,9 +69,11 @@ export class ProfileHeaderComponent {
 
   readonly tagLabel = tagLabel;
   readonly allTags = GUEST_TAGS;
+  readonly skeletonStats = SKELETON_STATS;
   readonly isTagsOpen = signal(false);
   readonly tagQuery = signal('');
 
+  readonly initials = computed(() => initials(this.state.guest()?.name ?? ''));
   readonly phone = computed(() => formatPhone(this.state.guest()?.phone ?? ''));
   readonly since = computed(() => {
     const first = this.state.stays().at(-1);
