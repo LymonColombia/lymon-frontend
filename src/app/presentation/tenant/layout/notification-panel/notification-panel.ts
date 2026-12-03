@@ -11,28 +11,31 @@ import {
 import { CommonModule } from '@angular/common';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  bootstrapBell,
+  bootstrapBellFill,
   bootstrapCalendarEvent,
   bootstrapExclamationTriangle,
 } from '@ng-icons/bootstrap-icons';
 import { NotificationPollingService } from '@/infrastructure/tenant/services/notification-polling.service';
 import { Notification } from '@/domain/tenant/notification/notification.model';
-import { UiIconComponent } from '@/presentation/shared/ui/ui-icon/ui-icon';
 
 @Component({
   selector: 'app-notification-panel',
   standalone: true,
-  imports: [CommonModule, NgIcon, UiIconComponent],
+  imports: [CommonModule, NgIcon],
   providers: [
     provideIcons({
+      bootstrapBell,
+      bootstrapBellFill,
       bootstrapCalendarEvent,
       bootstrapExclamationTriangle,
     }),
   ],
   templateUrl: './notification-panel.html',
-  styleUrl: './notification-panel.scss',
+  styleUrl: './notification-panel.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-/** Bell in the shell header; it polls for new notifications while the shell is open. */
+/** The bell in the admin topbar; it polls for new reservations and incidents while the shell is open. */
 export class NotificationPanelComponent implements OnInit, OnDestroy {
   private readonly notificationService = inject(NotificationPollingService);
   private readonly elementRef = inject(ElementRef);
@@ -52,8 +55,8 @@ export class NotificationPanelComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.notificationService.stopPolling();
     clearInterval(this.nowInterval);
+    this.notificationService.stopPolling();
   }
 
   toggle(): void {

@@ -1,0 +1,308 @@
+/*
+ * LyHost pieces shared by the CRM views (guest list and profile).
+ * Every CRM component lists this file first in its styleUrl array; the tokens come from .ly-theme (shared/ui/ui-tokens.css).
+ */
+
+:host {
+  font-family: var(--font-sans);
+  color: var(--ink);
+}
+
+.muted { color: var(--ink-muted); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.k-label { font: 500 13px/18px var(--font-sans); color: var(--ink-muted); }
+.arr-meta { font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.arr-who { font: 600 14px/20px var(--font-sans); color: var(--ink); }
+
+/* Card */
+.card {
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: 24px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.card-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.card-t {
+  margin: 0;
+  font: 600 16px/22px var(--font-sans);
+  color: var(--ink);
+}
+
+/* Things arrive once, one after another (--d is the order) */
+@keyframes crm-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+.d1 { --d: 1; }
+.d2 { --d: 2; }
+.d3 { --d: 3; }
+.d4 { --d: 4; }
+.d5 { --d: 5; }
+.d6 { --d: 6; }
+
+.cardin {
+  animation: crm-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--d, 0) * 70ms);
+}
+
+/* Chips: filters and pickers. Groups are fieldsets (a native group with its legend), reset to a plain flex row */
+.chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+fieldset.chips { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+/* a floated legend is laid out as an ordinary item of the row instead of sitting on the border */
+fieldset.chips > legend:not(.sr-only) { float: left; padding: 0; }
+
+/* A chip that is a radio: the native input stays (keyboard, arrows, checked state) but out of sight */
+.radio-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+label.chip { position: relative; display: inline-flex; align-items: center; }
+.chip:has(.radio-hidden:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.chip {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background: var(--surface-raised);
+  color: var(--ink-muted);
+  font: 500 14px/20px var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s, transform 0.1s ease-out;
+}
+
+.chip:hover { color: var(--ink); background: var(--surface-sunken); }
+.chip.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.chip.sm { height: 30px; padding: 0 12px; font-size: 13px; white-space: nowrap; flex: none; }
+/* counts sit beside the label in the same face and colour: full contrast, numerals that line up */
+.chip-n { font: 600 12px/16px var(--font-sans); font-variant-numeric: tabular-nums; margin-left: 2px; }
+
+/* Small outlined labels (tags, properties) */
+.pchip {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.pchip.more { border-style: dashed; color: var(--ink-muted); }
+
+/* Avatar with initials */
+.face {
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font: 600 12px/1 var(--font-sans);
+}
+
+/* Status: the word is the state, no shape around it. Weight and tone rank it:
+   what needs a hand today is strong and coloured, what is ahead is plain ink, what is behind fades. */
+.st {
+  font: 500 14px/20px var(--font-sans);
+  white-space: nowrap;
+}
+
+.st.ok { color: var(--success); font-weight: 600; }
+.st.wait { color: var(--warning); font-weight: 600; }
+.st.bad { color: var(--danger); font-weight: 600; }
+.st.plain { color: var(--ink); }
+.st.off { color: var(--ink-muted); }
+
+/* Empty or "not enough yet" panels */
+.soon {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 40px 24px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 24px;
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.soon b { color: var(--ink); font-size: 16px; line-height: 22px; }
+.soon.center { align-items: center; text-align: center; border: 0; }
+
+.linkbtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary-text);
+  font: 600 13px/18px var(--font-sans);
+  cursor: pointer;
+}
+
+.linkbtn:hover { text-decoration: underline; }
+
+.iconbtn {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background: var(--surface-raised);
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.2s, opacity 0.2s, transform 0.1s ease-out;
+}
+
+.iconbtn:hover:not(:disabled) { background: var(--surface-sunken); }
+.iconbtn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* pressed: controls sink a touch under the pointer */
+.chip:active,
+.iconbtn:active:not(:disabled),
+.linkbtn:active {
+  transform: scale(0.97);
+}
+
+/* Text areas and inputs */
+.ta,
+.field-input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: 400 15px/22px var(--font-sans);
+  /* the border (the focus ring) changes at once; only the soft halo eases in */
+  transition: box-shadow 0.25s ease-out;
+}
+
+/* min-height holds three lines (3 x 22px + padding + border); .tall holds five */
+.ta { padding: 12px 16px; border-radius: 18px; resize: vertical; min-height: 92px; max-height: 360px; }
+.ta.tall { min-height: 136px; }
+
+/* where the box can grow with its text it does, and the drag handle, which clipped the rounded corner, goes */
+@supports (field-sizing: content) {
+  .ta { field-sizing: content; resize: none; }
+}
+
+/* elsewhere the handle stays, so that corner gets a tighter radius it fits inside */
+@supports not (field-sizing: content) {
+  .ta { border-end-end-radius: 6px; }
+}
+.field-input { height: 44px; padding: 0 16px; border-radius: 9999px; }
+
+.ta::placeholder,
+.field-input::placeholder { color: var(--ink-muted); }
+
+.ta:focus,
+.field-input:focus {
+  outline: none;
+  border-color: var(--primary-text);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.fld-l {
+  display: block;
+  margin-bottom: 8px;
+  font: 600 13px/16px var(--font-sans);
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+.feedback { margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+.feedback.err { color: var(--danger); }
+.feedback.ok { color: var(--success); }
+
+.chip:focus-visible,
+.linkbtn:focus-visible,
+.iconbtn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Shared app-button: re-point its legacy tokens to the LyHost pill look */
+app-button {
+  --font-primary: var(--font-sans);
+  --font-weight-semibold: 500;
+  --radius-md: 9999px;
+  --color-primary: var(--primary);
+  --color-primary-dark: var(--ink);
+  --color-bg-primary: var(--surface-raised);
+  --color-bg-secondary: var(--surface-sunken);
+  --color-text-primary: var(--ink);
+  --color-border-light: var(--line-strong);
+  --color-danger: var(--danger);
+  --shadow-sm: none;
+  --shadow-xs: none;
+  --shadow-md: none;
+  --shadow-primary: none;
+}
+
+app-button.btn-primary,
+app-button.btn-danger {
+  --color-bg-primary: var(--on-primary);
+}
+
+/* Loading placeholders: grey shapes where the data will land, light sweeping across.
+   A .line sits in a 20px line box (.sm in a 16px one), so the content lands without a jump. */
+.skel {
+  display: inline-block;
+  vertical-align: middle;
+  background: linear-gradient(90deg, var(--surface-sunken) 25%, var(--line) 50%, var(--surface-sunken) 75%);
+  background-size: 200% 100%;
+  animation: crm-shimmer 1.2s ease-in-out infinite;
+}
+
+.skel.line { height: 12px; margin-block: 4px; border-radius: 9999px; }
+.skel.line.sm { height: 10px; margin-block: 3px; }
+.skel.pill { height: 24px; border-radius: 9999px; }
+/* on a sunken surface (tiles, the dates block) the placeholder steps one shade darker to stay visible */
+.skel.deep { background-image: linear-gradient(90deg, var(--line) 25%, var(--line-strong) 50%, var(--line) 75%); }
+
+@keyframes crm-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+.w-24 { width: 24px; }
+.w-40 { width: 40px; }
+.w-60 { width: 60px; }
+.w-80 { width: 80px; }
+.w-100 { width: 100px; }
+.w-120 { width: 120px; }
+.w-160 { width: 160px; }
+.w-200 { width: 200px; }
+.w-240 { width: 240px; }
+.w-half { width: 50%; }
+.w-full { width: 100%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cardin, .skel { animation: none; }
+  .chip, .iconbtn, .ta, .field-input { transition: none; }
+}

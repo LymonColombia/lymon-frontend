@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, map } from 'rxjs';
+import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
 import {
   CreateCrmGuestNoteRequest,
   GetCrmGuestBookingsResponse,
@@ -21,32 +21,32 @@ import { CrmGuestBookingDto, CrmGuestDto, CrmGuestEmailDto, CrmGuestNoteDto, Crm
 import { environment } from '@env';
 
 const BASE_URL = `${environment.apiUrl}${environment.crm.endpoint}`;
+/** Items per request when reading a whole collection; the API has no upper bound on `limit`. */
+const ALL_PAGES_LIMIT = 100;
+
+type QueryParams = Record<string, string | number>;
 
 @Injectable({ providedIn: 'root' })
 export class CrmRepositoryImpl extends CrmRepository {
   private readonly http = inject(HttpClient);
 
   getGuests(params?: GetCrmGuestsParams): Observable<GetCrmGuestsResponse> {
-    return this.http
-      .get<{ data: PaginatedResponseDto<CrmGuestDto> }>(`${BASE_URL}${environment.crm.guestsEndpoint}`, {
-        params: {
-          ...(params?.sortBy && { sortBy: params.sortBy }),
-          ...(params?.sortDirection && { sortDirection: params.sortDirection }),
-        },
-      })
-      .pipe(map((res) => ({ data: CrmMapper.toGuests(res.data.items) })));
+    return this.getAllPages<CrmGuestDto>(`${BASE_URL}${environment.crm.guestsEndpoint}`, {
+      ...(params?.sortBy && { sortBy: params.sortBy }),
+      ...(params?.sortDirection && { sortDirection: params.sortDirection }),
+    }).pipe(map((items) => ({ data: CrmMapper.toGuests(items) })));
   }
 
   getGuestBookings(guestId: string): Observable<GetCrmGuestBookingsResponse> {
-    return this.http
-      .get<{ data: PaginatedResponseDto<CrmGuestBookingDto> }>(`${BASE_URL}${environment.crm.guestsEndpoint}/${guestId}/bookings`)
-      .pipe(map((res) => ({ data: CrmMapper.toGuestBookings(res.data.items) })));
+    return this.getAllPages<CrmGuestBookingDto>(`${BASE_URL}${environment.crm.guestsEndpoint}/${guestId}/bookings`).pipe(
+      map((items) => ({ data: CrmMapper.toGuestBookings(items) })),
+    );
   }
 
   getGuestNotes(guestId: string): Observable<GetCrmGuestNotesResponse> {
-    return this.http
-      .get<{ data: PaginatedResponseDto<CrmGuestNoteDto> }>(`${BASE_URL}${environment.crm.guestsEndpoint}/${guestId}/notes`)
-      .pipe(map((res) => ({ data: CrmMapper.toGuestNotes(res.data.items) })));
+    return this.getAllPages<CrmGuestNoteDto>(`${BASE_URL}${environment.crm.guestsEndpoint}/${guestId}/notes`).pipe(
+      map((items) => ({ data: CrmMapper.toGuestNotes(items) })),
+    );
   }
 
   createGuestNote(guestId: string, data: CreateCrmGuestNoteRequest): Observable<void> {
@@ -77,9 +77,9 @@ export class CrmRepositoryImpl extends CrmRepository {
   }
 
   getGuestEmails(guestId: string): Observable<GetCrmGuestEmailsResponse> {
-    return this.http
-      .get<{ data: PaginatedResponseDto<CrmGuestEmailDto> }>(`${BASE_URL}/guests/${guestId}/emails`)
-      .pipe(map((res) => ({ data: CrmMapper.toGuestEmails(res.data.items) })));
+    return this.getAllPages<CrmGuestEmailDto>(`${BASE_URL}/guests/${guestId}/emails`).pipe(
+      map((items) => ({ data: CrmMapper.toGuestEmails(items) })),
+    );
   }
 
   sendGuestMessage(guestId: string, data: SendCrmGuestMessageRequest): Observable<void> {
@@ -111,5 +111,25 @@ export class CrmRepositoryImpl extends CrmRepository {
         },
       })
       .pipe(map((res) => ({ data: CrmMapper.toGuestRatings(res.data) })));
+  }
+
+  /**
+   * Reads every page of a paginated CRM collection: the first page says how many there are,
+   * the rest are fetched together. The views filter and sort in the browser, so they need all of it.
+   */
+  private getAllPages<T>(url: string, params: QueryParams = {}): Observable<T[]> {
+    const page = (n: number) =>
+      this.http
+        .get<{ data: PaginatedResponseDto<T> }>(url, { params: { ...params, page: n, limit: ALL_PAGES_LIMIT } })
+        .pipe(map((res) => res.data));
+
+    return page(1).pipe(
+      switchMap((first) => {
+        const totalPages = first.pagination?.totalPages ?? 1;
+        if (totalPages <= 1) return of(first.items);
+        const rest = Array.from({ length: totalPages - 1 }, (_, i) => page(i + 2));
+        return forkJoin(rest).pipe(map((pages) => [first.items, ...pages.map((p) => p.items)].flat()));
+      }),
+    );
   }
 }

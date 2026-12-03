@@ -10,7 +10,9 @@ export interface CreateUnitData {
 }
 
 export const openPropertiesPage = (): ActorTask => async (actor: Actor) => {
-  await actor.browse.page.getByRole('link', { name: 'Propiedades y Unidades' }).click();
+  const page = actor.browse.page;
+  await page.getByRole('button', { name: 'Expandir menú' }).click();
+  await page.getByRole('link', { name: 'Propiedades', exact: true }).click();
 };
 
 export const openPropertyUnits =

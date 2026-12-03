@@ -69,7 +69,8 @@ export interface CrmGuestNote {
   type: CrmGuestNoteCategory;
   status: CrmGuestNoteStatus;
   createdAt: string;
-  createdByName: string;
+  /** Id of the user who wrote the note; the view resolves it to a name. */
+  createdById: string;
 }
 
 export interface GetCrmGuestNotesResponse {

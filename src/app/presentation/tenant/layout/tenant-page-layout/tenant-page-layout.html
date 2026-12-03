@@ -2,13 +2,15 @@
   <div class="page-container">
     @if (backLink()) {
       <div class="page-back">
-        <a [routerLink]="backLink()!" class="back-link">
+        <a [routerLink]="backLink()!" [queryParams]="backQueryParams()" class="back-link">
           <ng-icon name="bootstrapChevronLeft" size="16px" aria-hidden="true"></ng-icon>
           {{ backLabel() }}
         </a>
       </div>
     }
 
+    <!-- a page that heads its own content (the guest profile card) passes an empty title -->
+    @if (title() || hasRightContent()) {
     <div class="page-title-row">
       <div class="page-title-content">
         @if (hasCustomIcon() || iconName()) {
@@ -16,7 +18,7 @@
             @if (hasCustomIcon()) {
               <ng-content select="[appTenantPageIcon]"></ng-content>
             } @else {
-              <ng-icon [name]="iconName()!" size="28px" aria-hidden="true"></ng-icon>
+              <ng-icon [name]="iconName()!" size="18px" aria-hidden="true"></ng-icon>
             }
           </div>
         }
@@ -48,11 +50,11 @@
         </div>
       }
     </div>
+    }
 
     <div class="page-body">
       <ng-content></ng-content>
     </div>
   </div>
 
-  <app-footer></app-footer>
 </div>

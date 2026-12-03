@@ -20,6 +20,8 @@ import {
   CrmGuestStatsDto,
 } from '@/infrastructure/tenant/crm/crm.dto';
 
+
+const PINNED_NOTE_STATUSES: ReadonlySet<string> = new Set(['is_pinned', 'pinned']);
 export class CrmMapper {
   static toGuests(dtos: CrmGuestDto[]): CrmGuest[] {
     return dtos.map((dto) => CrmMapper.toDomainGuest(dto));
@@ -111,7 +113,7 @@ export class CrmMapper {
       type: CrmMapper.toGuestNoteCategory(dto.type),
       status: CrmMapper.toGuestNoteStatus(dto.status),
       createdAt: dto.createdAt,
-      createdByName: 'Admin',
+      createdById: dto.createdBy ?? '',
     };
   }
 
@@ -136,8 +138,9 @@ export class CrmMapper {
     }
   }
 
+  /** The API answers 'is_pinned'; 'pinned' is accepted too in case it is ever normalised. */
   private static toGuestNoteStatus(value: string): CrmGuestNoteStatus {
-    return value.toLowerCase() === 'pinned' ? 'pinned' : 'not_pinned';
+    return PINNED_NOTE_STATUSES.has(value.toLowerCase()) ? 'pinned' : 'not_pinned';
   }
 
   private static toBookingStatus(status: string): CrmGuestBookingStatus {

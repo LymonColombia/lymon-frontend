@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { PROPERTY_SCOPE_ROUTE_DATA } from '@/presentation/tenant/services/property-scope.service';
 import { adminGuard } from '@/infrastructure/tenant/guards/admin.guard';
 import { adminPublicGuard } from '@/infrastructure/tenant/guards/admin-public.guard';
 import { TenantShellComponent } from '@/presentation/tenant/layout/tenant-shell/tenant-shell';
@@ -70,10 +71,10 @@ export const tenantRoutes: Routes = [
       { path: 'properties', component: PropertiesComponent },
       { path: 'properties/:propertyId/inventory', component: InventoryComponent },
       { path: 'units', component: PropertyUnitsComponent },
-      { path: 'staff', component: StaffManagementComponent },
+      { path: 'staff', component: StaffManagementComponent, data: { [PROPERTY_SCOPE_ROUTE_DATA]: true } },
       { path: 'staff/new', component: RegisterEmployeeComponent },
-      { path: 'shifts', component: ShiftBoardComponent },
-      { path: 'crm/guests', component: GuestsCrmComponent },
+      { path: 'shifts', component: ShiftBoardComponent, data: { [PROPERTY_SCOPE_ROUTE_DATA]: true } },
+      { path: 'crm/guests', component: GuestsCrmComponent, data: { [PROPERTY_SCOPE_ROUTE_DATA]: true } },
       { path: 'crm/guests/:guestId', component: GuestProfileComponent },
       { path: 'incidents', component: IncidentReportListComponent },
       { path: 'incidents/new', component: CreateIncidentReportComponent },

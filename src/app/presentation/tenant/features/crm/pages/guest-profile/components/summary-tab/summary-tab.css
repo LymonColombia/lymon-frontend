@@ -1,0 +1,123 @@
+:host {
+  display: block;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.s5 { grid-column: span 5; }
+.s7 { grid-column: span 7; }
+.s12 { grid-column: span 12; }
+
+.mgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.mtile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--surface-sunken);
+}
+
+.mtile b {
+  font: 500 20px/28px var(--font-sans);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.place {
+  font-size: 16px;
+}
+
+.rd-dates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--surface-sunken);
+}
+
+.rd-dates span {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-muted);
+}
+
+.rd-dates b {
+  display: block;
+  font: 600 17px/24px var(--font-sans);
+  color: var(--ink);
+}
+
+.rd-dates .end {
+  text-align: right;
+}
+
+.rd-n {
+  font: 500 12px/16px var(--font-mono);
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.rd-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 12px;
+}
+
+.rd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-muted);
+}
+
+.rd-row:first-child {
+  border-top: 0;
+}
+
+.rd-row b {
+  color: var(--ink);
+  font-weight: 500;
+  text-align: right;
+}
+
+/* placeholders sized to the line boxes they stand in for */
+.sk-value { height: 20px; margin-block: 4px; border-radius: 8px; }
+.sk-title { height: 14px; margin-block: 4px; border-radius: 9999px; }
+.sk-date { display: block; height: 16px; margin-block: 4px; border-radius: 8px; }
+.rd-dates .end .skel { margin-left: auto; }
+
+.notes {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 1100px) {
+  .s5,
+  .s7 {
+    grid-column: span 12;
+  }
+}

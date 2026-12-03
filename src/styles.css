@@ -168,6 +168,17 @@ html {
   font-size: 16px;
 }
 
+/* clip, never hidden: no horizontal scroll at any width, and sticky still works */
+html,
+body {
+  overflow-x: clip;
+}
+
+/* the admin keeps the scrollbar's lane, so content does not shift sideways when a page grows past the fold */
+html:has(app-tenant-shell) {
+  scrollbar-gutter: stable;
+}
+
 body {
   font-family: var(--font-primary);
   font-size: var(--font-size-base);
@@ -176,11 +187,6 @@ body {
   background-color: var(--color-bg-secondary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-}
-
-.main-content,
-.page-content {
-  transition: margin-left var(--transition-base), width var(--transition-base);
 }
 
 /* ========================================

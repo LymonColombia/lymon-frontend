@@ -7,12 +7,13 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 
 import { SidebarComponent } from '@/presentation/tenant/layout/sidebar/sidebar';
 import { TenantTopbarComponent } from '@/presentation/tenant/layout/topbar/topbar';
 import { resolveCrumb } from '@/presentation/tenant/layout/nav.config';
+import { PROPERTY_SCOPE_ROUTE_DATA } from '@/presentation/tenant/services/property-scope.service';
 import { ThemeService } from '@/presentation/tenant/services/theme.service';
 
 const MOBILE_QUERY = '(max-width: 900px)';
@@ -49,6 +50,14 @@ export class TenantShellComponent {
   );
 
   protected readonly crumb = computed(() => resolveCrumb(this.url()));
+
+  /** Whether the open view filters by the chosen property; only then does the header offer the picker. */
+  protected readonly scoped = computed(() => {
+    this.url(); // re-read the route on every navigation
+    let route: ActivatedRouteSnapshot | null = this.router.routerState.snapshot.root;
+    while (route?.firstChild) route = route.firstChild;
+    return route?.data[PROPERTY_SCOPE_ROUTE_DATA] === true;
+  });
 
   constructor() {
     // The drawer closes after navigating and when the viewport grows past the breakpoint.

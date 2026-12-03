@@ -6,7 +6,11 @@
     [attr.aria-expanded]="isOpen()"
     aria-label="Notificaciones"
   >
-    <app-ui-icon name="bell" [size]="18" [strokeWidth]="1.7" />
+    <ng-icon
+      [name]="isOpen() ? 'bootstrapBellFill' : 'bootstrapBell'"
+      size="18px"
+      aria-hidden="true"
+    ></ng-icon>
   </button>
   @if (unreadCount() > 0 && !isOpen()) {
     <span class="badge">{{ badgeCount() }}</span>

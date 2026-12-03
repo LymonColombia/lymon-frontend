@@ -14,7 +14,9 @@
   display: flex;
   flex-direction: column;
   width: 64px;
-  border: 1px solid var(--line);
+  /* drawn inside without taking room: a real border shifted every icon off the rail's centre line */
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
   border-radius: var(--ly-r-xl);
   background: var(--surface-raised);
   box-shadow: var(--ly-shadow-lg);
@@ -102,7 +104,8 @@
 
 .nav-item:focus-visible,
 .sub:focus-visible,
-.me-gear:focus-visible {
+.me-gear:focus-visible,
+.me-avatar:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
@@ -301,6 +304,16 @@
   border-radius: 16px;
   background: var(--surface-sunken);
   color: var(--ink);
+}
+
+.me-avatar {
+  flex: none;
+  display: grid;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ly-r-full);
+  background: none;
+  cursor: pointer;
 }
 
 .me-text {
