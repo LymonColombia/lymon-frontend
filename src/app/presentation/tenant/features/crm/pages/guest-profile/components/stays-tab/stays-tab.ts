@@ -34,8 +34,10 @@ const ALL_OPTION: SelectOption = { value: '', label: 'Todos' };
 
 const monthOf = (date: Date): string => MONTH_SHORT.format(date).replace('.', '');
 /** "26 dic", or "26 dic 2025" when the year has to be said. */
-const shortDay = (date: Date, withYear: boolean): string =>
-  `${date.getDate()} ${monthOf(date)}${withYear ? ` ${date.getFullYear()}` : ''}`;
+const shortDay = (date: Date, withYear: boolean): string => {
+  const day = `${date.getDate()} ${monthOf(date)}`;
+  return withYear ? `${day} ${date.getFullYear()}` : day;
+};
 
 interface StayRow {
   booking: CrmGuestBooking;
