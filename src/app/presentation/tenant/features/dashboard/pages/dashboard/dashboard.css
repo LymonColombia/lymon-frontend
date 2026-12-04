@@ -399,7 +399,6 @@
 .linkbtn:focus-visible,
 .tile:focus-visible,
 .tk-btn:focus-visible,
-.heat-wrap:focus-visible,
 button.mv-who:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
@@ -988,9 +987,9 @@ button.mv-who:hover {
   transition: opacity 220ms var(--ease-out);
 }
 
-/* the keyboard (the map takes focus) and touch screens have no pointer, so they get every figure */
+/* the row under the pointer shows its figures; "Ver cifras" and touch screens show them all */
 .hm-row:not(.total):hover .hm-v,
-.heat-wrap:focus-visible .hm-v {
+.heat-wrap.figures .hm-v {
   opacity: 1;
 }
 
@@ -1025,10 +1024,11 @@ button.mv-who:hover {
   font-weight: 600;
 }
 
-/* An empty row under "Todas" sets it apart without clipping its cells. */
-.hm-gap td {
-  height: 0;
-  padding: 0;
+/* A generated empty row between "Todas" and the properties: spacing without clipping the cells or adding markup. */
+.hm-total + tbody::before {
+  content: '';
+  display: table-row;
+  height: 4px;
 }
 
 .hm-c.l0,
@@ -1065,6 +1065,13 @@ button.mv-who:hover {
 .hs.l5 {
   background: var(--primary);
   color: var(--on-primary);
+}
+
+.heat-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
 }
 
 .heat-scale {

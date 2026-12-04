@@ -239,8 +239,15 @@
           <section class="card cardin o5 d6">
             <div class="card-h top">
               <h2 class="card-t">Las próximas dos semanas</h2>
-              <div class="heat-scale" aria-hidden="true">
-                0 %<i class="hs l0"></i><i class="hs l1"></i><i class="hs l2"></i><i class="hs l3"></i><i class="hs l4"></i><i class="hs l5"></i>100 %
+              <div class="heat-tools">
+                <div class="heat-scale" aria-hidden="true">
+                  0 %<i class="hs l0"></i><i class="hs l1"></i><i class="hs l2"></i><i class="hs l3"></i><i class="hs l4"></i><i class="hs l5"></i>100 %
+                </div>
+                @if (multi()) {
+                  <button type="button" class="chip" [class.on]="heatFigures()" [attr.aria-pressed]="heatFigures()" (click)="heatFigures.set(!heatFigures())">
+                    Ver cifras
+                  </button>
+                }
               </div>
             </div>
             <dl class="heat-stats">
@@ -254,7 +261,7 @@
                 </div>
               }
             </dl>
-            <div class="heat-wrap" tabindex="0" role="region" aria-label="Ocupación por noche, con las cifras de cada propiedad">
+            <div class="heat-wrap" [class.figures]="heatFigures()">
               <table class="heat" (mouseleave)="heatCol.set(null)">
                 <caption class="sr">Ocupación por noche en las próximas dos semanas</caption>
                 <thead>
@@ -265,23 +272,29 @@
                     }
                   </tr>
                 </thead>
-                <tbody>
-                  @for (hr of heat(); track hr.label) {
-                    <tr class="hm-row" [class.total]="hr.total">
-                      <th class="hm-l" scope="row" [title]="hr.label"><span class="hm-name">{{ hr.label }}</span></th>
-                      @for (c of hr.cells; track $index) {
-                        <td class="hm-c l{{ c.level }}" [title]="c.tip" (mouseenter)="heatCol.set($index)">
-                          @if (c.value) {
-                            <span class="hm-v">{{ c.value }}</span>
-                          } @else {
-                            <span class="sr">0</span>
-                          }
-                        </td>
-                      }
-                    </tr>
-                    @if (hr.total) {
-                      <tr class="hm-gap" aria-hidden="true"><td [attr.colspan]="hr.cells.length + 1"></td></tr>
+                <ng-template #heatRow let-hr>
+                  <tr class="hm-row" [class.total]="hr.total">
+                    <th class="hm-l" scope="row" [title]="hr.label"><span class="hm-name">{{ hr.label }}</span></th>
+                    @for (c of hr.cells; track $index) {
+                      <td class="hm-c l{{ c.level }}" [title]="c.tip" (mouseenter)="heatCol.set($index)">
+                        @if (c.value) {
+                          <span class="hm-v">{{ c.value }}</span>
+                        } @else {
+                          <span class="sr">0</span>
+                        }
+                      </td>
                     }
+                  </tr>
+                </ng-template>
+                <!-- "Todas" gets its own group, so CSS can set it apart from the properties -->
+                @if (heatTotal(); as total) {
+                  <tbody class="hm-total">
+                    <ng-container *ngTemplateOutlet="heatRow; context: { $implicit: total }" />
+                  </tbody>
+                }
+                <tbody>
+                  @for (hr of heatProps(); track hr.label) {
+                    <ng-container *ngTemplateOutlet="heatRow; context: { $implicit: hr }" />
                   }
                 </tbody>
               </table>

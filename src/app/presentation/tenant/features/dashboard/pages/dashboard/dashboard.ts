@@ -11,6 +11,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Params, Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -126,7 +127,7 @@ interface ShiftGap {
  */
 @Component({
   selector: 'app-dashboard',
-  imports: [NgIcon, OccupancyRingComponent, UiAvatarComponent, UiButtonComponent],
+  imports: [NgIcon, NgTemplateOutlet, OccupancyRingComponent, UiAvatarComponent, UiButtonComponent],
   providers: [
     provideIcons({
       bootstrapArrowLeftRight,
@@ -187,6 +188,8 @@ export class DashboardComponent implements OnInit {
   protected readonly tileLit = computed(() => this.tilePreview() ?? this.tileFilter());
   /** Night under the pointer in the heat map, to light its column header. */
   protected readonly heatCol = signal<number | null>(null);
+  /** Every property figure on show at once: the way to read them without a pointer. */
+  protected readonly heatFigures = signal(false);
   /** Check-ins and check-outs on their way to the server. */
   protected readonly busy = signal<ReadonlySet<string>>(new Set());
 
@@ -327,6 +330,8 @@ export class DashboardComponent implements OnInit {
 
   protected readonly days = heatDays(this.today);
   protected readonly heat = computed(() => heatRows(this.shown(), this.bookings(), this.today));
+  protected readonly heatTotal = computed(() => this.heat().find((r) => r.total) ?? null);
+  protected readonly heatProps = computed(() => this.heat().filter((r) => !r.total));
   protected readonly heatStats = computed(() => heatStats(this.heat()[0], this.days, this.today));
 
   private readonly month = computed(() => monthBookings(this.bookings(), this.today));
