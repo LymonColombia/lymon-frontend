@@ -36,23 +36,25 @@ import {
 } from '@/presentation/tenant/features/shifts/pages/shift-board/shift-board.utils';
 import { memberId, memberName } from '@/presentation/tenant/features/staff/pages/staff-management/staff-management.utils';
 import {
-  CHANNEL_NAMES,
   HomeBooking,
   HomeProperty,
   HomeTab,
   MONTHS_LONG,
   Move,
+  MoveKind,
   TILE_STATES,
   TileKind,
   Tile,
   TodoItem,
   buildMoves,
+  capitalize,
   channelMix,
   heatDays,
   heatNote,
   heatRows,
   homeTitle,
   monthBookings,
+  moveGroup,
   plural,
   pulseItems,
   snapshot,
@@ -66,6 +68,14 @@ import {
 const RESERVATIONS_LIMIT = 10000;
 const TILE_KEY_ORDER: readonly TileKind[] = ['occ', 'arr', 'dep', 'swap', 'clean', 'free'];
 const SHIFTS_PER_WEEK = 7 * SLOTS.length;
+const MOVE_KINDS: readonly MoveKind[] = ['dep', 'arr'];
+/** Placeholder counts, in the shape of each card. */
+const SKELETON_PULSE = 5;
+const SKELETON_ROWS = 4;
+const SKELETON_TILES = 8;
+const SKELETON_HEAT = 3;
+const SKELETON_TODO = 3;
+const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
 
 interface ShiftGap {
   id: string;
@@ -73,7 +83,7 @@ interface ShiftGap {
 }
 
 /**
- * Inicio · operación: today at the front desk, the units right now, the next two
+ * Inicio, operación: today at the front desk, the units right now, the next two
  * weeks and what is still pending. Follows the property chosen in the header.
  */
 @Component({
@@ -81,7 +91,7 @@ interface ShiftGap {
   imports: [UiButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard.html',
-  styleUrl: './dashboard.css',
+  styleUrls: ['../../../../styles/skeleton.css', './dashboard.css'],
 })
 export class DashboardComponent implements OnInit {
   private readonly getReservations = inject(GetReservationsUseCase);
@@ -98,14 +108,19 @@ export class DashboardComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly today = todayNumber();
-  protected readonly channels = CHANNEL_NAMES;
   protected readonly title = homeTitle(this.today);
-  private readonly monthName = MONTHS_LONG[new Date().getMonth()];
-  protected readonly monthLabel = this.monthName;
+  protected readonly monthName = MONTHS_LONG[new Date().getMonth()];
+  protected readonly skeletonPulse = range(SKELETON_PULSE);
+  protected readonly skeletonRows = range(SKELETON_ROWS);
+  protected readonly skeletonTiles = range(SKELETON_TILES);
+  protected readonly skeletonHeat = range(SKELETON_HEAT);
+  protected readonly skeletonTodo = range(SKELETON_TODO);
 
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly tab = signal<HomeTab>('all');
+  /** Front-desk groups opened past their cut (`arr`, `dep`) or with the registered ones shown (`arr-done`). */
+  private readonly open = signal<ReadonlySet<string>>(new Set());
   /** Check-ins and check-outs on their way to the server. */
   protected readonly busy = signal<ReadonlySet<string>>(new Set());
 
@@ -134,6 +149,13 @@ export class DashboardComponent implements OnInit {
     return id ? all.filter((p) => p.id === id) : all;
   });
 
+  /** The properties and each one's units are in, so the page never shows an empty day that is still loading. */
+  private readonly ready = computed(() => {
+    const units = this.units();
+    return this.scope.loaded() && this.scope.properties().every((p) => !p.id || units.has(p.id));
+  });
+  protected readonly pending = computed(() => this.loading() || !this.ready());
+
   protected readonly noProps = computed(() => this.scope.loaded() && this.scope.properties().length === 0);
   protected readonly setup = computed(() => this.noProps() && this.isAdmin());
 
@@ -144,6 +166,8 @@ export class DashboardComponent implements OnInit {
     if (one) return one.city ? `${one.name}, ${one.city}` : one.name;
     return this.isAdmin() ? `todas las propiedades (${all.length})` : `tus ${all.length} propiedades`;
   });
+
+  protected readonly greeting = computed(() => `Hola, ${this.firstName()}. ${capitalize(this.scopeLong())}.`);
 
   protected readonly firstName = computed(() => {
     const me = this.me();
@@ -189,9 +213,13 @@ export class DashboardComponent implements OnInit {
   /** Every stay up to today counts, whatever the header says, to tell who comes back. */
   private readonly stays = computed(() => staysByGuest(this.allBookings()));
   protected readonly allMoves = computed(() => buildMoves(this.bookings(), this.shown(), this.stays()));
-  protected readonly moves = computed(() => {
+  protected readonly moveGroups = computed(() => {
     const tab = this.tab();
-    return this.allMoves().filter((m) => tab === 'all' || m.kind === tab);
+    const moves = this.allMoves();
+    const open = this.open();
+    return MOVE_KINDS.filter((k) => tab === 'all' || tab === k)
+      .map((k) => moveGroup(moves, k, open))
+      .filter((g) => g.total > 0);
   });
 
   protected readonly tabs = computed(() => {
@@ -210,7 +238,7 @@ export class DashboardComponent implements OnInit {
 
   protected readonly days = heatDays(this.today);
   protected readonly heat = computed(() => heatRows(this.shown(), this.bookings(), this.today));
-  protected readonly heatNote = computed(() => heatNote(this.heat()[0], this.days, this.today, this.isAdmin()));
+  protected readonly heatNote = computed(() => heatNote(this.heat()[0], this.days, this.today));
 
   private readonly month = computed(() => monthBookings(this.bookings(), this.today));
   protected readonly mix = computed(() => channelMix(this.month(), this.monthName, this.isAdmin()));
@@ -287,6 +315,14 @@ export class DashboardComponent implements OnInit {
     this.tab.set(tab);
   }
 
+  /** Opens or folds a part of the front desk: `arr`, `dep`, `arr-done` or `dep-done`. */
+  protected toggle(key: string): void {
+    const next = new Set(this.open());
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    this.open.set(next);
+  }
+
   protected act(move: Move): void {
     if (this.busy().has(move.id)) return;
     const arrival = move.kind === 'arr';
@@ -299,7 +335,7 @@ export class DashboardComponent implements OnInit {
         next: () => {
           this.mark(move.id, arrival);
           this.setBusy(move.id, false);
-          this.toast.success(`${arrival ? 'Check-in' : 'Check-out'} de ${first} registrado · ${move.unit}.`);
+          this.toast.success(`${arrival ? 'Check-in' : 'Check-out'} de ${first} registrado en ${move.unit}.`);
         },
         error: () => {
           this.setBusy(move.id, false);

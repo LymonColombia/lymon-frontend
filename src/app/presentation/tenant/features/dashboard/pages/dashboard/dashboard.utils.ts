@@ -1,4 +1,4 @@
-/* Inicio · operación, built from design/lyhost (spec/dashboard/sections/05-home-operacion.html). */
+/* Inicio, operación: built from design/lyhost (spec/dashboard/sections/05-home-operacion.html). */
 import { Reservation } from '@/domain/shared/reservation/reservation.model';
 import {
   Channel,
@@ -6,6 +6,9 @@ import {
   dateOf,
   dayNumber,
 } from '@/presentation/tenant/features/reservations/components/reservation-calendar/calendar.utils';
+
+/** The calendar's channels plus `mn`: a booking the team typed in, told apart from a direct LyHost one. */
+export type HomeChannel = Channel | 'mn';
 
 export interface HomeUnit {
   id: string;
@@ -26,7 +29,7 @@ export interface HomeBooking {
   unitId: string;
   guestId: string;
   guest: string;
-  channel: Channel;
+  channel: HomeChannel;
   start: number;
   nights: number;
   pax: number;
@@ -42,16 +45,36 @@ export type TileKind = 'occ' | 'arr' | 'dep' | 'swap' | 'clean' | 'free';
 export interface Move {
   id: string;
   kind: MoveKind;
-  sort: number;
-  time: string;
   guest: string;
   guestId: string;
-  channel: Channel;
-  meta: string;
+  channel: HomeChannel;
+  /** `Booking.com` */
+  channelName: string;
+  /** The unit, and with more than one property in view, its property: `Hab. 101, Casa Laureles`. */
+  place: string;
+  /** `2 noches, 2 huéspedes` */
+  stay: string;
   done: boolean;
-  /** Set when the guest has stayed before: `Vuelve · 2.ª estadía`. */
+  /** Set when the guest has stayed before: `Vuelve, 2.ª estadía`. */
   back: string;
   unit: string;
+}
+
+/** One block of the front desk: the departures or the arrivals, the pending ones first. */
+export interface MoveGroup {
+  kind: MoveKind;
+  title: string;
+  /** `hasta la 1:00 p. m.` */
+  when: string;
+  total: number;
+  /** The rows on show: the pending ones (the first few, or all once expanded), then the registered ones when open. */
+  rows: Move[];
+  /** Pending moves past the cut, 0 when there are none. */
+  extra: number;
+  expanded: boolean;
+  /** How many are already registered. */
+  done: number;
+  doneOpen: boolean;
 }
 
 export interface Tile {
@@ -88,13 +111,13 @@ export interface HeatDay {
 }
 
 export interface ChannelRow {
-  channel: Channel;
+  channel: HomeChannel;
   name: string;
   cells: string[];
 }
 
 export interface ChannelSegment {
-  channel: Channel;
+  channel: HomeChannel;
   flex: number;
   label: string;
 }
@@ -134,14 +157,25 @@ export const TILE_STATES: Readonly<Record<TileKind, string>> = {
   free: 'Libre',
 };
 
-export const CHANNEL_NAMES: Readonly<Record<Channel, { label: string; long: string; letter: string }>> = {
-  ly: { label: 'LyHost', long: 'LyHost · directa', letter: 'L' },
-  bk: { label: 'Booking.com', long: 'Booking.com', letter: 'B' },
-  ab: { label: 'Airbnb', long: 'Airbnb', letter: 'A' },
-  ot: { label: 'Otros', long: 'Otros canales', letter: 'O' },
+export const CHANNEL_NAMES: Readonly<Record<HomeChannel, { label: string; long: string }>> = {
+  ly: { label: 'LyHost', long: 'LyHost directa' },
+  mn: { label: 'Manual', long: 'Manual' },
+  ab: { label: 'Airbnb', long: 'Airbnb' },
+  bk: { label: 'Booking.com', long: 'Booking.com' },
+  ot: { label: 'Otros', long: 'Otros canales' },
 };
 
-const CHANNELS: readonly Channel[] = ['ly', 'bk', 'ab', 'ot'];
+/** Channels that charge no commission: direct bookings and the ones the team typed in. */
+const NO_FEE: ReadonlySet<HomeChannel> = new Set(['ly', 'mn']);
+const CHANNELS: readonly HomeChannel[] = ['ly', 'mn', 'ab', 'bk', 'ot'];
+/** Shown only when some booking came through them. */
+const OPTIONAL_CHANNELS: ReadonlySet<HomeChannel> = new Set(['mn', 'ot']);
+/** A segment of the channel bar names its channel only from this share up, so the name fits. */
+const SEGMENT_LABEL_MIN_PCT = 14;
+/** Pending moves shown per group before "Ver más". */
+export const MOVES_VISIBLE = 6;
+/** Names listed in a pending item before "y N más". */
+const NAMES_SHOWN = 3;
 const DOW = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const DOW_LONG = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const MON = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -175,10 +209,21 @@ export function money(value: number): string {
   return `$ ${NUMBER.format(Math.round(value))}`;
 }
 
-/** `Ana, Luis y Marta` */
-export function listNames(names: readonly string[]): string {
+/** `Ana, Luis y Marta`; past `max` names, `Ana, Luis y 3 más`. */
+export function listNames(names: readonly string[], max = Infinity): string {
+  if (names.length > max) return `${names.slice(0, max).join(', ')} y ${names.length - max} más`;
   if (names.length <= 1) return names[0] ?? '';
   return `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;
+}
+
+/** `todas las propiedades` → `Todas las propiedades` */
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Like the calendar's channel, with the bookings the team typed in kept apart from direct ones. */
+export function homeChannel(source: string | undefined | null): HomeChannel {
+  return (source ?? '').trim().toUpperCase() === 'MANUAL' ? 'mn' : channelOf(source);
 }
 
 /** `mié 18 nov` for the night `offset` days after `today`. */
@@ -209,7 +254,7 @@ export function toHomeBooking(r: Reservation, today: number, guest: string): Hom
     unitId: r.unitId,
     guestId: r.guestId,
     guest,
-    channel: channelOf(r.source),
+    channel: homeChannel(r.source),
     start: from - today,
     nights: to - from,
     pax: Number(r.guestsCount) || 1,
@@ -225,11 +270,14 @@ const staying = (b: HomeBooking) => b.start < 0 && b.start + b.nights > 0;
 /** A stay that began before today is in the house even if nobody marked the check-in. */
 const isIn = (b: HomeBooking) => b.start < 0 || b.checkedIn;
 
-/** How many stays each guest has had up to today, this one included. */
+/**
+ * How many stays each guest finished before today. A stay that ends today or overlaps the
+ * one starting today (a change of room) is the same visit, not an earlier one.
+ */
 export function staysByGuest(bookings: readonly HomeBooking[]): Map<string, number> {
   const stays = new Map<string, number>();
   for (const b of bookings) {
-    if (b.start > 0 || !b.guestId) continue;
+    if (b.start + b.nights >= 0 || !b.guestId) continue;
     stays.set(b.guestId, (stays.get(b.guestId) ?? 0) + 1);
   }
   return stays;
@@ -283,8 +331,8 @@ function tileOf(unit: HomeUnit, bookings: readonly HomeBooking[]): Tile {
   else if (arr) [kind, who] = [isIn(arr) ? 'occ' : 'arr', arr];
   else if (dep) [kind, who] = ['clean', dep];
 
-  const names = kind === 'swap' && leaving && arr ? `${leaving.guest} sale · ${arr.guest} llega` : (who?.guest ?? '');
-  const tip = [unit.name, TILE_STATES[kind], names, who ? 'abrir en Reservas' : ''].filter(Boolean).join(' · ');
+  const names = kind === 'swap' && leaving && arr ? `${leaving.guest} sale y ${arr.guest} llega` : (who?.guest ?? '');
+  const tip = [`${unit.name}: ${TILE_STATES[kind].toLowerCase()}`, names].filter(Boolean).join(', ');
   return { label: unit.name, kind, state: TILE_STATES[kind], tip, bookingId: who?.id ?? null };
 }
 
@@ -315,31 +363,52 @@ export function buildMoves(
 
   const move = (b: HomeBooking, kind: MoveKind): Move => {
     const unit = unitName.get(b.unitId) ?? 'Unidad';
-    const visits = stays.get(b.guestId) ?? 0;
-    const parts = [unit];
-    if (multi) parts.push(propName.get(b.propertyId) ?? '');
-    parts.push(plural(b.nights, 'noche', 'noches'), plural(b.pax, 'huésped', 'huéspedes'));
-    if (kind === 'dep') parts.push(`salida hasta la ${DEPARTURE_TIME}`);
+    const visit = (stays.get(b.guestId) ?? 0) + 1;
+    const property = multi ? propName.get(b.propertyId) : '';
     return {
       id: b.id,
       kind,
-      // Departures go first: check-out closes at 1:00 p. m., arrivals start at 3:00 p. m.
-      sort: kind === 'dep' ? 12.9 : 15,
-      time: kind === 'dep' ? DEPARTURE_TIME : ARRIVAL_TIME,
       guest: b.guest,
       guestId: b.guestId,
       channel: b.channel,
-      meta: parts.filter(Boolean).join(' · '),
+      channelName: CHANNEL_NAMES[b.channel].label,
+      place: property ? `${unit}, ${property}` : unit,
+      stay: `${plural(b.nights, 'noche', 'noches')}, ${plural(b.pax, 'huésped', 'huéspedes')}`,
       done: kind === 'arr' ? isIn(b) : b.checkedOut,
-      back: kind === 'arr' && visits >= 2 ? `Vuelve · ${ordinal(visits)} estadía` : '',
+      back: kind === 'arr' && visit >= 2 ? `Vuelve, ${ordinal(visit)} estadía` : '',
       unit,
     };
   };
 
-  return [
-    ...bookings.filter(leaves).map((b) => move(b, 'dep')),
-    ...bookings.filter(arrives).map((b) => move(b, 'arr')),
-  ].sort((a, b) => a.sort - b.sort);
+  // Departures go first: check-out closes at 1:00 p. m., arrivals start at 3:00 p. m.
+  return [...bookings.filter(leaves).map((b) => move(b, 'dep')), ...bookings.filter(arrives).map((b) => move(b, 'arr'))];
+}
+
+const GROUP_HEAD: Readonly<Record<MoveKind, { title: string; when: string }>> = {
+  dep: { title: 'Salidas', when: `hasta la ${DEPARTURE_TIME}` },
+  arr: { title: 'Llegadas', when: `desde las ${ARRIVAL_TIME}` },
+};
+
+/**
+ * The departures or the arrivals of the day: pending first, cut at `MOVES_VISIBLE` unless
+ * `open` holds the kind, and the ones already registered folded unless it holds `<kind>-done`.
+ */
+export function moveGroup(moves: readonly Move[], kind: MoveKind, open: ReadonlySet<string>): MoveGroup {
+  const mine = moves.filter((m) => m.kind === kind);
+  const todo = mine.filter((m) => !m.done);
+  const done = mine.filter((m) => m.done);
+  const expanded = open.has(kind);
+  const doneOpen = open.has(`${kind}-done`);
+  return {
+    kind,
+    ...GROUP_HEAD[kind],
+    total: mine.length,
+    rows: [...(expanded ? todo : todo.slice(0, MOVES_VISIBLE)), ...(doneOpen ? done : [])],
+    extra: Math.max(0, todo.length - MOVES_VISIBLE),
+    expanded,
+    done: done.length,
+    doneOpen,
+  };
 }
 
 /* ---------- the next two weeks, night by night ---------- */
@@ -366,7 +435,7 @@ function heatRow(
     cells.push({
       value,
       level: heatLevel(value),
-      tip: `${label} · noche del ${dayLong(today, night)}: ${busy} de ${units} unidades (${value} %)`,
+      tip: `${label}, noche del ${dayLong(today, night)}: ${busy} de ${units} unidades (${value} %)`,
     });
   }
   return { label, total, cells };
@@ -392,17 +461,16 @@ export function heatDays(today: number): HeatDay[] {
 }
 
 /** `Esta noche vas al 83 %. La noche más floja es el mié 18 nov (56 %); …` */
-export function heatNote(row: HeatRow | undefined, days: readonly HeatDay[], today: number, seesMoney: boolean): string {
+export function heatNote(row: HeatRow | undefined, days: readonly HeatDay[], today: number): string {
   if (!row) return '';
   const series = row.cells.map((c) => c.value);
   let low = 1;
   for (let i = 2; i < series.length; i++) if (series[i] < series[low]) low = i;
   const weekend = series.filter((_, i) => days[i]?.weekend);
   const avg = weekend.length ? Math.round(weekend.reduce((a, b) => a + b, 0) / weekend.length) : 0;
-  const tip = seesMoney && series[low] < 50 ? ' Buen momento para una tarifa directa.' : '';
   return (
     `Esta noche vas al ${series[0]} %. La noche más floja es el ${dayLong(today, low)} (${series[low]} %); ` +
-    `las de viernes y sábado promedian ${avg} %.${tip}`
+    `las de viernes y sábado promedian ${avg} %.`
   );
 }
 
@@ -427,34 +495,34 @@ export function monthBookings(bookings: readonly HomeBooking[], today: number): 
 }
 
 export function channelMix(month: readonly HomeBooking[], monthName: string, seesMoney: boolean): ChannelMix {
-  const count: Record<Channel, number> = { ly: 0, bk: 0, ab: 0, ot: 0 };
-  const revenue: Record<Channel, number> = { ly: 0, bk: 0, ab: 0, ot: 0 };
+  const count: Record<HomeChannel, number> = { ly: 0, mn: 0, ab: 0, bk: 0, ot: 0 };
+  const revenue: Record<HomeChannel, number> = { ly: 0, mn: 0, ab: 0, bk: 0, ot: 0 };
   for (const b of month) {
     count[b.channel]++;
     revenue[b.channel] += b.total;
   }
   const n = month.length || 1;
-  const pct = (c: Channel) => Math.round((count[c] / n) * 100);
-  // "Otros" only shows up when some booking came from a channel the app does not name.
-  const shown = CHANNELS.filter((c) => c !== 'ot' || count.ot > 0);
+  const pct = (c: HomeChannel) => Math.round((count[c] / n) * 100);
+  const shown = CHANNELS.filter((c) => !OPTIONAL_CHANNELS.has(c) || count[c] > 0);
 
   const rows = shown.map((c) => {
-    const cells = [`${count[c]} · ${pct(c)} %`];
-    if (seesMoney) cells.push(money(revenue[c]), c === 'ly' ? 'Sin comisión' : money(revenue[c] * CHANNEL_FEE));
+    const cells = [`${count[c]} (${pct(c)} %)`];
+    if (seesMoney) cells.push(money(revenue[c]), NO_FEE.has(c) ? 'Sin comisión' : money(revenue[c] * CHANNEL_FEE));
     return { channel: c, name: CHANNEL_NAMES[c].long, cells };
   });
 
   const shares = shown.map((c) => `${CHANNEL_NAMES[c].label} ${pct(c)} %`).join(', ');
+  const direct = count.ly + count.mn;
 
   const save = seesMoney
-    ? `Las reservas directas de ${monthName} te ahorraron cerca de ${money(revenue.ly * CHANNEL_FEE)} en comisiones de canal (estimado al 15 %).`
-    : `${Math.round((count.ly / n) * 10)} de cada 10 reservas de ${monthName} llegaron directo a LyHost, sin comisión de canal.`;
+    ? `Las reservas directas de ${monthName} te ahorraron cerca de ${money((revenue.ly + revenue.mn) * CHANNEL_FEE)} en comisiones de canal (estimado al ${CHANNEL_FEE * 100} %).`
+    : `${Math.round((direct / n) * 10)} de cada 10 reservas de ${monthName} llegaron directo, sin comisión de canal.`;
 
   return {
     count: month.length,
     segments: shown
       .filter((c) => count[c] > 0)
-      .map((c) => ({ channel: c, flex: count[c], label: pct(c) >= 14 ? `${CHANNEL_NAMES[c].label} ${pct(c)} %` : '' })),
+      .map((c) => ({ channel: c, flex: count[c], label: pct(c) >= SEGMENT_LABEL_MIN_PCT ? CHANNEL_NAMES[c].label : '' })),
     head: seesMoney ? ['Reservas', 'Ingresos', 'Comisión est.'] : ['Reservas'],
     rows,
     aria: `Reservas de ${monthName} por canal: ${shares}`,
@@ -481,7 +549,7 @@ export function todoItems({ snap, counts, moves, unitName, shiftGaps }: TodoInpu
       tone: 'warn',
       icon: TODO_ICONS.arr,
       title: plural(waiting.length, 'llegada sin check-in', 'llegadas sin check-in'),
-      sub: listNames(waiting.map((b) => b.guest)),
+      sub: listNames(waiting.map((b) => b.guest), NAMES_SHOWN),
       action: 'arr',
       actionLabel: 'Ver',
     });
@@ -492,19 +560,19 @@ export function todoItems({ snap, counts, moves, unitName, shiftGaps }: TodoInpu
       tone: 'warn',
       icon: TODO_ICONS.dep,
       title: plural(leaving.length, 'salida por registrar', 'salidas por registrar'),
-      sub: `Check-out hasta la ${DEPARTURE_TIME} · ${listNames(leaving.map((b) => unitName(b.unitId)))}`,
+      sub: `Check-out hasta la ${DEPARTURE_TIME}: ${listNames(leaving.map((b) => unitName(b.unitId)), NAMES_SHOWN)}`,
       action: 'dep',
       actionLabel: 'Ver',
     });
   }
   const prep = counts.swap + counts.clean + counts.dep;
   if (prep) {
-    const swaps = counts.swap ? `${plural(counts.swap, 'cambio', 'cambios')} de huésped el mismo día · ` : '';
+    const swaps = counts.swap ? `${plural(counts.swap, 'cambio', 'cambios')} de huésped el mismo día, ` : '';
     items.push({
       tone: '',
       icon: TODO_ICONS.clean,
       title: plural(prep, 'unidad por preparar hoy', 'unidades por preparar hoy'),
-      sub: `${swaps}limpieza antes de las ${ARRIVAL_TIME}`,
+      sub: capitalize(`${swaps}limpieza antes de las ${ARRIVAL_TIME}`),
       action: null,
       actionLabel: '',
     });
@@ -522,7 +590,7 @@ function shiftItem(gaps: TodoInput['shiftGaps']): TodoItem[] {
       tone: 'warn',
       icon: TODO_ICONS.cal,
       title: plural(total, 'turno sin cubrir esta semana', 'turnos sin cubrir esta semana'),
-      sub: list.map((g) => `${g.name} ${g.gaps}`).join(' · '),
+      sub: list.map((g) => `${g.name}: ${g.gaps}`).join(', '),
       action: 'tur',
       actionLabel: 'Turnos',
     },
@@ -533,17 +601,19 @@ function backItem(moves: readonly Move[]): TodoItem[] {
   const backs = moves.filter((m) => m.kind === 'arr' && m.back);
   if (!backs.length) return [];
   const one = backs.length === 1;
+  // One guest opens their profile; several open the arrivals, where each name leads to its own.
+  const profile = one && !!backs[0].guestId;
   return [
     {
       tone: 'info',
       icon: TODO_ICONS.back,
-      title: `${one ? 'Vuelve hoy: ' : 'Vuelven hoy: '}${listNames(backs.map((m) => m.guest))}`,
+      title: `${one ? 'Vuelve hoy: ' : 'Vuelven hoy: '}${listNames(backs.map((m) => m.guest), NAMES_SHOWN)}`,
       sub: one
-        ? 'Ya se había quedado contigo · revisa sus notas antes de que llegue'
-        : 'Ya se habían quedado contigo · revisa sus notas antes de que lleguen',
-      action: backs[0].guestId ? 'guest' : null,
-      actionLabel: 'Ver perfil',
-      target: backs[0].guestId,
+        ? 'Ya se había quedado contigo. Revisa sus notas antes de que llegue.'
+        : 'Ya se habían quedado contigo. Revisa sus notas antes de que lleguen.',
+      action: profile ? 'guest' : 'arr',
+      actionLabel: profile ? 'Ver perfil' : 'Ver llegadas',
+      target: profile ? backs[0].guestId : undefined,
     },
   ];
 }

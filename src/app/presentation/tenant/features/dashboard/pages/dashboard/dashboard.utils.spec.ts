@@ -11,10 +11,13 @@ import {
   heatLevel,
   heatNote,
   heatRows,
+  homeChannel,
   homeTitle,
   listNames,
   money,
+  MOVES_VISIBLE,
   monthBookings,
+  moveGroup,
   pulseItems,
   snapshot,
   staysByGuest,
@@ -76,12 +79,22 @@ describe('dashboard utils', () => {
     expect(money(68_080_000)).toBe('$ 68.080.000');
     expect(listNames(['Ana', 'Luis', 'Marta'])).toBe('Ana, Luis y Marta');
     expect(listNames(['Ana'])).toBe('Ana');
+    expect(listNames(['Ana', 'Luis', 'Marta', 'Sara', 'Iván'], 3)).toBe('Ana, Luis, Marta y 2 más');
+    expect(listNames(['Ana', 'Luis', 'Marta'], 3)).toBe('Ana, Luis y Marta');
     expect(homeTitle(TODAY)).toBe('Lunes 16 de noviembre');
   });
 
   it('turns a reservation into a stay seen from today', () => {
     const b = toHomeBooking(reservation({ checkIn: '2026-11-14', status: 'active' }), TODAY, 'Ana');
     expect(b).toMatchObject({ start: -2, nights: 4, channel: 'bk', checkedIn: true, checkedOut: false });
+  });
+
+  it('keeps the bookings the team typed in apart from direct ones', () => {
+    expect(homeChannel('MANUAL')).toBe('mn');
+    expect(homeChannel('DIRECT')).toBe('ly');
+    expect(homeChannel('AIRBNB')).toBe('ab');
+    expect(homeChannel('VRBO')).toBe('ot');
+    expect(toHomeBooking(reservation({ source: 'manual' }), TODAY, 'Ana')?.channel).toBe('mn');
   });
 
   it('drops cancelled stays and ones without a unit or dates', () => {
@@ -116,7 +129,7 @@ describe('dashboard utils', () => {
     ];
     const groups = unitGroups(props, list);
     expect(groups[0].tiles.map((t) => t.kind)).toEqual(['occ', 'swap', 'clean']);
-    expect(groups[0].tiles[1].tip).toContain('Luis sale · Marta llega');
+    expect(groups[0].tiles[1].tip).toBe('Hab. 102: sale y llega, Luis sale y Marta llega');
     expect(groups[1].tiles[0]).toMatchObject({ kind: 'free', bookingId: null });
     expect(tileCounts(groups)).toEqual({ occ: 1, arr: 0, dep: 0, swap: 1, clean: 1, free: 1 });
   });
@@ -129,8 +142,35 @@ describe('dashboard utils', () => {
     const stays = staysByGuest([...list, booking({ id: 'old', guestId: 'g1', start: -60 })]);
     const moves = buildMoves(list, props, stays);
     expect(moves.map((m) => m.kind)).toEqual(['dep', 'arr']);
-    expect(moves[1].back).toBe('Vuelve · 2.ª estadía');
-    expect(moves[0].meta).toBe('Hab. 101 · Casa Laureles · 2 noches · 2 huéspedes · salida hasta la 1:00 p. m.');
+    expect(moves[1].back).toBe('Vuelve, 2.ª estadía');
+    expect(moves[0]).toMatchObject({ place: 'Hab. 101, Casa Laureles', stay: '2 noches, 2 huéspedes' });
+  });
+
+  it('does not count a stay that ends today or overlaps as an earlier visit', () => {
+    const list = [
+      booking({ id: 'in', guestId: 'g1', start: 0 }),
+      booking({ id: 'move', guestId: 'g1', unitId: 'u2', start: -3, nights: 3 }),
+      booking({ id: 'old', guestId: 'g2', start: -10, nights: 2 }),
+    ];
+    const stays = staysByGuest(list);
+    expect(stays.get('g1')).toBeUndefined();
+    expect(stays.get('g2')).toBe(1);
+  });
+
+  it('puts the pending moves first, cuts them and folds the registered ones', () => {
+    const count = MOVES_VISIBLE + 2;
+    const list = Array.from({ length: count }, (_, i) => booking({ id: `a${i}`, guestId: `g${i}`, start: 0, checkedIn: i < 1 }));
+    const moves = buildMoves(list, props, new Map());
+
+    const closed = moveGroup(moves, 'arr', new Set());
+    expect(closed).toMatchObject({ title: 'Llegadas', when: 'desde las 3:00 p. m.', total: count, extra: 1, expanded: false, done: 1, doneOpen: false });
+    expect(closed.rows).toHaveLength(MOVES_VISIBLE);
+    expect(closed.rows.some((m) => m.done)).toBe(false);
+
+    const open = moveGroup(moves, 'arr', new Set(['arr', 'arr-done']));
+    expect(open.rows).toHaveLength(count);
+    expect(open.rows.at(-1)?.id).toBe('a0');
+    expect(open).toMatchObject({ expanded: true, doneOpen: true });
   });
 
   it('builds the heat map with a total row when there is more than one property', () => {
@@ -146,7 +186,7 @@ describe('dashboard utils', () => {
     const days = heatDays(TODAY);
     expect(days[0]).toMatchObject({ dow: 'lun', dn: 16, today: true });
     expect(days[4].weekend).toBe(true);
-    expect(heatNote(rows[0], days, TODAY, false)).toContain('Esta noche vas al 50 %.');
+    expect(heatNote(rows[0], days, TODAY)).toContain('Esta noche vas al 50 %.');
   });
 
   it('splits this month by channel, with money only for admins', () => {
@@ -159,16 +199,25 @@ describe('dashboard utils', () => {
     expect(month).toHaveLength(2);
 
     const admin = channelMix(month, 'noviembre', true);
+    expect(admin.rows.map((r) => r.name)).toEqual(['LyHost directa', 'Airbnb', 'Booking.com']);
     expect(admin.rows.map((r) => r.cells)).toEqual([
-      ['1 · 50 %', '$ 1.000.000', 'Sin comisión'],
-      ['1 · 50 %', '$ 2.000.000', '$ 300.000'],
-      ['0 · 0 %', '$ 0', '$ 0'],
+      ['1 (50 %)', '$ 1.000.000', 'Sin comisión'],
+      ['0 (0 %)', '$ 0', '$ 0'],
+      ['1 (50 %)', '$ 2.000.000', '$ 300.000'],
     ]);
     expect(admin.save).toContain('$ 150.000');
 
     const staff = channelMix(month, 'noviembre', false);
     expect(staff.head).toEqual(['Reservas']);
-    expect(staff.save).toBe('5 de cada 10 reservas de noviembre llegaron directo a LyHost, sin comisión de canal.');
+    expect(staff.save).toBe('5 de cada 10 reservas de noviembre llegaron directo, sin comisión de canal.');
+  });
+
+  it('shows the manual channel only when some booking came through it, without commission', () => {
+    const month = monthBookings([booking({ id: 'm', channel: 'mn', total: 500_000 })], TODAY);
+    const mix = channelMix(month, 'noviembre', true);
+    expect(mix.rows.find((r) => r.channel === 'mn')?.cells).toEqual(['1 (100 %)', '$ 500.000', 'Sin comisión']);
+    expect(mix.segments).toEqual([{ channel: 'mn', flex: 1, label: 'Manual' }]);
+    expect(channelMix([], 'noviembre', true).rows.some((r) => r.channel === 'mn')).toBe(false);
   });
 
   it('collects the pending items in the design order', () => {
@@ -192,8 +241,25 @@ describe('dashboard utils', () => {
       '4 turnos sin cubrir esta semana',
       'Vuelve hoy: Ana',
     ]);
-    expect(items[1].sub).toBe('Check-out hasta la 1:00 p. m. · Hab. 102');
-    expect(items[4]).toMatchObject({ action: 'guest', target: 'g1' });
+    expect(items[1].sub).toBe('Check-out hasta la 1:00 p. m.: Hab. 102');
+    expect(items[2].sub).toBe('Limpieza antes de las 3:00 p. m.');
+    expect(items[3].sub).toBe('Casa Laureles: 4');
+    expect(items[4]).toMatchObject({ action: 'guest', target: 'g1', actionLabel: 'Ver perfil' });
+  });
+
+  it('sends several returning guests to the arrivals instead of one profile', () => {
+    const list = [
+      booking({ id: 'a', guestId: 'g1', guest: 'Ana', start: 0 }),
+      booking({ id: 'b', guestId: 'g2', guest: 'Luis', unitId: 'u2', start: 0 }),
+    ];
+    const items = todoItems({
+      snap: snapshot(props, list),
+      counts: tileCounts(unitGroups(props, list)),
+      moves: buildMoves(list, props, new Map([['g1', 1], ['g2', 2]])),
+      unitName: () => 'Unidad',
+      shiftGaps: null,
+    });
+    expect(items.at(-1)).toMatchObject({ title: 'Vuelven hoy: Ana y Luis', action: 'arr', actionLabel: 'Ver llegadas', target: undefined });
   });
 
   it('shows money in the strip for admins and units to prepare for staff', () => {

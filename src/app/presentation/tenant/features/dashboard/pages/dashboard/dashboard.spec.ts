@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Property, Unit } from '@/domain/shared/property/property.model';
@@ -58,7 +58,7 @@ const reservations: Reservation[] = [
   stay('in', 'u3', 'p2', -1, 3, { status: 'active' }),
 ];
 
-async function setup(opts: { role?: 'ADMIN' | 'STAFF'; list?: Reservation[]; props?: Property[] } = {}) {
+async function setup(opts: { role?: 'ADMIN' | 'STAFF'; list?: Reservation[]; props?: Property[]; unitsPending?: boolean } = {}) {
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined });
   const checkIn = vi.fn().mockReturnValue(of(undefined));
 
@@ -67,7 +67,7 @@ async function setup(opts: { role?: 'ADMIN' | 'STAFF'; list?: Reservation[]; pro
     providers: [
       provideRouter([]),
       { provide: GetPropertiesUseCase, useValue: { execute: vi.fn().mockReturnValue(of(opts.props ?? properties)) } },
-      { provide: GetUnitsUseCase, useValue: { execute: (id: string) => of(units[id] ?? []) } },
+      { provide: GetUnitsUseCase, useValue: { execute: (id: string) => (opts.unitsPending ? NEVER : of(units[id] ?? [])) } },
       {
         provide: GetReservationsUseCase,
         useValue: { execute: vi.fn().mockReturnValue(of({ reservations: opts.list ?? reservations, total: 3 })) },
@@ -107,7 +107,14 @@ afterEach(() => {
 describe('DashboardComponent', () => {
   it('greets the person and names the scope', async () => {
     const { el } = await setup();
-    expect(el.querySelector('.h-eyebrow')?.textContent).toContain('Hola, Héctor · todas las propiedades (2)');
+    expect(el.querySelector('.lead-in')?.textContent).toContain('Hola, Héctor. Todas las propiedades (2).');
+  });
+
+  it('keeps the skeleton until the units are in, instead of an empty day', async () => {
+    const { el } = await setup({ unitsPending: true });
+    expect(el.querySelectorAll('.skel').length).toBeGreaterThan(0);
+    expect(el.querySelector('.soon')).toBeNull();
+    expect(el.querySelector('.pz-v')).toBeNull();
   });
 
   it('fills the strip with tonight, arrivals, departures and guests in the house', async () => {
@@ -118,11 +125,13 @@ describe('DashboardComponent', () => {
 
   it('lists the day at the front desk and filters it with the tabs', async () => {
     const { fixture, el } = await setup();
-    expect(texts(el, '.mv-k')).toEqual(['Sale', 'Llega']);
+    const groups = () => [...el.querySelectorAll('.mv-group')].map((g) => g.getAttribute('aria-labelledby'));
+    expect(groups()).toEqual(['mv-dep', 'mv-arr']);
+    expect(texts(el, '.mv-row .ch')).toEqual(['Booking.com', 'Booking.com']);
 
     (el.querySelectorAll('.mvtabs .chip')[1] as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(texts(el, '.mv-k')).toEqual(['Llega']);
+    expect(groups()).toEqual(['mv-arr']);
   });
 
   it('marks a check-in done once the server confirms it', async () => {
@@ -134,7 +143,10 @@ describe('DashboardComponent', () => {
     fixture.detectChanges();
 
     expect(checkIn).toHaveBeenCalledWith('arr');
-    expect(texts(el, '.mv .st.ok')).toContain('Check-in hecho');
+    const folded = [...el.querySelectorAll('.linkbtn')].find((b) => b.textContent?.includes('Ver 1 registrada')) as HTMLButtonElement;
+    folded.click();
+    fixture.detectChanges();
+    expect(texts(el, '.mv .st')).toContain('Check-in hecho');
   });
 
   it('shows each unit with its state, grouped by property', async () => {
@@ -148,7 +160,7 @@ describe('DashboardComponent', () => {
     TestBed.inject(PropertyScopeService).select('p2');
     fixture.detectChanges();
 
-    expect(el.querySelector('.h-eyebrow')?.textContent).toContain('Hostal Centro, Medellín');
+    expect(el.querySelector('.lead-in')?.textContent).toContain('Hostal Centro, Medellín');
     expect(el.querySelectorAll('.ug-t')).toHaveLength(0);
     expect(texts(el, '.hm-row .hm-l').slice(1)).toEqual(['Hostal Centro']);
   });
