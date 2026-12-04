@@ -2,6 +2,7 @@
  * LyHost pieces shared by the CRM views (guest list and profile).
  * Every CRM component lists this file first in its styleUrl array; the tokens come from .ly-theme (shared/ui/ui-tokens.css).
  */
+@import '../../../styles/skeleton.css';
 
 :host {
   font-family: var(--font-sans);
@@ -269,40 +270,7 @@ app-button.btn-danger {
   --color-bg-primary: var(--on-primary);
 }
 
-/* Loading placeholders: grey shapes where the data will land, light sweeping across.
-   A .line sits in a 20px line box (.sm in a 16px one), so the content lands without a jump. */
-.skel {
-  display: inline-block;
-  vertical-align: middle;
-  background: linear-gradient(90deg, var(--surface-sunken) 25%, var(--line) 50%, var(--surface-sunken) 75%);
-  background-size: 200% 100%;
-  animation: crm-shimmer 1.2s ease-in-out infinite;
-}
-
-.skel.line { height: 12px; margin-block: 4px; border-radius: 9999px; }
-.skel.line.sm { height: 10px; margin-block: 3px; }
-.skel.pill { height: 24px; border-radius: 9999px; }
-/* on a sunken surface (tiles, the dates block) the placeholder steps one shade darker to stay visible */
-.skel.deep { background-image: linear-gradient(90deg, var(--line) 25%, var(--line-strong) 50%, var(--line) 75%); }
-
-@keyframes crm-shimmer {
-  from { background-position: 100% 0; }
-  to { background-position: -100% 0; }
-}
-
-.w-24 { width: 24px; }
-.w-40 { width: 40px; }
-.w-60 { width: 60px; }
-.w-80 { width: 80px; }
-.w-100 { width: 100px; }
-.w-120 { width: 120px; }
-.w-160 { width: 160px; }
-.w-200 { width: 200px; }
-.w-240 { width: 240px; }
-.w-half { width: 50%; }
-.w-full { width: 100%; }
-
 @media (prefers-reduced-motion: reduce) {
-  .cardin, .skel { animation: none; }
+  .cardin { animation: none; }
   .chip, .iconbtn, .ta, .field-input { transition: none; }
 }
