@@ -88,7 +88,7 @@ export const tenantRoutes: Routes = [
       { path: 'reservations', component: TenantReservations },
       { path: 'settings', component: TenantSettingsComponent },
       { path: 'plans', component: PlansComponent },
-      { path: 'reports', component: GuestReportComponent },
+      { path: 'reports', component: GuestReportComponent, data: { [PROPERTY_SCOPE_ROUTE_DATA]: true } },
       { path: 'audit-log', component: AuditLogComponent },
       { path: 'storage-test', component: StorageTestComponent },
       { path: 'change-password', redirectTo: 'settings', pathMatch: 'full' },
