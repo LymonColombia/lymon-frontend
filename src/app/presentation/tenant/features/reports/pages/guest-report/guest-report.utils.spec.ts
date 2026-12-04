@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Reservation } from '@/domain/shared/reservation/reservation.model';
 import { dayNumber } from '@/presentation/tenant/features/reservations/components/reservation-calendar/calendar.utils';
 import {
+  GuestRow,
   ReportStay,
   channelShares,
   guestRows,
@@ -35,6 +36,13 @@ function stay(over: Partial<ReportStay>): ReportStay {
     ...over,
   };
 }
+
+/** A guest row with only its stay count, for the loyalty ring. */
+const row = (stays: number): GuestRow => ({ id: '', name: '', stays, nights: 0, paid: 0, last: 0, tags: [] });
+
+/** Guest rows as of today, with the CRM tags when a test needs them. */
+const rowsOf = (stays: readonly ReportStay[], tags?: ReadonlyMap<string, readonly string[]>): GuestRow[] =>
+  guestRows(stays, TODAY, tags);
 
 function reservation(over: Partial<Reservation>): Reservation {
   return {
@@ -80,22 +88,19 @@ describe('guest report utils', () => {
   });
 
   it('counts stays, nights, money from ended stays and the last visit per guest', () => {
-    const rows = guestRows(
-      [
-        stay({ id: 'a', start: TODAY - 40, end: TODAY - 37, nights: 3 }),
-        stay({ id: 'b', start: TODAY - 1, end: TODAY + 2, nights: 3 }),
-        stay({ id: 'c', guestId: 'g2', guest: 'Luis Gómez' }),
-      ],
-      TODAY,
-      new Map([['g1', ['VIP']]]),
-    );
+    const stays = [
+      stay({ id: 'a', start: TODAY - 40, end: TODAY - 37, nights: 3 }),
+      stay({ id: 'b', start: TODAY - 1, end: TODAY + 2, nights: 3 }),
+      stay({ id: 'c', guestId: 'g2', guest: 'Luis Gómez' }),
+    ];
+    const rows = rowsOf(stays, new Map([['g1', ['VIP']]]));
     expect(rows[0]).toMatchObject({ id: 'g1', stays: 2, nights: 6, paid: 1_000_000, last: TODAY - 1, tags: ['VIP'] });
     expect(rows[1]).toMatchObject({ id: 'g2', stays: 1, tags: [] });
   });
 
   it('opens with the figures, who comes back drawn as a share, money only for admins', () => {
     const stays = [stay({ id: 'a', lead: 10 }), stay({ id: 'b', lead: 30 }), stay({ id: 'c', guestId: 'g2', total: 500_000, lead: null })];
-    const rows = guestRows(stays, TODAY);
+    const rows = rowsOf(stays);
     const admin = reportSummary(rows, stays, true);
     const line = (k: { sub: { figure: string; text: string }[] }) => k.sub.map((f) => [f.figure, f.text]);
     expect(admin.figures.map((k) => [k.label, k.value, k.bar])).toEqual([
@@ -116,7 +121,7 @@ describe('guest report utils', () => {
   });
 
   it('counts guests by how many times they stayed, four or more together', () => {
-    const rows = [1, 1, 1, 2, 3, 5, 9].map((n, i) => ({ id: '', name: '', stays: n, nights: 0, paid: 0, last: 0, tags: [] }));
+    const rows = [1, 1, 1, 2, 3, 5, 9].map(row);
     const buckets = loyalty(rows);
     expect(buckets.map((b) => [b.label, b.n, b.pct])).toEqual([
       ['1 estadía', 3, 43],
@@ -132,7 +137,6 @@ describe('guest report utils', () => {
   });
 
   it('never draws a negative arc, and one bucket alone closes the ring', () => {
-    const row = (stays: number) => ({ id: '', name: '', stays, nights: 0, paid: 0, last: 0, tags: [] });
     // one guest in 150 is under the gap between arcs
     const many = [...Array.from({ length: 149 }, () => row(1)), row(4)];
     expect(loyalty(many)[3].dash).toBe('0 100');
@@ -140,14 +144,11 @@ describe('guest report utils', () => {
   });
 
   it('ranks the best guests by spend or by stays', () => {
-    const rows = guestRows(
-      [
-        stay({ id: 'a', guestId: 'g1', guest: 'Ana Ruiz', total: 900_000 }),
-        stay({ id: 'b', guestId: 'g2', guest: 'Luis Gómez', total: 2_000_000 }),
-        stay({ id: 'c', guestId: 'g1', guest: 'Ana Ruiz', total: 300_000, start: TODAY - 3, end: TODAY - 1 }),
-      ],
-      TODAY,
-    );
+    const rows = rowsOf([
+      stay({ id: 'a', total: 900_000 }),
+      stay({ id: 'b', guestId: 'g2', guest: 'Luis Gómez', total: 2_000_000 }),
+      stay({ id: 'c', total: 300_000, start: TODAY - 3, end: TODAY - 1 }),
+    ]);
     const byPaid = topGuests(rows, 'paid', TODAY, true);
     expect(byPaid.map((r) => r.name)).toEqual(['Luis Gómez', 'Ana Ruiz']);
     expect(byPaid[0]).toMatchObject({ rank: 1, paid: '$ 2.000.000' });
@@ -183,19 +184,16 @@ describe('guest report utils', () => {
     ]);
     expect(props[1].text).toBe('Airbnb 50 %, Booking.com 50 %');
     expect(propertyShares([{ id: 'p9', name: 'Finca' }], stays)[0].text).toBe('Sin estadías');
-
   });
 
   it('never adds unnamed bookings up into one returning guest', () => {
-    const rows = guestRows(
-      [
-        stay({ id: 'a', guestId: '', guest: '' }),
-        stay({ id: 'b', guestId: '', guest: '' }),
-        stay({ id: 'c', guestId: '', guest: 'Ana Ruiz' }),
-        stay({ id: 'd', guestId: '', guest: 'ana ruiz' }),
-      ],
-      TODAY,
-    );
+    const unnamed = { guestId: '', guest: '' };
+    const rows = rowsOf([
+      stay({ id: 'a', ...unnamed }),
+      stay({ id: 'b', ...unnamed }),
+      stay({ id: 'c', guestId: '' }),
+      stay({ id: 'd', guestId: '', guest: 'ana ruiz' }),
+    ]);
     expect(rows.map((r) => [r.name, r.stays])).toEqual([
       ['Huésped', 1],
       ['Huésped', 1],
@@ -204,18 +202,16 @@ describe('guest report utils', () => {
   });
 
   it('groups guests by tag, highest spend first', () => {
-    const rows = guestRows(
-      [
-        stay({ id: 'a', guestId: 'g1', total: 2_000_000 }),
-        stay({ id: 'b', guestId: 'g1', total: 0, start: TODAY - 5, end: TODAY - 3 }),
-        stay({ id: 'c', guestId: 'g2', total: 500_000 }),
-      ],
-      TODAY,
-      new Map([
-        ['g1', ['VIP', 'Familia']],
-        ['g2', ['Familia']],
-      ]),
-    );
+    const stays = [
+      stay({ id: 'a', total: 2_000_000 }),
+      stay({ id: 'b', total: 0, start: TODAY - 5, end: TODAY - 3 }),
+      stay({ id: 'c', guestId: 'g2', total: 500_000 }),
+    ];
+    const tags = new Map([
+      ['g1', ['VIP', 'Familia']],
+      ['g2', ['Familia']],
+    ]);
+    const rows = rowsOf(stays, tags);
     expect(tagRows(rows, true)).toEqual([
       { tag: 'VIP', guests: 1, back: '100 %', avg: '$ 2.000.000' },
       { tag: 'Familia', guests: 2, back: '50 %', avg: '$ 1.250.000' },
