@@ -67,7 +67,7 @@ export const tenantRoutes: Routes = [
     canActivate: [adminGuard],
     children: [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-      { path: 'dashboard', component: DashboardComponent },
+      { path: 'dashboard', component: DashboardComponent, data: { [PROPERTY_SCOPE_ROUTE_DATA]: true } },
       { path: 'properties', component: PropertiesComponent },
       { path: 'properties/:propertyId/inventory', component: InventoryComponent },
       { path: 'units', component: PropertyUnitsComponent },
