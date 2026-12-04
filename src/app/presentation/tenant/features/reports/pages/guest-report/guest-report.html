@@ -1,196 +1,313 @@
 <div class="page">
-  <div class="cardin pagehead" style="--d: 0">
-    <div>
-      <h1 class="h1">Reportes · Huéspedes</h1>
-      <p class="muted lead-in">Mostrando: <b class="scope">{{ scopeLong() }}</b> · últimos 12 meses</p>
-    </div>
-  </div>
+  <header class="pagehead cardin">
+    <h1 class="h1">Reportes de huéspedes</h1>
+    @if (unlocked()) {
+      <p class="muted lead-in"><b class="scope">{{ scopeLong() }}</b>@if (shown().length) {, últimos 12 meses}</p>
+    }
+  </header>
 
   @if (!unlocked()) {
-    <div class="soon cardin" style="--d: 1">
-      <b class="soon-t">Los reportes llegan con LyHost Plus</b>
-      <span>Con Plus ves quiénes son tus mejores huéspedes, cuántos vuelven y cómo reservan, para fidelizarlos.</span>
+    <div class="soon">
+      <b class="soon-t">Los reportes están desde LyHost Plus</b>
+      <span>Ves quiénes vuelven, cuánto gastan y por qué canal reservan.</span>
       <app-ui-button (click)="seePlans()">Ver planes</app-ui-button>
     </div>
   } @else if (loading()) {
-    <output class="soon state">
-      <span class="spinner" aria-hidden="true"></span>
-      <span>Cargando el reporte…</span>
-    </output>
+    <output class="sr">Cargando el reporte</output>
+    <div class="kpis" aria-hidden="true">
+      @for (i of skeletonFigures; track i) {
+        <div class="card kpi">
+          <span class="skel line sm w-80"></span>
+          <span class="skel sk-value w-120"></span>
+          <span class="skel line sm w-160"></span>
+        </div>
+      }
+    </div>
+    <div class="main" aria-hidden="true">
+      <div class="card">
+        <div class="card-h">
+          <div class="card-hd"><span class="skel line w-200"></span><br /><span class="skel line sm w-240"></span></div>
+          <span class="skel pill w-160"></span>
+        </div>
+        @for (i of skeletonRows; track i) {
+          <div class="sk-row">
+            <span class="skel sk-face"></span>
+            <span class="skel line w-200"></span>
+            <span class="skel line sm w-120"></span>
+          </div>
+        }
+      </div>
+      <div class="side">
+        <div class="card loyal">
+          <div class="card-h">
+            <div class="card-hd"><span class="skel line w-160"></span><br /><span class="skel line sm w-200"></span></div>
+          </div>
+          <!-- the ring and its key in the real classes, so the placeholder takes the same shape at every width -->
+          <div class="donut">
+            <div class="ring"><span class="skel sk-ring"></span></div>
+            <div class="keys">
+              @for (i of skeletonBuckets; track i) {
+                <div class="key">
+                  <span class="skel key-dot"></span>
+                  <span class="key-l"><span class="skel line sm w-80"></span></span>
+                  <span class="key-n"><span class="skel line sm w-24"></span></span>
+                  <span class="key-p"><span class="skel line sm w-24"></span></span>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-h">
+            <div class="card-hd"><span class="skel line w-120"></span><br /><span class="skel line sm w-200"></span></div>
+          </div>
+          @for (i of skeletonBuckets; track i) {
+            <div class="sk-tag-row">
+              <span class="skel pill w-80"></span>
+              <span class="skel line sm w-24"></span>
+              <span class="skel line sm w-24"></span>
+              <span class="skel line sm w-80"></span>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
   } @else if (error()) {
-    <div class="soon state" role="alert">
+    <div class="soon" role="alert">
       <b class="soon-t">{{ error() }}</b>
       <app-ui-button variant="secondary" size="sm" (click)="load()">Reintentar</app-ui-button>
     </div>
   } @else if (!hasData()) {
-    <div class="soon cardin" style="--d: 1">
-      <b class="soon-t">Aún no hay huéspedes para analizar</b>
-      <span>Este reporte se llena solo con las reservas.</span>
+    <div class="soon">
+      <b class="soon-t">Todavía no hay estadías</b>
+      <span>Aquí verás quiénes son tus huéspedes y cuántos vuelven en cuanto llegue el primero. Las reservas cuentan desde el día de llegada.</span>
     </div>
   } @else {
-    <div class="rep-kpis">
-      @for (k of kpis(); track k.label; let i = $index) {
-        <section class="card cardin kpi" [style.--d]="i + 1">
-          <h2 class="k-label">{{ k.label }}</h2>
-          <p class="k-val">{{ k.value }}</p>
-          <span class="k-foot">{{ k.sub }}</span>
-        </section>
+    @let sm = summary();
+    <dl class="kpis" [class.staff]="!seesMoney()">
+      @for (k of sm.figures; track k.label; let i = $index) {
+        <div class="card kpi cardin d{{ i + 1 }}">
+          <dt class="k-label">{{ k.label }}</dt>
+          <dd class="kpi-v">{{ k.value }}</dd>
+          @if (k.bar !== null) {
+            <dd class="bar" aria-hidden="true"><span class="bar-fill" [style.transform]="'scaleX(' + k.bar + ')'"></span></dd>
+          }
+          <dd class="kpi-s">
+            @for (f of k.sub; track $index) {
+              <span>
+                @if (f.figure) {
+                  <b class="fig">{{ f.figure }}</b>
+                }
+                {{ f.text }}
+              </span>
+            }
+          </dd>
+        </div>
       }
-    </div>
+    </dl>
 
-    <div class="grid">
-      <section class="card cardin s7 flush" style="--d: 6">
+    <div class="main">
+      <section class="card flush ranking cardin d2" aria-labelledby="rep-top">
         <div class="card-h">
-          <h2 class="card-t">{{ topTitle() }}</h2>
+          <div class="card-hd">
+            <h2 id="rep-top" class="card-t">{{ topTitle() }}</h2>
+            @let ts = topSub();
+            <p class="card-d">
+              @if (ts.figure) {
+                Los <b class="fig">{{ ts.figure }}</b>
+              }
+              {{ ts.text }}
+            </p>
+          </div>
           @if (seesMoney()) {
             <fieldset class="chips">
               <legend class="sr">Ordenar</legend>
               @for (so of sortOptions; track so.id) {
-                <button type="button" class="chip sm" [class.on]="sortBy() === so.id" [attr.aria-pressed]="sortBy() === so.id" (click)="pickSort(so.id)">
+                <button type="button" class="chip" [class.on]="sortBy() === so.id" [attr.aria-pressed]="sortBy() === so.id" (click)="pickSort(so.id)">
                   {{ so.label }}
                 </button>
               }
             </fieldset>
           }
         </div>
-        <div class="tbl-wrap">
-          <table class="tbl top">
-            <thead>
-              <tr>
-                <th scope="col">#</th>
-                <th scope="col">Huésped</th>
-                <th scope="col" class="num">Estadías</th>
-                <th scope="col" class="num">Noches</th>
-                @if (seesMoney()) {
-                  <th scope="col" class="num">Gastado</th>
-                }
-                <th scope="col" class="num">Última visita</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (r of top(); track r.rank) {
-                <tr>
-                  <td class="mono muted">{{ r.rank }}</td>
-                  <td>
-                    <div class="who">
-                      <span class="face" aria-hidden="true">{{ r.initials }}</span>
-                      <div class="who-b">
-                        @if (r.id) {
-                          <button type="button" class="namebtn" (click)="openGuest(r.id)">{{ r.name }}</button>
-                        } @else {
-                          <span class="namebtn plain">{{ r.name }}</span>
-                        }
-                        <div class="topbar" aria-hidden="true"><span [style.width.%]="r.bar"></span></div>
-                      </div>
-                    </div>
-                  </td>
-                  <td class="num">{{ r.stays }}</td>
-                  <td class="num">{{ r.nights }}</td>
-                  @if (seesMoney()) {
-                    <td class="num">{{ r.paid }}</td>
-                  }
-                  <td class="num nowrap">{{ r.last }}</td>
-                </tr>
+        <table class="tbl top" [class.m]="seesMoney()">
+          <thead>
+            <tr>
+              <th scope="col" class="rank">#</th>
+              <th scope="col">Huésped</th>
+              <th scope="col" class="num">Estadías</th>
+              <th scope="col" class="num">Noches</th>
+              @if (seesMoney()) {
+                <th scope="col" class="num">Gastado</th>
               }
-            </tbody>
-          </table>
-        </div>
+              <th scope="col" class="num">Última visita</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of top(); track r.rank) {
+              <tr>
+                <td class="rank muted">{{ r.rank }}</td>
+                <td class="who-cell">
+                  <div class="who">
+                    <app-ui-avatar [name]="r.name" size="sm" />
+                    @if (r.id) {
+                      <button type="button" class="namebtn" (click)="openGuest(r.id)">{{ r.name }}</button>
+                    } @else {
+                      <span class="namebtn plain">{{ r.name }}</span>
+                    }
+                  </div>
+                </td>
+                <td class="num" data-label="Estadías">{{ r.stays }}</td>
+                <td class="num" data-label="Noches">{{ r.nights }}</td>
+                @if (seesMoney()) {
+                  <td class="num" data-label="Gastado">{{ r.paid }}</td>
+                }
+                <td class="num" data-label="Última visita">{{ r.last }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
       </section>
 
-      <section class="card cardin s5" style="--d: 7">
-        <div class="card-h">
-          <h2 class="card-t">Cómo reservan</h2>
-          <span class="muted note">Por estadías</span>
-        </div>
-        <p class="sr">Estadías por canal: {{ channelsText() }}</p>
-        <div class="segbar" aria-hidden="true">
-          @for (c of channels(); track c.channel) {
-            <span class="seg-c {{ c.channel }}" [style.flex-grow]="c.n"></span>
-          }
-        </div>
-        <ul class="seg-legend">
-          @for (c of channels(); track c.channel) {
-            <li>
-              <span class="seg-c dot {{ c.channel }}" aria-hidden="true"></span>
-              <b>{{ c.label }}</b>
-              <span class="mono">{{ c.pct }} %</span>
-              <span class="arr-meta mono">{{ c.n }}</span>
-            </li>
-          }
-        </ul>
-
-        @if (multi()) {
-          <div class="rep-props">
-            @for (p of byProperty(); track p.id) {
-              <div>
-                <div class="rep-prop-h">
-                  <span>{{ p.name }}</span>
-                  <span class="arr-meta">{{ p.count }}</span>
-                </div>
-                <div class="segbar thin" aria-hidden="true">
-                  @for (c of p.segments; track c.channel) {
-                    <span class="seg-c {{ c.channel }}" [style.flex-grow]="c.n"></span>
-                  }
-                </div>
-              </div>
-            }
-          </div>
-        }
-
-        <h3 class="card-t sub">Anticipación por canal</h3>
-        @if (leads().length) {
-          <ul class="seg-legend flat">
-            @for (c of leads(); track c.channel) {
-              <li>
-                <span class="seg-c dot {{ c.channel }}" aria-hidden="true"></span>
-                <b>{{ c.label }}</b>
-                <span class="mono">{{ c.value }}</span>
-                <span></span>
-              </li>
-            }
-          </ul>
-        } @else {
-          <p class="muted empty-line">Sin fecha de reserva para calcularla.</p>
-        }
-      </section>
-
-      @if (tagList().length) {
-        <section class="card cardin s12 flush" style="--d: 8">
+      <div class="side">
+        <section class="card loyal cardin d3" aria-labelledby="rep-loyal">
           <div class="card-h">
-            <h2 class="card-t">Por etiqueta</h2>
-            <span class="muted note">Un huésped puede tener varias</span>
+            <div class="card-hd">
+              <h2 id="rep-loyal" class="card-t">Cuántas veces se quedan</h2>
+              <p class="card-d">Cuántas estadías tuvo cada huésped</p>
+            </div>
           </div>
-          <div class="tbl-wrap">
-            <table class="tbl">
+          <div class="donut">
+            <div class="ring">
+              <svg viewBox="0 0 42 42" aria-hidden="true">
+                <circle class="ring-track" cx="21" cy="21" r="16" pathLength="100" />
+                @for (b of sm.loyalty; track b.label; let i = $index) {
+                  @if (b.n) {
+                    <circle
+                      class="ring-arc s{{ i + 1 }}"
+                      cx="21"
+                      cy="21"
+                      r="16"
+                      pathLength="100"
+                      [attr.stroke-dasharray]="b.dash"
+                      [attr.stroke-dashoffset]="-b.start"
+                    />
+                  }
+                }
+              </svg>
+              <div class="ring-c">
+                <b class="ring-n">{{ sm.guests }}</b>
+                <span class="ring-l">{{ sm.guests === 1 ? 'huésped' : 'huéspedes' }}</span>
+              </div>
+            </div>
+            <ul class="keys">
+              @for (b of sm.loyalty; track b.label; let i = $index) {
+                <li class="key" [class.none]="!b.n">
+                  <span class="key-dot s{{ i + 1 }}" aria-hidden="true"></span>
+                  <span class="key-l">{{ b.label }}</span>
+                  <b class="key-n">{{ b.n }}</b>
+                  <span class="key-p">{{ b.pct }} %</span>
+                </li>
+              }
+            </ul>
+          </div>
+        </section>
+
+        @if (tagList().length) {
+          <section class="card flush tcard cardin d4" aria-labelledby="rep-tags">
+            <div class="card-h">
+              <div class="card-hd">
+                <h2 id="rep-tags" class="card-t">Huéspedes por etiqueta</h2>
+                <p class="card-d">Un huésped puede tener varias</p>
+              </div>
+            </div>
+            <table class="tbl tags" [class.m]="seesMoney()">
               <thead>
                 <tr>
                   <th scope="col">Etiqueta</th>
                   <th scope="col" class="num">Huéspedes</th>
                   <th scope="col" class="num">Vuelven</th>
                   @if (seesMoney()) {
-                    <th scope="col" class="avg-h">Gasto promedio</th>
+                    <th scope="col" class="num">Gasto promedio</th>
                   }
                 </tr>
               </thead>
               <tbody>
                 @for (t of tagList(); track t.tag) {
                   <tr>
-                    <td><span class="pchip">{{ t.tag }}</span></td>
-                    <td class="num">{{ t.guests }}</td>
-                    <td class="num">{{ t.back }}</td>
+                    <td class="tag-cell"><span class="pchip">{{ t.tag }}</span></td>
+                    <td class="num" data-label="Huéspedes">{{ t.guests }}</td>
+                    <td class="num" data-label="Vuelven">{{ t.back }}</td>
                     @if (seesMoney()) {
-                      <td>
-                        <div class="vrow">
-                          <div class="vtrack" aria-hidden="true"><span class="vbar" [style.width.%]="t.bar"></span></div>
-                          <b class="mono">{{ t.avg }}</b>
-                        </div>
-                      </td>
+                      <td class="num" data-label="Gasto promedio">{{ t.avg }}</td>
                     }
                   </tr>
                 }
               </tbody>
             </table>
+          </section>
+        }
+      </div>
+    </div>
+
+    <div class="pair" [class.solo]="!multi()">
+      <section class="card flush tcard cardin d4" aria-labelledby="rep-channels">
+        <div class="card-h">
+          <div class="card-hd">
+            <h2 id="rep-channels" class="card-t">Cómo reservan</h2>
+            <p class="card-d">Estadías y anticipación por canal</p>
           </div>
+        </div>
+        <table class="tbl chan">
+          <thead>
+            <tr>
+              <th scope="col">Canal</th>
+              <th scope="col" class="num">Estadías</th>
+              <th scope="col" class="num">Parte</th>
+              <th scope="col" class="num">Anticipación</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of channels(); track c.channel) {
+              <tr>
+                <td class="chan-cell"><span class="ch {{ c.channel }}">{{ c.label }}</span></td>
+                <td class="num" data-label="Estadías">{{ c.n }}</td>
+                <td class="num" data-label="Parte">{{ c.pct }} %</td>
+                <td class="num lead" data-label="Anticipación">{{ c.lead }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+
+      @if (multi()) {
+        <section class="card cardin d5" aria-labelledby="rep-props">
+          <div class="card-h">
+            <div class="card-hd">
+              <h2 id="rep-props" class="card-t">Canales por propiedad</h2>
+              <p class="card-d legend">
+                @for (c of channels(); track c.channel) {
+                  <span class="ch {{ c.channel }}">{{ c.label }}</span>
+                }
+              </p>
+            </div>
+          </div>
+          <ul class="props">
+            @for (p of byProperty(); track p.id) {
+              <li>
+                <div class="prop-h">
+                  <span class="prop-n">{{ p.name }}</span>
+                  <span class="muted count">{{ p.count }}</span>
+                </div>
+                <span class="sr">{{ p.text }}</span>
+                <span class="segbar" aria-hidden="true">
+                  @for (c of p.segments; track c.channel) {
+                    <span class="seg {{ c.channel }}" [style.flex-grow]="c.n"></span>
+                  }
+                </span>
+              </li>
+            }
+          </ul>
         </section>
       }
     </div>

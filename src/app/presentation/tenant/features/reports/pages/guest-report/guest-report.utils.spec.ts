@@ -7,10 +7,9 @@ import {
   channelShares,
   guestRows,
   inWindow,
-  initials,
-  leadByChannel,
+  loyalty,
   propertyShares,
-  reportKpis,
+  reportSummary,
   reportsUnlocked,
   sharesText,
   shortDay,
@@ -94,21 +93,50 @@ describe('guest report utils', () => {
     expect(rows[1]).toMatchObject({ id: 'g2', stays: 1, tags: [] });
   });
 
-  it('fills the strip like the design, with money only for admins', () => {
+  it('opens with the figures, who comes back drawn as a share, money only for admins', () => {
     const stays = [stay({ id: 'a', lead: 10 }), stay({ id: 'b', lead: 30 }), stay({ id: 'c', guestId: 'g2', total: 500_000, lead: null })];
     const rows = guestRows(stays, TODAY);
-    const admin = reportKpis(rows, stays, true);
-    expect(admin.map((k) => [k.label, k.value])).toEqual([
-      ['Huéspedes', '2'],
-      ['Vuelven', '50 %'],
-      ['Estadías por huésped', '1,5'],
-      ['Gasto por huésped', '$ 1.250.000'],
-      ['Anticipación media', '20 días'],
+    const admin = reportSummary(rows, stays, true);
+    const line = (k: { sub: { figure: string; text: string }[] }) => k.sub.map((f) => [f.figure, f.text]);
+    expect(admin.figures.map((k) => [k.label, k.value, k.bar])).toEqual([
+      ['Huéspedes', '2', null],
+      ['Vuelven', '50 %', 0.5],
+      ['Gasto por huésped', '$ 1.250.000', null],
+      ['Anticipación media', '20 días', null],
     ]);
-    expect(admin[0].sub).toBe('3 estadías en total');
-    expect(admin[1].sub).toBe('1 huésped con 2 o más estadías');
-    expect(reportKpis(rows, stays, false).map((k) => k.label)).not.toContain('Gasto por huésped');
-    expect(reportKpis([], [], true)[1].value).toBe('—');
+    expect(admin.figures.map(line)).toEqual([
+      [['3', 'estadías'], ['1,5', 'por huésped']],
+      [['1', 'con 2 o más estadías']],
+      [['', 'Solo estadías ya terminadas']],
+      [['', 'Entre la reserva y la llegada']],
+    ]);
+    expect(reportSummary(rows, stays, false).figures.map((k) => k.label)).not.toContain('Gasto por huésped');
+    expect(reportSummary([], [], true).figures[0].sub).toEqual([{ figure: '0', text: 'estadías' }]);
+    expect(reportSummary([], [], true).figures[2].value).toBe('Sin datos');
+  });
+
+  it('counts guests by how many times they stayed, four or more together', () => {
+    const rows = [1, 1, 1, 2, 3, 5, 9].map((n, i) => ({ id: '', name: '', stays: n, nights: 0, paid: 0, last: 0, tags: [] }));
+    const buckets = loyalty(rows);
+    expect(buckets.map((b) => [b.label, b.n, b.pct])).toEqual([
+      ['1 estadía', 3, 43],
+      ['2 estadías', 1, 14],
+      ['3 estadías', 1, 14],
+      ['4 o más', 2, 29],
+    ]);
+    // the arcs follow one another round the ring and close it
+    expect(buckets[2].start).toBeCloseTo(buckets[0].arc + buckets[1].arc);
+    expect(buckets.reduce((sum, b) => sum + b.arc, 0)).toBeCloseTo(100);
+    expect(loyalty([]).map((b) => b.arc)).toEqual([0, 0, 0, 0]);
+    expect(buckets[0].dash).toBe(`${(3 / 7) * 100 - 1} 100`);
+  });
+
+  it('never draws a negative arc, and one bucket alone closes the ring', () => {
+    const row = (stays: number) => ({ id: '', name: '', stays, nights: 0, paid: 0, last: 0, tags: [] });
+    // one guest in 150 is under the gap between arcs
+    const many = [...Array.from({ length: 149 }, () => row(1)), row(4)];
+    expect(loyalty(many)[3].dash).toBe('0 100');
+    expect(loyalty([row(2), row(2)])[1].dash).toBe('100 100');
   });
 
   it('ranks the best guests by spend or by stays', () => {
@@ -122,8 +150,7 @@ describe('guest report utils', () => {
     );
     const byPaid = topGuests(rows, 'paid', TODAY, true);
     expect(byPaid.map((r) => r.name)).toEqual(['Luis Gómez', 'Ana Ruiz']);
-    expect(byPaid[0]).toMatchObject({ rank: 1, initials: 'LG', paid: '$ 2.000.000', bar: 100 });
-    expect(byPaid[1].bar).toBe(60);
+    expect(byPaid[0]).toMatchObject({ rank: 1, paid: '$ 2.000.000' });
 
     const byStays = topGuests(rows, 'stays', TODAY, false);
     expect(byStays.map((r) => [r.name, r.stays, r.last, r.paid])).toEqual([
@@ -136,26 +163,43 @@ describe('guest report utils', () => {
     const stays = [
       stay({ id: 'a', channel: 'ly', lead: 4 }),
       stay({ id: 'b', channel: 'ly', lead: 6 }),
+      stay({ id: 'm', channel: 'mn', lead: 20 }),
       stay({ id: 'c', channel: 'bk', propertyId: 'p2', lead: 40 }),
       stay({ id: 'd', channel: 'ab', propertyId: 'p2', lead: null }),
     ];
     const shares = channelShares(stays);
-    expect(shares.map((c) => [c.label, c.n, c.pct])).toEqual([
-      ['Directa', 2, 50],
-      ['Booking.com', 1, 25],
-      ['Airbnb', 1, 25],
+    expect(shares.map((c) => [c.label, c.n, c.pct, c.lead])).toEqual([
+      ['LyHost directa', 2, 40, '5 días'],
+      ['Manual', 1, 20, '20 días'],
+      ['Airbnb', 1, 20, 'Sin datos'],
+      ['Booking.com', 1, 20, '40 días'],
     ]);
-    expect(sharesText(shares)).toBe('Directa 50 %, Booking.com 25 %, Airbnb 25 %');
+    expect(sharesText(shares)).toBe('LyHost directa 40 %, Manual 20 %, Airbnb 20 %, Booking.com 20 %');
 
     const props = propertyShares([{ id: 'p1', name: 'Casa Laureles' }, { id: 'p2', name: 'Hostal Centro' }], stays);
     expect(props.map((p) => [p.name, p.count, p.segments.map((s) => s.channel)])).toEqual([
-      ['Casa Laureles', '2 estadías', ['ly']],
-      ['Hostal Centro', '2 estadías', ['bk', 'ab']],
+      ['Casa Laureles', '3 estadías', ['ly', 'mn']],
+      ['Hostal Centro', '2 estadías', ['ab', 'bk']],
     ]);
+    expect(props[1].text).toBe('Airbnb 50 %, Booking.com 50 %');
+    expect(propertyShares([{ id: 'p9', name: 'Finca' }], stays)[0].text).toBe('Sin estadías');
 
-    expect(leadByChannel(stays)).toEqual([
-      { channel: 'ly', label: 'Directa', value: '5 días' },
-      { channel: 'bk', label: 'Booking.com', value: '40 días' },
+  });
+
+  it('never adds unnamed bookings up into one returning guest', () => {
+    const rows = guestRows(
+      [
+        stay({ id: 'a', guestId: '', guest: '' }),
+        stay({ id: 'b', guestId: '', guest: '' }),
+        stay({ id: 'c', guestId: '', guest: 'Ana Ruiz' }),
+        stay({ id: 'd', guestId: '', guest: 'ana ruiz' }),
+      ],
+      TODAY,
+    );
+    expect(rows.map((r) => [r.name, r.stays])).toEqual([
+      ['Huésped', 1],
+      ['Huésped', 1],
+      ['Ana Ruiz', 2],
     ]);
   });
 
@@ -173,14 +217,13 @@ describe('guest report utils', () => {
       ]),
     );
     expect(tagRows(rows, true)).toEqual([
-      { tag: 'VIP', guests: 1, back: '100 %', avg: '$ 2.000.000', bar: 100 },
-      { tag: 'Familia', guests: 2, back: '50 %', avg: '$ 1.250.000', bar: 62.5 },
+      { tag: 'VIP', guests: 1, back: '100 %', avg: '$ 2.000.000' },
+      { tag: 'Familia', guests: 2, back: '50 %', avg: '$ 1.250.000' },
     ]);
     expect(tagRows(rows, false).map((t) => t.tag)).toEqual(['Familia', 'VIP']);
   });
 
-  it('writes initials and short dates', () => {
-    expect(initials('santiago  arango')).toBe('SA');
+  it('writes short dates', () => {
     expect(shortDay(TODAY, TODAY)).toBe('16 nov');
     expect(shortDay(dayNumber('2025-12-03'), TODAY)).toBe('3 dic 2025');
   });
