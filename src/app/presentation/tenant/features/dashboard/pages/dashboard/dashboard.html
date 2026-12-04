@@ -33,75 +33,86 @@
 
     @if (pending()) {
       <output class="sr">Cargando el día</output>
-      <div class="card flat pulse" aria-hidden="true">
-        @for (i of skeletonPulse; track i) {
-          <div class="pz">
-            <span class="skel line sm w-100"></span>
-            <span class="skel sk-value w-80"></span>
+      <div class="card glance" aria-hidden="true">
+        <div class="today-lead">
+          <span class="skel sk-ring"></span>
+          <div class="today-lead-text">
             <span class="skel line sm w-120"></span>
+            <span class="skel line sm w-100"></span>
+          </div>
+        </div>
+        @for (i of skeletonPulse; track i) {
+          <div class="fig">
+            <span class="skel line sm w-80"></span>
+            <span class="skel sk-value w-60"></span>
+            <span class="skel line sm w-100"></span>
           </div>
         }
       </div>
-      <div class="grid" aria-hidden="true">
-        <div class="card flat s7">
-          <div class="card-h">
-            <span class="skel line w-160"></span>
-            <span class="skel pill w-200"></span>
-          </div>
-          <span class="skel line sm w-160"></span>
-          <div class="mv">
-            @for (i of skeletonRows; track i) {
-              <div class="mv-row">
-                <div class="mv-main">
-                  <span class="skel line w-160"></span>
-                  <span class="skel line sm w-120"></span>
+      <div class="cols" aria-hidden="true">
+        <div class="col">
+          <div class="card o1">
+            <div class="card-h">
+              <span class="skel line w-160"></span>
+              <span class="skel pill w-200"></span>
+            </div>
+            <span class="skel line sm w-160"></span>
+            <div class="mv">
+              @for (i of skeletonRows; track i) {
+                <div class="mv-row">
+                  <span class="skel sk-face"></span>
+                  <div class="mv-main">
+                    <span class="skel line w-160"></span>
+                    <span class="skel line sm w-120"></span>
+                  </div>
+                  <span class="skel line sm w-60"></span>
+                  <span class="skel line sm w-60"></span>
+                  <span class="skel pill w-120"></span>
                 </div>
-                <span class="skel line sm w-120"></span>
-                <span class="skel line sm w-60"></span>
-                <span class="skel pill w-120"></span>
+              }
+            </div>
+          </div>
+          <div class="card o5">
+            <div class="card-h">
+              <span class="skel line w-200"></span>
+            </div>
+            @for (i of skeletonHeat; track i) {
+              <span class="skel sk-heat"></span>
+            }
+          </div>
+        </div>
+        <div class="col">
+          <div class="card o2">
+            <div class="card-h">
+              <span class="skel line w-100"></span>
+            </div>
+            @for (i of skeletonTodo; track i) {
+              <div class="todo-sk">
+                <span class="skel line w-200"></span>
+                <span class="skel line sm w-160"></span>
               </div>
             }
           </div>
-        </div>
-        <div class="card flat s5">
-          <div class="card-h">
-            <span class="skel line w-120"></span>
-            <span class="skel line sm w-60"></span>
+          <div class="card o3">
+            <div class="card-h">
+              <span class="skel line w-120"></span>
+              <span class="skel line sm w-60"></span>
+            </div>
+            <div class="tiles">
+              @for (i of skeletonTiles; track i) {
+                <span class="skel sk-tile"></span>
+              }
+            </div>
           </div>
-          <div class="tiles">
-            @for (i of skeletonTiles; track i) {
-              <span class="skel sk-tile"></span>
+          <div class="card o4">
+            <div class="card-h">
+              <span class="skel line w-240"></span>
+              <span class="skel line sm w-80"></span>
+            </div>
+            @for (i of skeletonRows; track i) {
+              <span class="skel line w-full"></span>
             }
           </div>
-        </div>
-        <div class="card flat s12">
-          <div class="card-h">
-            <span class="skel line w-200"></span>
-          </div>
-          @for (i of skeletonHeat; track i) {
-            <span class="skel sk-heat"></span>
-          }
-        </div>
-        <div class="card flat s7">
-          <div class="card-h">
-            <span class="skel line w-240"></span>
-            <span class="skel line sm w-80"></span>
-          </div>
-          <span class="skel sk-bar"></span>
-          @for (i of skeletonRows; track i) {
-            <span class="skel line w-full"></span>
-          }
-        </div>
-        <div class="card flat s5">
-          <div class="card-h">
-            <span class="skel line w-100"></span>
-          </div>
-          @for (i of skeletonTodo; track i) {
-            <div class="todo-sk">
-              <span class="skel line w-200"></span>
-              <span class="skel line sm w-160"></span>
-            </div>
-          }
         </div>
       </div>
     } @else if (error()) {
@@ -115,209 +126,299 @@
         <span>Aquí verás las llegadas y salidas del día, el estado de cada unidad y cómo se llenan las próximas dos semanas en cuanto tengas reservas.</span>
       </div>
     } @else {
-      <section class="card flat cardin pulse d1" aria-label="Resumen de hoy">
-        @for (pz of pulse(); track pz.label) {
-          <div class="pz" [class.lead]="pz.lead">
+      <section class="card cardin glance d1" aria-label="Resumen de hoy">
+        @if (lead(); as ld) {
+          <div class="today-lead">
+            <app-occupancy-ring [value]="ld.meter ?? 0" />
+            <div class="today-lead-text">
+              <span class="k-label">{{ ld.label }}</span>
+              <span class="sr">{{ ld.value }}</span>
+              <span class="fig-s">{{ ld.sub }}</span>
+            </div>
+          </div>
+        }
+        @for (pz of figures(); track pz.label) {
+          <div class="fig">
             <span class="k-label">{{ pz.label }}</span>
-            <b class="pz-v">{{ pz.value }}</b>
-            <span class="pz-s">{{ pz.sub }}</span>
-            @if (pz.meter !== null) {
-              <span class="usage-track pz-m" aria-hidden="true"><span class="usage-fill" [style.transform]="'scaleX(' + pz.meter / 100 + ')'"></span></span>
+            <b class="fig-v">{{ pz.value }}</b>
+            @if (pz.progress !== null) {
+              <span class="bar" aria-hidden="true"><span class="bar-fill" [style.transform]="'scaleX(' + pz.progress + ')'"></span></span>
             }
+            <span class="fig-s">{{ pz.sub }}</span>
           </div>
         }
       </section>
 
-      <div class="grid">
-        <section class="card flat cardin s7 d2">
-          <div class="card-h">
-            <h2 class="card-t">El día en recepción</h2>
-            <fieldset class="chips mvtabs">
-              <legend class="sr">Mostrar</legend>
-              @for (tb of tabs(); track tb.id) {
-                <button type="button" class="chip" [class.on]="tab() === tb.id" [attr.aria-pressed]="tab() === tb.id" (click)="pickTab(tb.id)">
-                  {{ tb.label }}<b>{{ tb.n }}</b>
-                </button>
-              }
-            </fieldset>
-          </div>
-          @for (g of moveGroups(); track g.kind) {
-            <section class="mv-group" [attr.aria-labelledby]="'mv-' + g.kind">
-              <div class="mv-h">
-                <h3 class="mv-t" [id]="'mv-' + g.kind">{{ g.title }}</h3>
-                <span class="muted">{{ g.when }}</span>
-                <b class="mv-n">{{ g.total }}</b>
+      <div class="cols">
+        <div class="col">
+          <section class="card cardin o1 d2">
+            <div class="card-h">
+              <h2 class="card-t">El día en recepción</h2>
+              <fieldset class="chips mvtabs">
+                <legend class="sr">Mostrar</legend>
+                @for (tb of tabs(); track tb.id) {
+                  <button type="button" class="chip" [class.on]="tab() === tb.id" [attr.aria-pressed]="tab() === tb.id" (click)="pickTab(tb.id)">
+                    {{ tb.label }}<b>{{ tb.n }}</b>
+                  </button>
+                }
+              </fieldset>
+            </div>
+            @if (desk().total) {
+              <div class="desk">
+                <span class="desk-t"><b>{{ desk().done }} de {{ desk().total }}</b> registrados hoy</span>
+                <span class="bar" aria-hidden="true"><span class="bar-fill" [style.transform]="'scaleX(' + desk().share + ')'"></span></span>
               </div>
-              <ul class="mv">
-                @for (mv of g.rows; track mv.id) {
-                  <li class="mv-row" [class.done]="mv.done">
-                    <div class="mv-main">
-                      <div class="mv-name">
-                        @if (mv.guestId) {
-                          <button type="button" class="mv-who" (click)="openGuest(mv.guestId)">{{ mv.guest }}</button>
+            }
+            @for (g of moveGroups(); track g.kind) {
+              <section class="mv-group" [attr.aria-labelledby]="'mv-' + g.kind">
+                <div class="mv-h">
+                  <h3 class="mv-t" [id]="'mv-' + g.kind">{{ g.title }}</h3>
+                  <span class="muted">{{ g.when }}</span>
+                  <b class="mv-n">{{ g.total }}</b>
+                </div>
+                <ul class="mv">
+                  @for (mv of g.rows; track mv.id) {
+                    <li class="mv-row" [class.done]="mv.done" [class.next]="mv.id === nextMove()" [class.more]="$index >= g.cut">
+                      <span class="mv-face">
+                        @if (mv.done) {
+                          <span class="mv-ok" aria-hidden="true"><ng-icon name="bootstrapCheckLg" size="16px" /></span>
                         } @else {
-                          <b class="mv-who">{{ mv.guest }}</b>
+                          <app-ui-avatar [name]="mv.guest" />
                         }
-                        @if (mv.back) {
-                          <span class="mv-back">{{ mv.back }}</span>
+                      </span>
+                      <div class="mv-main">
+                        <div class="mv-name">
+                          @if (mv.guestId) {
+                            <button type="button" class="mv-who" (click)="openGuest(mv.guestId)">{{ mv.guest }}</button>
+                          } @else {
+                            <b class="mv-who">{{ mv.guest }}</b>
+                          }
+                          @if (mv.back) {
+                            <span class="mv-back"><ng-icon name="bootstrapArrowRepeat" size="12px" aria-hidden="true" />{{ mv.back }}</span>
+                          }
+                        </div>
+                        <span class="mv-place" [title]="mv.place">{{ mv.place }}</span>
+                      </div>
+                      <span class="mv-stay" [title]="mv.stay">
+                        <span class="sr">{{ mv.stay }}</span>
+                        <span class="mv-stat" aria-hidden="true"><ng-icon name="bootstrapMoon" size="13px" />{{ mv.nights }}</span>
+                        <span class="mv-stat" aria-hidden="true"><ng-icon name="bootstrapPeople" size="14px" />{{ mv.pax }}</span>
+                      </span>
+                      <span class="ch {{ mv.channel }}">{{ mv.channelName }}</span>
+                      <div class="mv-act">
+                        @if (mv.done) {
+                          <span class="st">{{ mv.kind === 'arr' ? 'Check-in hecho' : 'Check-out hecho' }}</span>
+                        } @else {
+                          <app-ui-button variant="secondary" size="sm" [disabled]="busy().has(mv.id)" (click)="act(mv)">
+                            {{ mv.kind === 'arr' ? 'Hacer check-in' : 'Hacer check-out' }}
+                          </app-ui-button>
                         }
                       </div>
-                      <span class="mv-place">{{ mv.place }}</span>
-                    </div>
-                    <span class="mv-stay">{{ mv.stay }}</span>
-                    <span class="ch {{ mv.channel }}">{{ mv.channelName }}</span>
-                    <div class="mv-act">
-                      @if (mv.done) {
-                        <span class="st">{{ mv.kind === 'arr' ? 'Check-in hecho' : 'Check-out hecho' }}</span>
-                      } @else {
-                        <app-ui-button variant="secondary" size="sm" [disabled]="busy().has(mv.id)" (click)="act(mv)">
-                          {{ mv.kind === 'arr' ? 'Hacer check-in' : 'Hacer check-out' }}
-                        </app-ui-button>
+                    </li>
+                  }
+                </ul>
+                @if (g.extra > 0 || g.done) {
+                  <div class="mv-more">
+                    @if (g.extra > 0) {
+                      <button #moreBtn type="button" class="linkbtn" [attr.aria-expanded]="g.expanded" (click)="toggle(g, g.kind, moreBtn)">
+                        {{ g.expanded ? 'Ver menos' : 'Ver ' + g.extra + ' más' }}
+                      </button>
+                    }
+                    @if (g.done) {
+                      <button #doneBtn type="button" class="linkbtn" [attr.aria-expanded]="g.doneOpen" (click)="toggle(g, g.kind + '-done', doneBtn)">
+                        {{ g.doneOpen ? 'Ocultar registradas' : 'Ver ' + g.done + (g.done === 1 ? ' registrada' : ' registradas') }}
+                      </button>
+                    }
+                  </div>
+                }
+              </section>
+            } @empty {
+              <p class="muted empty-line">{{ noMovesMsg() }}</p>
+            }
+          </section>
+          <section class="card cardin o5 d6">
+            <div class="card-h top">
+              <h2 class="card-t">Las próximas dos semanas</h2>
+              <div class="heat-scale" aria-hidden="true">
+                0 %<i class="hs l0"></i><i class="hs l1"></i><i class="hs l2"></i><i class="hs l3"></i><i class="hs l4"></i><i class="hs l5"></i>100 %
+              </div>
+            </div>
+            <dl class="heat-stats">
+              @for (hs of heatStats(); track hs.label) {
+                <div class="hstat">
+                  <dt class="k-label">{{ hs.label }}</dt>
+                  <dd>
+                    <b class="hstat-v">{{ hs.value }}</b>
+                    <span class="fig-s">{{ hs.sub }}</span>
+                  </dd>
+                </div>
+              }
+            </dl>
+            <div class="heat-wrap" tabindex="0" role="region" aria-label="Ocupación por noche, con las cifras de cada propiedad">
+              <table class="heat" (mouseleave)="heatCol.set(null)">
+                <caption class="sr">Ocupación por noche en las próximas dos semanas</caption>
+                <thead>
+                  <tr class="hm-row">
+                    <th class="hm-l" scope="col">Noche</th>
+                    @for (d of days; track $index) {
+                      <th class="hm-h" [class.we]="d.weekend" [class.today]="d.today" [class.hot]="heatCol() === $index" scope="col">{{ d.dow }}<b>{{ d.dn }}</b></th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (hr of heat(); track hr.label) {
+                    <tr class="hm-row" [class.total]="hr.total">
+                      <th class="hm-l" scope="row" [title]="hr.label"><span class="hm-name">{{ hr.label }}</span></th>
+                      @for (c of hr.cells; track $index) {
+                        <td class="hm-c l{{ c.level }}" [title]="c.tip" (mouseenter)="heatCol.set($index)">
+                          @if (c.value) {
+                            <span class="hm-v">{{ c.value }}</span>
+                          } @else {
+                            <span class="sr">0</span>
+                          }
+                        </td>
                       }
+                    </tr>
+                    @if (hr.total) {
+                      <tr class="hm-gap" aria-hidden="true"><td [attr.colspan]="hr.cells.length + 1"></td></tr>
+                    }
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+        <div class="col">
+          <section class="card cardin o2 d3">
+            <div class="card-h">
+              <h2 class="card-t">Pendientes</h2>
+              @if (todo().length) {
+                <span class="muted count">{{ todo().length }}</span>
+              }
+            </div>
+            @if (todo().length) {
+              <ul class="todo">
+                @for (td of todo(); track td.title) {
+                  <li [class.warn]="td.tone === 'warn'" [class.info]="td.tone === 'info'">
+                    <span class="td-ic" aria-hidden="true">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="td.icon"></path></svg>
+                    </span>
+                    <div class="td-body" [title]="td.hint">
+                      <b>{{ td.title }}</b>
+                      <span class="td-sub">
+                        @if (td.people.length) {
+                          <span class="faces" aria-hidden="true">
+                            @for (p of td.people.slice(0, facesShown); track $index) {
+                              <app-ui-avatar [name]="p" size="sm" />
+                            }
+                            @if (td.people.length > facesShown) {
+                              <span class="faces-more">+{{ td.people.length - facesShown }}</span>
+                            }
+                          </span>
+                          <span class="sr">{{ td.hint }}.</span>
+                        }
+                        <span class="arr-meta">{{ td.sub }}</span>
+                      </span>
                     </div>
+                    @if (td.action) {
+                      <app-ui-button variant="ghost" size="sm" (click)="runTodo(td)">{{ td.actionLabel }}</app-ui-button>
+                    }
                   </li>
                 }
               </ul>
-              @if (g.extra > 0) {
-                <button type="button" class="linkbtn" [attr.aria-expanded]="g.expanded" (click)="toggle(g.kind)">
-                  {{ g.expanded ? 'Ver menos' : 'Ver ' + g.extra + ' más' }}
-                </button>
-              }
-              @if (g.done) {
-                <button type="button" class="linkbtn" [attr.aria-expanded]="g.doneOpen" (click)="toggle(g.kind + '-done')">
-                  {{ g.doneOpen ? 'Ocultar registradas' : 'Ver ' + g.done + (g.done === 1 ? ' registrada' : ' registradas') }}
-                </button>
-              }
-            </section>
-          } @empty {
-            <p class="muted empty-line">{{ noMovesMsg() }}</p>
-          }
-        </section>
-
-        <section class="card flat cardin s5 d3">
-          <div class="card-h">
-            <h2 class="card-t">Unidades ahora</h2>
-            <span class="muted count">{{ unitsCount() }}</span>
-          </div>
-          @for (ug of groups(); track ug.id) {
-            <div class="ug">
-              @if (multi()) {
-                <h3 class="ug-t">{{ ug.name }}</h3>
-              }
-              <div class="tiles">
-                @for (t of ug.tiles; track $index) {
-                  <button type="button" class="tile {{ t.kind }}" [title]="t.tip" [attr.aria-label]="t.tip" [disabled]="!t.bookingId" (click)="openTile(t)">
-                    <b>{{ t.label }}</b><span>{{ t.state }}</span>
-                  </button>
-                }
-              </div>
-            </div>
-          }
-          <div class="tile-key">
-            @for (tk of tileKey(); track tk.kind) {
-              <span><i class="tk {{ tk.kind }}"></i>{{ tk.label }} <b>{{ tk.n }}</b></span>
+            } @else {
+              <p class="muted empty-line">Todo al día. No hay nada pendiente en {{ scopeLong() }}.</p>
             }
-          </div>
-        </section>
-
-        <section class="card flat cardin s12 d4">
-          <div class="card-h top">
-            <div class="heat-head">
-              <h2 class="card-t">Las próximas dos semanas</h2>
-              <p class="muted heat-note">{{ heatNote() }}</p>
+          </section>
+          <section class="card cardin o3 d4">
+            <div class="card-h">
+              <h2 class="card-t">Unidades ahora</h2>
+              <span class="muted count">{{ unitsCount() }}</span>
             </div>
-            <div class="heat-scale" aria-hidden="true">
-              0 %<i class="hs l0"></i><i class="hs l1"></i><i class="hs l2"></i><i class="hs l3"></i><i class="hs l4"></i><i class="hs l5"></i>100 %
+            <div class="unit-mix" aria-hidden="true">
+              @for (tk of tileKey(); track tk.kind) {
+                @if (tk.n) {
+                  <span class="unit-seg {{ tk.kind }}" [class.dim]="tileLit() && tileLit() !== tk.kind" [style.flex-grow]="tk.n"></span>
+                }
+              }
             </div>
-          </div>
-          <div class="heat-wrap">
-            <table class="heat">
-              <caption class="sr">Ocupación por noche en las próximas dos semanas</caption>
-              <thead>
-                <tr class="hm-row">
-                  <th class="hm-l" scope="col">Noche</th>
-                  @for (d of days; track $index) {
-                    <th class="hm-h" [class.we]="d.weekend" [class.today]="d.today" scope="col">{{ d.dow }}<b>{{ d.dn }}</b></th>
+            <fieldset class="tile-key">
+              <legend class="sr">Resaltar unidades por estado</legend>
+              @for (tk of tileKey(); track tk.kind) {
+                <button
+                  type="button"
+                  class="tk-btn"
+                  [class.on]="tileFilter() === tk.kind"
+                  [attr.aria-pressed]="tileFilter() === tk.kind"
+                  [disabled]="!tk.n"
+                  (click)="pickTileKind(tk.kind)"
+                  (mouseenter)="tilePreview.set(tk.kind)"
+                  (mouseleave)="tilePreview.set(null)"
+                  (focus)="tilePreview.set(tk.kind)"
+                  (blur)="tilePreview.set(null)"
+                >
+                  <ng-icon class="tki {{ tk.kind }}" [name]="tileIcons[tk.kind]" size="13px" aria-hidden="true" />{{ tk.label }} <b>{{ tk.n }}</b>
+                </button>
+              }
+            </fieldset>
+            <div #unitsBody class="units-body" [class.folded]="unitsFolded()">
+              @for (ug of shownGroups(); track ug.id) {
+                <div class="ug">
+                  @if (multi()) {
+                    <h3 class="ug-t">{{ ug.name }}</h3>
                   }
-                </tr>
-              </thead>
-              <tbody>
-                @for (hr of heat(); track hr.label) {
-                  <tr class="hm-row" [class.total]="hr.total">
-                    <th class="hm-l" scope="row" [title]="hr.label"><span class="hm-name">{{ hr.label }}</span></th>
-                    @for (c of hr.cells; track $index) {
-                      <td class="hm-c l{{ c.level }}" [title]="c.tip">
-                        @if (c.value) {
-                          {{ c.value }}
-                        } @else {
-                          <span class="sr">0</span>
-                        }
-                      </td>
+                  <div class="tiles" [class.lit]="tileLit()">
+                    @for (t of ug.tiles; track $index) {
+                      <button
+                        type="button"
+                        class="tile {{ t.kind }}"
+                        [class.match]="tileLit() === t.kind"
+                        [title]="t.tip"
+                        [attr.aria-label]="t.tip"
+                        [disabled]="!t.bookingId"
+                        (click)="openTile(t)"
+                      >
+                        <ng-icon class="tile-ic" [name]="tileIcons[t.kind]" size="14px" aria-hidden="true" /><b>{{ t.label }}</b>
+                      </button>
                     }
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section class="card flat cardin s7 d5">
-          <div class="card-h">
-            <h2 class="card-t">De dónde vienen las reservas en {{ monthName }}</h2>
-            <span class="muted count">{{ mix().count }} {{ mix().count === 1 ? 'reserva' : 'reservas' }}</span>
-          </div>
-          @if (mix().segments.length) {
+                  </div>
+                </div>
+              }
+            </div>
+            @if (unitsFoldable()) {
+              <button #unitsBtn type="button" class="linkbtn" [attr.aria-expanded]="unitsOpen()" (click)="toggleUnits(unitsBtn, unitsBody)">
+                {{ unitsOpen() ? 'Ver menos' : 'Ver las ' + tileTotal() + ' unidades' }}
+              </button>
+            }
+          </section>
+          <section class="card cardin o4 d5">
+            <div class="card-h">
+              <h2 class="card-t">De dónde vienen las reservas en {{ monthName }}</h2>
+              <span class="muted count">{{ mix().count }} {{ mix().count === 1 ? 'reserva' : 'reservas' }}</span>
+            </div>
             <p class="sr">{{ mix().aria }}</p>
-            <div class="chbar" aria-hidden="true">
-              @for (sg of mix().segments; track sg.channel) {
-                <span class="chseg {{ sg.channel }}" [style.flex-grow]="sg.flex">{{ sg.label }}</span>
-              }
-            </div>
-          }
-          <div class="chrows" [class.m]="isAdmin()">
-            <div class="chrow head">
-              <span>Canal</span>
-              @for (h of mix().head; track h) {
-                <span class="num">{{ h }}</span>
-              }
-            </div>
-            @for (cr of mix().rows; track cr.channel) {
-              <div class="chrow">
-                <span class="ch-n ch {{ cr.channel }}">{{ cr.name }}</span>
-                @for (cc of cr.cells; track $index) {
-                  <span class="num">{{ cc }}</span>
+            <div class="chrows" [class.m]="isAdmin()">
+              <div class="chrow head">
+                <span>Canal</span>
+                @for (h of mix().head; track h) {
+                  <span class="num">{{ h }}</span>
                 }
               </div>
-            }
-          </div>
-          <p class="save muted">{{ mix().save }}</p>
-        </section>
-
-        <section class="card flat cardin s5 d6">
-          <div class="card-h">
-            <h2 class="card-t">Pendientes</h2>
-            @if (todo().length) {
-              <span class="muted count">{{ todo().length }}</span>
-            }
-          </div>
-          @if (todo().length) {
-            <ul class="todo">
-              @for (td of todo(); track td.title) {
-                <li [class.warn]="td.tone === 'warn'" [class.info]="td.tone === 'info'">
-                  <span class="td-ic" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="td.icon"></path></svg>
+              @for (cr of mix().rows; track cr.channel) {
+                <div class="chrow">
+                  <span class="ch-cell">
+                    <span class="ch-n ch {{ cr.channel }}">{{ cr.name }}</span>
+                    <span class="share" aria-hidden="true"><span class="share-fill {{ cr.channel }}" [style.transform]="'scaleX(' + cr.share + ')'"></span></span>
                   </span>
-                  <div class="td-body"><b>{{ td.title }}</b><span class="arr-meta">{{ td.sub }}</span></div>
-                  @if (td.action) {
-                    <app-ui-button variant="ghost" size="sm" (click)="runTodo(td)">{{ td.actionLabel }}</app-ui-button>
+                  @for (cc of cr.cells; track $index) {
+                    <span class="num">{{ cc }}</span>
                   }
-                </li>
+                </div>
               }
-            </ul>
-          } @else {
-            <p class="muted empty-line">Todo al día. No hay nada pendiente en {{ scopeLong() }}.</p>
-          }
-        </section>
+            </div>
+            <p class="save muted">{{ mix().save }}</p>
+          </section>
+        </div>
       </div>
     }
   </div>

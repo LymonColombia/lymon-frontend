@@ -9,7 +9,7 @@ import {
   channelMix,
   heatDays,
   heatLevel,
-  heatNote,
+  heatStats,
   heatRows,
   homeChannel,
   homeTitle,
@@ -163,7 +163,7 @@ describe('dashboard utils', () => {
     const moves = buildMoves(list, props, new Map());
 
     const closed = moveGroup(moves, 'arr', new Set());
-    expect(closed).toMatchObject({ title: 'Llegadas', when: 'desde las 3:00 p. m.', total: count, extra: 1, expanded: false, done: 1, doneOpen: false });
+    expect(closed).toMatchObject({ title: 'Llegadas', when: 'desde las 3:00 p. m.', total: count, extra: 1, cut: MOVES_VISIBLE, pending: MOVES_VISIBLE, expanded: false, done: 1, doneOpen: false });
     expect(closed.rows).toHaveLength(MOVES_VISIBLE);
     expect(closed.rows.some((m) => m.done)).toBe(false);
 
@@ -186,7 +186,11 @@ describe('dashboard utils', () => {
     const days = heatDays(TODAY);
     expect(days[0]).toMatchObject({ dow: 'lun', dn: 16, today: true });
     expect(days[4].weekend).toBe(true);
-    expect(heatNote(rows[0], days, TODAY)).toContain('Esta noche vas al 50 %.');
+    expect(heatStats(rows[0], days, TODAY)).toEqual([
+      { label: 'Esta noche', value: '50 %', sub: 'de ocupación' },
+      { label: 'La noche más floja', value: '0 %', sub: 'mié 18 nov' },
+      { label: 'Viernes y sábado', value: '0 %', sub: 'en promedio' },
+    ]);
   });
 
   it('splits this month by channel, with money only for admins', () => {
@@ -216,7 +220,7 @@ describe('dashboard utils', () => {
     const month = monthBookings([booking({ id: 'm', channel: 'mn', total: 500_000 })], TODAY);
     const mix = channelMix(month, 'noviembre', true);
     expect(mix.rows.find((r) => r.channel === 'mn')?.cells).toEqual(['1 (100 %)', '$ 500.000', 'Sin comisión']);
-    expect(mix.segments).toEqual([{ channel: 'mn', flex: 1, label: 'Manual' }]);
+    expect(mix.rows.find((r) => r.channel === 'mn')?.share).toBe(1);
     expect(channelMix([], 'noviembre', true).rows.some((r) => r.channel === 'mn')).toBe(false);
   });
 
@@ -239,9 +243,10 @@ describe('dashboard utils', () => {
       '1 salida por registrar',
       '1 unidad por preparar hoy',
       '4 turnos sin cubrir esta semana',
-      'Vuelve hoy: Ana',
+      '1 huésped vuelve hoy',
     ]);
-    expect(items[1].sub).toBe('Check-out hasta la 1:00 p. m.: Hab. 102');
+    expect(items[0]).toMatchObject({ sub: 'Desde las 3:00 p. m.', people: ['Ana'], hint: 'Ana' });
+    expect(items[1]).toMatchObject({ sub: 'Hasta la 1:00 p. m.', hint: 'Hab. 102' });
     expect(items[2].sub).toBe('Limpieza antes de las 3:00 p. m.');
     expect(items[3].sub).toBe('Casa Laureles: 4');
     expect(items[4]).toMatchObject({ action: 'guest', target: 'g1', actionLabel: 'Ver perfil' });
@@ -259,7 +264,7 @@ describe('dashboard utils', () => {
       unitName: () => 'Unidad',
       shiftGaps: null,
     });
-    expect(items.at(-1)).toMatchObject({ title: 'Vuelven hoy: Ana y Luis', action: 'arr', actionLabel: 'Ver llegadas', target: undefined });
+    expect(items.at(-1)).toMatchObject({ title: '2 huéspedes vuelven hoy', hint: 'Ana y Luis', action: 'arr', actionLabel: 'Ver llegadas', target: undefined });
   });
 
   it('shows money in the strip for admins and units to prepare for staff', () => {

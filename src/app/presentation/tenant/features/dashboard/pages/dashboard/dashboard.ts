@@ -1,13 +1,30 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
+  Injector,
   OnInit,
   signal,
+  untracked,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Params, Router } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  bootstrapArrowLeftRight,
+  bootstrapArrowRepeat,
+  bootstrapBoxArrowInRight,
+  bootstrapBoxArrowRight,
+  bootstrapCheckLg,
+  bootstrapCircle,
+  bootstrapMoon,
+  bootstrapPeople,
+  bootstrapPersonFill,
+  bootstrapStars,
+} from '@ng-icons/bootstrap-icons';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, distinctUntilChanged, forkJoin, map, Observable, of, switchMap } from 'rxjs';
 
@@ -23,6 +40,7 @@ import { GetStaffUseCase } from '@/domain/tenant/staff/use-cases/get-staff.use-c
 import { StaffMember } from '@/domain/tenant/staff/staff.model';
 import { GetShiftsUseCase } from '@/domain/tenant/shift/use-cases/get-shifts.use-case';
 import { UserSessionService } from '@/infrastructure/tenant/services/user-session.service';
+import { UiAvatarComponent } from '@/presentation/shared/ui/ui-avatar/ui-avatar';
 import { UiButtonComponent } from '@/presentation/shared/ui/ui-button/ui-button';
 import { PropertyScopeService } from '@/presentation/tenant/services/property-scope.service';
 import { ToastService } from '@/presentation/tenant/services/toast.service';
@@ -41,6 +59,7 @@ import {
   HomeTab,
   MONTHS_LONG,
   Move,
+  MoveGroup,
   MoveKind,
   TILE_STATES,
   TileKind,
@@ -50,7 +69,7 @@ import {
   capitalize,
   channelMix,
   heatDays,
-  heatNote,
+  heatStats,
   heatRows,
   homeTitle,
   monthBookings,
@@ -64,13 +83,32 @@ import {
   todoItems,
   unitGroups,
 } from './dashboard.utils';
+import { holdInPlace, keepAt, slide } from './dashboard.motion';
+import { OccupancyRingComponent } from './components/occupancy-ring/occupancy-ring';
 
 const RESERVATIONS_LIMIT = 10000;
 const TILE_KEY_ORDER: readonly TileKind[] = ['occ', 'arr', 'dep', 'swap', 'clean', 'free'];
-const SHIFTS_PER_WEEK = 7 * SLOTS.length;
+const WEEK_DAYS = 7;
+const SHIFTS_PER_WEEK = WEEK_DAYS * SLOTS.length;
 const MOVE_KINDS: readonly MoveKind[] = ['dep', 'arr'];
+/** Front-desk parts that can be opened: past the cut (`arr`) or with the registered ones shown (`arr-done`). */
+const OPEN_KEYS: ReadonlySet<string> = new Set(MOVE_KINDS.flatMap((k) => [k, `${k}-done`]));
+const UNITS_ALL = 'todas';
+/** Each unit state has a mark, shared by the tiles and the legend, so the state reads without its word. */
+const TILE_ICONS: Record<TileKind, string> = {
+  occ: 'bootstrapPersonFill',
+  arr: 'bootstrapBoxArrowInRight',
+  dep: 'bootstrapBoxArrowRight',
+  swap: 'bootstrapArrowLeftRight',
+  clean: 'bootstrapStars',
+  free: 'bootstrapCircle',
+};
+/** Past this many units the card folds to a few rows and offers the rest. */
+const UNITS_FOLD_MIN = 12;
+/** Faces drawn in a pending item before "+N". */
+const FACES_SHOWN = 4;
 /** Placeholder counts, in the shape of each card. */
-const SKELETON_PULSE = 5;
+const SKELETON_PULSE = 4;
 const SKELETON_ROWS = 4;
 const SKELETON_TILES = 8;
 const SKELETON_HEAT = 3;
@@ -88,7 +126,21 @@ interface ShiftGap {
  */
 @Component({
   selector: 'app-dashboard',
-  imports: [UiButtonComponent],
+  imports: [NgIcon, OccupancyRingComponent, UiAvatarComponent, UiButtonComponent],
+  providers: [
+    provideIcons({
+      bootstrapArrowLeftRight,
+      bootstrapArrowRepeat,
+      bootstrapBoxArrowInRight,
+      bootstrapBoxArrowRight,
+      bootstrapCheckLg,
+      bootstrapCircle,
+      bootstrapMoon,
+      bootstrapPeople,
+      bootstrapPersonFill,
+      bootstrapStars,
+    }),
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard.html',
   styleUrls: ['../../../../styles/skeleton.css', './dashboard.css'],
@@ -105,7 +157,9 @@ export class DashboardComponent implements OnInit {
   private readonly scope = inject(PropertyScopeService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   protected readonly today = todayNumber();
   protected readonly title = homeTitle(this.today);
@@ -119,8 +173,20 @@ export class DashboardComponent implements OnInit {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly tab = signal<HomeTab>('all');
+  /** A part of the page is opening or folding; clicks wait for it to finish. */
+  private sliding = false;
   /** Front-desk groups opened past their cut (`arr`, `dep`) or with the registered ones shown (`arr-done`). */
   private readonly open = signal<ReadonlySet<string>>(new Set());
+  /** Moves registered on this screen: they stay in place, marked done, instead of folding away. */
+  private readonly justDone = signal<ReadonlySet<string>>(new Set());
+  /** The unit state picked in the legend, which keeps only its tiles lit; hover previews another. */
+  protected readonly tileIcons = TILE_ICONS;
+  protected readonly facesShown = FACES_SHOWN;
+  protected readonly tileFilter = signal<TileKind | null>(null);
+  protected readonly tilePreview = signal<TileKind | null>(null);
+  protected readonly tileLit = computed(() => this.tilePreview() ?? this.tileFilter());
+  /** Night under the pointer in the heat map, to light its column header. */
+  protected readonly heatCol = signal<number | null>(null);
   /** Check-ins and check-outs on their way to the server. */
   protected readonly busy = signal<ReadonlySet<string>>(new Set());
 
@@ -199,6 +265,18 @@ export class DashboardComponent implements OnInit {
   private readonly snap = computed(() => snapshot(this.shown(), this.bookings()));
   protected readonly groups = computed(() => unitGroups(this.shown(), this.bookings()));
   private readonly counts = computed(() => tileCounts(this.groups()));
+  /** With a state picked in the legend, only its units, and only the properties that have one. */
+  protected readonly shownGroups = computed(() => {
+    const kind = this.tileFilter();
+    const groups = this.groups();
+    if (!kind) return groups;
+    return groups.map((g) => ({ ...g, tiles: g.tiles.filter((t) => t.kind === kind) })).filter((g) => g.tiles.length);
+  });
+  protected readonly tileTotal = computed(() => this.groups().reduce((n, g) => n + g.tiles.length, 0));
+  protected readonly unitsOpen = signal(false);
+  /** A filter already makes the list short, so it never folds. */
+  protected readonly unitsFoldable = computed(() => !this.tileFilter() && this.tileTotal() > UNITS_FOLD_MIN);
+  protected readonly unitsFolded = computed(() => this.unitsFoldable() && !this.unitsOpen());
   protected readonly unitsCount = computed(() => plural(this.snap().units, 'unidad', 'unidades'));
 
   protected readonly tileKey = computed(() => {
@@ -217,9 +295,20 @@ export class DashboardComponent implements OnInit {
     const tab = this.tab();
     const moves = this.allMoves();
     const open = this.open();
+    const keep = this.justDone();
     return MOVE_KINDS.filter((k) => tab === 'all' || tab === k)
-      .map((k) => moveGroup(moves, k, open))
+      .map((k) => moveGroup(moves, k, open, keep))
       .filter((g) => g.total > 0);
+  });
+
+  /** The move to handle next (departures come first, they have the earlier deadline), lit in the list. */
+  protected readonly nextMove = computed(() => this.allMoves().find((m) => !m.done)?.id ?? null);
+
+  /** How much of the day's front desk is done: `6 de 16`. */
+  protected readonly desk = computed(() => {
+    const moves = this.allMoves();
+    const done = moves.filter((m) => m.done).length;
+    return { done, total: moves.length, share: moves.length ? done / moves.length : 0 };
   });
 
   protected readonly tabs = computed(() => {
@@ -238,10 +327,13 @@ export class DashboardComponent implements OnInit {
 
   protected readonly days = heatDays(this.today);
   protected readonly heat = computed(() => heatRows(this.shown(), this.bookings(), this.today));
-  protected readonly heatNote = computed(() => heatNote(this.heat()[0], this.days, this.today));
+  protected readonly heatStats = computed(() => heatStats(this.heat()[0], this.days, this.today));
 
   private readonly month = computed(() => monthBookings(this.bookings(), this.today));
   protected readonly mix = computed(() => channelMix(this.month(), this.monthName, this.isAdmin()));
+
+  protected readonly lead = computed(() => this.pulse().find((p) => p.lead) ?? null);
+  protected readonly figures = computed(() => this.pulse().filter((p) => !p.lead));
 
   protected readonly pulse = computed(() => {
     const counts = this.counts();
@@ -261,8 +353,25 @@ export class DashboardComponent implements OnInit {
     });
   });
 
+  /** What the person picked on the page, as URL params; defaults are left out so a clean page has a clean URL. */
+  private readonly queryParams = computed<Params>(() => ({
+    ver: this.tab() === 'all' ? null : this.tab(),
+    estado: this.tileFilter(),
+    abierto: this.open().size ? [...this.open()].join(',') : null,
+    unidades: this.unitsOpen() ? UNITS_ALL : null,
+  }));
+
   constructor() {
     this.scope.load();
+    this.readUrl(this.route.snapshot.queryParamMap.get.bind(this.route.snapshot.queryParamMap));
+
+    // The tab, the legend filter and what is unfolded live in the URL: reload and shared links keep them.
+    effect(() => {
+      const queryParams = this.queryParams();
+      untracked(() => {
+        void this.router.navigate([], { relativeTo: this.route, queryParams, replaceUrl: true });
+      });
+    });
 
     // Units are fetched once per property list; the header only filters them.
     toObservable(this.scope.properties)
@@ -315,12 +424,60 @@ export class DashboardComponent implements OnInit {
     this.tab.set(tab);
   }
 
+  /** Click in the legend: keep only that state's tiles lit, or clear it when picked again. */
+  protected pickTileKind(kind: TileKind): void {
+    this.tileFilter.update((k) => (k === kind ? null : kind));
+  }
+
   /** Opens or folds a part of the front desk: `arr`, `dep`, `arr-done` or `dep-done`. */
-  protected toggle(key: string): void {
+  protected toggle(group: MoveGroup, key: string, btn: HTMLElement): void {
+    if (this.sliding) return;
+    const rows = (): HTMLElement[] => [...(btn.closest('.mv-group')?.querySelectorAll<HTMLElement>('.mv-row') ?? [])];
+    // the registered ones follow the pending; the pending past the cut sit between `cut` and `pending`
+    const part = (g: MoveGroup): HTMLElement[] => (key.endsWith('-done') ? rows().slice(g.pending) : rows().slice(g.cut, g.pending));
+    const opening = !this.open().has(key);
     const next = new Set(this.open());
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
-    this.open.set(next);
+    if (opening) next.add(key);
+    else next.delete(key);
+    const apply = (): void => this.open.set(next);
+    if (opening) {
+      apply();
+      this.afterRender(() => {
+        const g = this.moveGroups().find((m) => m.kind === group.kind);
+        if (g) slide(part(g), 'open');
+      });
+    } else {
+      this.fold(btn, slide(part(group), 'close'), apply);
+    }
+  }
+
+  protected toggleUnits(btn: HTMLElement, body: HTMLElement): void {
+    if (this.sliding) return;
+    const rest = Number.parseFloat(getComputedStyle(body).getPropertyValue('--fold')) || 0;
+    if (this.unitsOpen()) {
+      this.fold(btn, slide([body], 'close', rest), () => this.unitsOpen.set(false));
+      return;
+    }
+    this.unitsOpen.set(true);
+    this.afterRender(() => slide([body], 'open', rest));
+  }
+
+  /** Folds while the page follows the button, then swaps the state in under the held last frame. */
+  private fold(btn: HTMLElement, motion: ReturnType<typeof slide>, apply: () => void): void {
+    this.sliding = true;
+    const top = btn.getBoundingClientRect().top;
+    void holdInPlace(btn, top, motion.done).then(() => {
+      apply();
+      this.afterRender(() => {
+        motion.release();
+        keepAt(btn, top); // the list's gaps go with the rows; take up those last pixels
+        this.sliding = false;
+      });
+    });
+  }
+
+  private afterRender(write: () => void): void {
+    afterNextRender({ write }, { injector: this.injector });
   }
 
   protected act(move: Move): void {
@@ -333,6 +490,7 @@ export class DashboardComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
+          this.justDone.update((ids) => new Set(ids).add(move.id));
           this.mark(move.id, arrival);
           this.setBusy(move.id, false);
           this.toast.success(`${arrival ? 'Check-in' : 'Check-out'} de ${first} registrado en ${move.unit}.`);
@@ -394,6 +552,15 @@ export class DashboardComponent implements OnInit {
     );
   }
 
+  private readUrl(get: (key: string) => string | null): void {
+    const tab = get('ver');
+    if (tab && (MOVE_KINDS as readonly string[]).includes(tab)) this.tab.set(tab as MoveKind);
+    const kind = get('estado');
+    if (kind && Object.hasOwn(TILE_STATES, kind)) this.tileFilter.set(kind as TileKind);
+    this.open.set(new Set((get('abierto') ?? '').split(',').filter((k) => OPEN_KEYS.has(k))));
+    this.unitsOpen.set(get('unidades') === UNITS_ALL);
+  }
+
   private findMe(staff: StaffMember[]): StaffMember | null {
     const user = this.session.currentUser();
     if (!user) return null;
@@ -414,14 +581,14 @@ export class DashboardComponent implements OnInit {
     const from = this.today;
     return forkJoin(
       ids.map((id) =>
-        this.getShifts.execute(id, isoOf(from), isoOf(from + 6)).pipe(
+        this.getShifts.execute(id, isoOf(from), isoOf(from + WEEK_DAYS - 1)).pipe(
           map((list) => {
             const shifts = (list ?? [])
               .map((s) => toBoardShift(s))
               .filter((s): s is NonNullable<typeof s> => !!s && (!s.propertyId || s.propertyId === id));
             const cells = cellsOf(shifts, from);
             let covered = 0;
-            for (let day = from; day <= from + 6; day++) {
+            for (let day = from; day < from + WEEK_DAYS; day++) {
               for (const slot of SLOTS) if (cells[cellKey(day, slot.id)]?.length) covered++;
             }
             return { id, gaps: SHIFTS_PER_WEEK - covered };

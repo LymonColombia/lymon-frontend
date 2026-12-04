@@ -52,8 +52,10 @@ export interface Move {
   channelName: string;
   /** The unit, and with more than one property in view, its property: `Hab. 101, Casa Laureles`. */
   place: string;
-  /** `2 noches, 2 huéspedes` */
+  /** `2 noches, 2 huéspedes`, for assistive tech; the screen shows `nights` and `pax` with icons. */
   stay: string;
+  nights: number;
+  pax: number;
   done: boolean;
   /** Set when the guest has stayed before: `Vuelve, 2.ª estadía`. */
   back: string;
@@ -71,6 +73,10 @@ export interface MoveGroup {
   rows: Move[];
   /** Pending moves past the cut, 0 when there are none. */
   extra: number;
+  /** Rows shown before anything is opened; the ones after them were revealed by the person. */
+  cut: number;
+  /** Pending rows on show (`cut`, or all once expanded); the registered ones follow them. */
+  pending: number;
   expanded: boolean;
   /** How many are already registered. */
   done: number;
@@ -114,12 +120,8 @@ export interface ChannelRow {
   channel: HomeChannel;
   name: string;
   cells: string[];
-}
-
-export interface ChannelSegment {
-  channel: HomeChannel;
-  flex: number;
-  label: string;
+  /** 0 to 1: this channel's share of the month's bookings, drawn under its name. */
+  share: number;
 }
 
 export type TodoAction = 'arr' | 'dep' | 'res' | 'tur' | 'guest' | null;
@@ -133,6 +135,10 @@ export interface TodoItem {
   actionLabel: string;
   /** For `guest`: whose profile to open. */
   target?: string;
+  /** Guests the item is about, drawn as a row of faces instead of a list of names. */
+  people: string[];
+  /** The full detail, for the tooltip. */
+  hint: string;
 }
 
 export interface PulseItem {
@@ -140,7 +146,10 @@ export interface PulseItem {
   value: string;
   sub: string;
   lead: boolean;
+  /** 0 to 100: tonight's occupancy, drawn as the ring. */
   meter: number | null;
+  /** 0 to 1: how much of the day's arrivals or departures is already registered. */
+  progress: number | null;
 }
 
 export const ARRIVAL_TIME = '3:00 p. m.';
@@ -170,12 +179,8 @@ const NO_FEE: ReadonlySet<HomeChannel> = new Set(['ly', 'mn']);
 const CHANNELS: readonly HomeChannel[] = ['ly', 'mn', 'ab', 'bk', 'ot'];
 /** Shown only when some booking came through them. */
 const OPTIONAL_CHANNELS: ReadonlySet<HomeChannel> = new Set(['mn', 'ot']);
-/** A segment of the channel bar names its channel only from this share up, so the name fits. */
-const SEGMENT_LABEL_MIN_PCT = 14;
 /** Pending moves shown per group before "Ver más". */
-export const MOVES_VISIBLE = 6;
-/** Names listed in a pending item before "y N más". */
-const NAMES_SHOWN = 3;
+export const MOVES_VISIBLE = 5;
 const DOW = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const DOW_LONG = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const MON = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -188,7 +193,6 @@ export const MONTHS_LONG = [
 export const TODO_ICONS = {
   arr: 'M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3',
   dep: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
-  pay: 'M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
   cal: 'M7 3v3M17 3v3M4 6h16v14H4zM4 10h16',
   back: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5',
   clean: 'M4 20h16M6 20V9l6-5 6 5v11M10 20v-5h4v5',
@@ -374,6 +378,8 @@ export function buildMoves(
       channelName: CHANNEL_NAMES[b.channel].label,
       place: property ? `${unit}, ${property}` : unit,
       stay: `${plural(b.nights, 'noche', 'noches')}, ${plural(b.pax, 'huésped', 'huéspedes')}`,
+      nights: b.nights,
+      pax: b.pax,
       done: kind === 'arr' ? isIn(b) : b.checkedOut,
       back: kind === 'arr' && visit >= 2 ? `Vuelve, ${ordinal(visit)} estadía` : '',
       unit,
@@ -392,11 +398,17 @@ const GROUP_HEAD: Readonly<Record<MoveKind, { title: string; when: string }>> = 
 /**
  * The departures or the arrivals of the day: pending first, cut at `MOVES_VISIBLE` unless
  * `open` holds the kind, and the ones already registered folded unless it holds `<kind>-done`.
+ * Moves in `keep` (registered on this screen just now) stay where they were, so the person sees them change.
  */
-export function moveGroup(moves: readonly Move[], kind: MoveKind, open: ReadonlySet<string>): MoveGroup {
+export function moveGroup(
+  moves: readonly Move[],
+  kind: MoveKind,
+  open: ReadonlySet<string>,
+  keep: ReadonlySet<string> = new Set(),
+): MoveGroup {
   const mine = moves.filter((m) => m.kind === kind);
-  const todo = mine.filter((m) => !m.done);
-  const done = mine.filter((m) => m.done);
+  const todo = mine.filter((m) => !m.done || keep.has(m.id));
+  const done = mine.filter((m) => m.done && !keep.has(m.id));
   const expanded = open.has(kind);
   const doneOpen = open.has(`${kind}-done`);
   return {
@@ -405,6 +417,8 @@ export function moveGroup(moves: readonly Move[], kind: MoveKind, open: Readonly
     total: mine.length,
     rows: [...(expanded ? todo : todo.slice(0, MOVES_VISIBLE)), ...(doneOpen ? done : [])],
     extra: Math.max(0, todo.length - MOVES_VISIBLE),
+    cut: Math.min(todo.length, MOVES_VISIBLE),
+    pending: expanded ? todo.length : Math.min(todo.length, MOVES_VISIBLE),
     expanded,
     done: done.length,
     doneOpen,
@@ -460,25 +474,31 @@ export function heatDays(today: number): HeatDay[] {
   });
 }
 
-/** `Esta noche vas al 83 %. La noche más floja es el mié 18 nov (56 %); …` */
-export function heatNote(row: HeatRow | undefined, days: readonly HeatDay[], today: number): string {
-  if (!row) return '';
+export interface HeatStat {
+  label: string;
+  value: string;
+  sub: string;
+}
+
+/** Tonight, the weakest night ahead (from tomorrow on) and the Friday and Saturday average, from the top row. */
+export function heatStats(row: HeatRow | undefined, days: readonly HeatDay[], today: number): HeatStat[] {
+  if (!row) return [];
   const series = row.cells.map((c) => c.value);
   let low = 1;
   for (let i = 2; i < series.length; i++) if (series[i] < series[low]) low = i;
   const weekend = series.filter((_, i) => days[i]?.weekend);
   const avg = weekend.length ? Math.round(weekend.reduce((a, b) => a + b, 0) / weekend.length) : 0;
-  return (
-    `Esta noche vas al ${series[0]} %. La noche más floja es el ${dayLong(today, low)} (${series[low]} %); ` +
-    `las de viernes y sábado promedian ${avg} %.`
-  );
+  return [
+    { label: 'Esta noche', value: `${series[0]} %`, sub: 'de ocupación' },
+    { label: 'La noche más floja', value: `${series[low]} %`, sub: dayLong(today, low) },
+    { label: 'Viernes y sábado', value: `${avg} %`, sub: 'en promedio' },
+  ];
 }
 
 /* ---------- channel mix this month ---------- */
 
 export interface ChannelMix {
   count: number;
-  segments: ChannelSegment[];
   head: string[];
   rows: ChannelRow[];
   aria: string;
@@ -508,7 +528,7 @@ export function channelMix(month: readonly HomeBooking[], monthName: string, see
   const rows = shown.map((c) => {
     const cells = [`${count[c]} (${pct(c)} %)`];
     if (seesMoney) cells.push(money(revenue[c]), NO_FEE.has(c) ? 'Sin comisión' : money(revenue[c] * CHANNEL_FEE));
-    return { channel: c, name: CHANNEL_NAMES[c].long, cells };
+    return { channel: c, name: CHANNEL_NAMES[c].long, cells, share: count[c] / n };
   });
 
   const shares = shown.map((c) => `${CHANNEL_NAMES[c].label} ${pct(c)} %`).join(', ');
@@ -520,9 +540,6 @@ export function channelMix(month: readonly HomeBooking[], monthName: string, see
 
   return {
     count: month.length,
-    segments: shown
-      .filter((c) => count[c] > 0)
-      .map((c) => ({ channel: c, flex: count[c], label: pct(c) >= SEGMENT_LABEL_MIN_PCT ? CHANNEL_NAMES[c].label : '' })),
     head: seesMoney ? ['Reservas', 'Ingresos', 'Comisión est.'] : ['Reservas'],
     rows,
     aria: `Reservas de ${monthName} por canal: ${shares}`,
@@ -549,9 +566,11 @@ export function todoItems({ snap, counts, moves, unitName, shiftGaps }: TodoInpu
       tone: 'warn',
       icon: TODO_ICONS.arr,
       title: plural(waiting.length, 'llegada sin check-in', 'llegadas sin check-in'),
-      sub: listNames(waiting.map((b) => b.guest), NAMES_SHOWN),
+      sub: `Desde las ${ARRIVAL_TIME}`,
       action: 'arr',
       actionLabel: 'Ver',
+      people: waiting.map((b) => b.guest),
+      hint: listNames(waiting.map((b) => b.guest)),
     });
   }
   const leaving = snap.departures.filter((b) => !b.checkedOut);
@@ -560,9 +579,11 @@ export function todoItems({ snap, counts, moves, unitName, shiftGaps }: TodoInpu
       tone: 'warn',
       icon: TODO_ICONS.dep,
       title: plural(leaving.length, 'salida por registrar', 'salidas por registrar'),
-      sub: `Check-out hasta la ${DEPARTURE_TIME}: ${listNames(leaving.map((b) => unitName(b.unitId)), NAMES_SHOWN)}`,
+      sub: `Hasta la ${DEPARTURE_TIME}`,
       action: 'dep',
       actionLabel: 'Ver',
+      people: leaving.map((b) => b.guest),
+      hint: listNames(leaving.map((b) => unitName(b.unitId))),
     });
   }
   const prep = counts.swap + counts.clean + counts.dep;
@@ -575,6 +596,8 @@ export function todoItems({ snap, counts, moves, unitName, shiftGaps }: TodoInpu
       sub: capitalize(`${swaps}limpieza antes de las ${ARRIVAL_TIME}`),
       action: null,
       actionLabel: '',
+      people: [],
+      hint: '',
     });
   }
   items.push(...shiftItem(shiftGaps), ...backItem(moves));
@@ -593,6 +616,8 @@ function shiftItem(gaps: TodoInput['shiftGaps']): TodoItem[] {
       sub: list.map((g) => `${g.name}: ${g.gaps}`).join(', '),
       action: 'tur',
       actionLabel: 'Turnos',
+      people: [],
+      hint: '',
     },
   ];
 }
@@ -607,13 +632,13 @@ function backItem(moves: readonly Move[]): TodoItem[] {
     {
       tone: 'info',
       icon: TODO_ICONS.back,
-      title: `${one ? 'Vuelve hoy: ' : 'Vuelven hoy: '}${listNames(backs.map((m) => m.guest), NAMES_SHOWN)}`,
-      sub: one
-        ? 'Ya se había quedado contigo. Revisa sus notas antes de que llegue.'
-        : 'Ya se habían quedado contigo. Revisa sus notas antes de que lleguen.',
+      title: one ? '1 huésped vuelve hoy' : `${backs.length} huéspedes vuelven hoy`,
+      sub: one ? 'Revisa sus notas antes de que llegue' : 'Revisa sus notas antes de que lleguen',
       action: profile ? 'guest' : 'arr',
       actionLabel: profile ? 'Ver perfil' : 'Ver llegadas',
       target: profile ? backs[0].guestId : undefined,
+      people: backs.map((m) => m.guest),
+      hint: listNames(backs.map((m) => m.guest)),
     },
   ];
 }
@@ -634,8 +659,10 @@ export function pulseItems(
         sub: `${plural(month.length, 'reserva', 'reservas')} con llegada este mes`,
         lead: false,
         meter: null,
+        progress: null,
       }
-    : { label: 'Por preparar hoy', value: String(prep), sub: 'unidades que salen o cambian', lead: false, meter: null };
+    : { label: 'Por preparar hoy', value: String(prep), sub: 'unidades que salen o cambian', lead: false, meter: null, progress: null };
+  const share = (done: number, total: number) => (total ? done / total : 0);
   return [
     {
       label: 'Ocupación esta noche',
@@ -643,15 +670,31 @@ export function pulseItems(
       sub: `${snap.occupied} de ${plural(snap.units, 'unidad', 'unidades')}`,
       lead: true,
       meter: snap.occupancy,
+      progress: null,
     },
-    { label: 'Llegadas', value: String(snap.arrivals.length), sub: `${snap.arrivalsDone} con check-in`, lead: false, meter: null },
-    { label: 'Salidas', value: String(snap.departures.length), sub: `${snap.departuresDone} con check-out`, lead: false, meter: null },
+    {
+      label: 'Llegadas',
+      value: String(snap.arrivals.length),
+      sub: `${snap.arrivalsDone} con check-in`,
+      lead: false,
+      meter: null,
+      progress: share(snap.arrivalsDone, snap.arrivals.length),
+    },
+    {
+      label: 'Salidas',
+      value: String(snap.departures.length),
+      sub: `${snap.departuresDone} con check-out`,
+      lead: false,
+      meter: null,
+      progress: share(snap.departuresDone, snap.departures.length),
+    },
     {
       label: 'Huéspedes en casa',
       value: String(snap.paxIn),
       sub: `en ${plural(snap.unitsIn, 'unidad', 'unidades')}`,
       lead: false,
       meter: null,
+      progress: null,
     },
     last,
   ];
