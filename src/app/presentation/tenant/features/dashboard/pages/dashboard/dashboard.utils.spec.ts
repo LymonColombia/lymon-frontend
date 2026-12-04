@@ -11,10 +11,8 @@ import {
   heatLevel,
   heatStats,
   heatRows,
-  homeChannel,
   homeTitle,
   listNames,
-  money,
   MOVES_VISIBLE,
   monthBookings,
   moveGroup,
@@ -26,6 +24,8 @@ import {
   todoItems,
   unitGroups,
 } from './dashboard.utils';
+import { money } from '@/presentation/tenant/utils/format';
+import { homeChannel } from '@/presentation/tenant/utils/channel';
 
 // Monday 16 Nov 2026, the prototype's "today".
 const TODAY = dayNumber('2026-11-16');

@@ -8,7 +8,7 @@ import {
   dateOf,
   dayNumber,
 } from '@/presentation/tenant/features/reservations/components/reservation-calendar/calendar.utils';
-import { money, plural } from '@/presentation/tenant/features/dashboard/pages/dashboard/dashboard.utils';
+import { money, plural } from '@/presentation/tenant/utils/format';
 
 /** The report looks back one year from today. */
 export const WINDOW_DAYS = 365;
