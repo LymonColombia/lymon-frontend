@@ -1,6 +1,7 @@
 export const environment = {
   production: true,
-  apiUrl: 'https://lymon-backend-development.onrender.com',
+  // Same origin: CloudFront sends /api/* to the backend on AWS; netlify.toml proxies it until cutover.
+  apiUrl: '/api',
   auth: {
     endpoint: '/auth',
   },
