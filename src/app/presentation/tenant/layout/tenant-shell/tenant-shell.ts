@@ -13,6 +13,7 @@ import { filter, map, startWith } from 'rxjs';
 import { SidebarComponent } from '@/presentation/tenant/layout/sidebar/sidebar';
 import { TenantTopbarComponent } from '@/presentation/tenant/layout/topbar/topbar';
 import { resolveCrumb } from '@/presentation/tenant/layout/nav.config';
+import { PageCrumbService } from '@/presentation/tenant/services/page-crumb.service';
 import { PROPERTY_SCOPE_ROUTE_DATA } from '@/presentation/tenant/services/property-scope.service';
 import { ThemeService } from '@/presentation/tenant/services/theme.service';
 
@@ -34,6 +35,7 @@ const MOBILE_QUERY = '(max-width: 900px)';
 export class TenantShellComponent {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly pageCrumb = inject(PageCrumbService);
 
   protected readonly themeService = inject(ThemeService);
 
@@ -49,7 +51,13 @@ export class TenantShellComponent {
     { requireSync: true },
   );
 
-  protected readonly crumb = computed(() => resolveCrumb(this.url()));
+  /** The sidebar entry for the URL, unless the page wrote a deeper trail; then the group follows its first step. */
+  protected readonly crumb = computed(() => {
+    const trail = this.pageCrumb.trail();
+    if (trail?.length) return { group: resolveCrumb(trail[0].route ?? this.url()).group, steps: trail };
+    const { group, label } = resolveCrumb(this.url());
+    return { group, steps: label ? [{ label }] : [] };
+  });
 
   /** Whether the open view filters by the chosen property; only then does the header offer the picker. */
   protected readonly scoped = computed(() => {
