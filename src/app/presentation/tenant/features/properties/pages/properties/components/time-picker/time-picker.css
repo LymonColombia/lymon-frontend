@@ -76,7 +76,10 @@
 .panel {
   position: absolute;
   top: 48px;
+  right: auto;
   left: 0;
+  margin: 0;
+  color: var(--ink);
   z-index: 20;
   width: 272px;
   padding: 16px 16px 12px;
@@ -150,16 +153,27 @@
 }
 
 /* keyboard focus shows on the band and the chosen row, so the fade stays intact */
-.col:focus-visible {
-  outline: none;
+.wheel {
+  position: relative;
+  min-width: 0;
 }
 
-.wheels:has(.col:focus-visible) .band {
+/* the native select stays in the accessibility tree and takes focus, out of sight */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.wheels:has(.sr:focus-visible) .band {
   border-color: var(--primary-text);
   box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
-.col:focus-visible .row--on {
+.wheel:has(.sr:focus-visible) .row--on {
   color: var(--primary-text);
   font-weight: 600;
 }

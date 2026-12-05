@@ -22,9 +22,10 @@
 </button>
 
 @if (open()) {
-  <div
+  <dialog
+    open
+    tabindex="-1"
     class="panel"
-    role="dialog"
     [id]="panelId()"
     [attr.aria-label]="heading()"
     [class.panel--up]="above()"
@@ -42,28 +43,36 @@
         @if (w.key === 'minute') {
           <span class="colon" aria-hidden="true">:</span>
         }
-        <div
-          #col
-          class="col"
-          role="listbox"
-          tabindex="0"
-          [class.col--period]="w.key === 'period'"
-          [class.col--drag]="dragging() === w.key"
-          [attr.aria-label]="w.label"
-          [attr.aria-activedescendant]="optionId(w.key, w.index)"
-          (scroll)="onScroll(w.key, $event)"
-          (pointerdown)="onPointerDown(w.key, $event)"
-          (pointermove)="onPointerMove($event)"
-          (pointerup)="onPointerUp($event)"
-          (pointercancel)="onPointerUp($event)"
-          (keydown)="onWheelKeydown(w.key, $event)"
-          (click)="onWheelClick(w.key, $event)"
-        >
-          @for (item of w.items; track item; let i = $index) {
-            <div class="row" role="option" [id]="optionId(w.key, i)" [class.row--on]="i === w.index" [attr.aria-selected]="i === w.index" [attr.data-index]="i">
-              {{ item }}
-            </div>
-          }
+        <div class="wheel">
+          <!-- the native select is the control for keyboards and screen readers; the wheel beside it is what the eye and the pointer use -->
+          <select
+            #pick
+            class="sr"
+            [attr.aria-label]="w.label"
+            (change)="onSelectChange(w.key, $event)"
+            (keydown)="onWheelKeydown(w.key, $event)"
+          >
+            @for (item of w.items; track item; let i = $index) {
+              <option [value]="i" [selected]="i === w.index">{{ item }}</option>
+            }
+          </select>
+          <div
+            #col
+            class="col"
+            aria-hidden="true"
+            tabindex="-1"
+            [class.col--period]="w.key === 'period'"
+            [class.col--drag]="dragging() === w.key"
+            (scroll)="onScroll(w.key, $event)"
+            (pointerdown)="onPointerDown(w.key, $event)"
+            (pointermove)="onPointerMove($event)"
+            (pointerup)="onPointerUp($event)"
+            (pointercancel)="onPointerCancel()"
+          >
+            @for (item of w.items; track item; let i = $index) {
+              <div class="row" [class.row--on]="i === w.index">{{ item }}</div>
+            }
+          </div>
         </div>
       }
     </div>
@@ -72,5 +81,5 @@
       <app-ui-button variant="ghost" size="sm" (click)="cancel()">Cancelar</app-ui-button>
       <app-ui-button variant="secondary" size="sm" (click)="save()">Guardar</app-ui-button>
     </div>
-  </div>
+  </dialog>
 }

@@ -77,7 +77,7 @@ describe('PropertyUnitsComponent – sin propertyId en URL', () => {
     expect(component.title()).toBe('Habitaciones');
     expect(mockGetUnits.execute).toHaveBeenCalledWith('p1');
     expect(mockGetUnits.execute).toHaveBeenCalledWith('p2');
-    expect(component.units().length).toBe(2);
+    expect(component.units()).toHaveLength(2);
     expect(component.rows().map((r) => r.place)).toEqual(['Hotel Demo', 'Casa Demo']);
   });
 });

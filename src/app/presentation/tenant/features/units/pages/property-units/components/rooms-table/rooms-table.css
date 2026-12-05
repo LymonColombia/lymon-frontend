@@ -435,7 +435,7 @@
 
   .c-room { grid-area: room; }
   .c-cap { grid-area: cap; }
-  .c-today { grid-area: today; }
+  .c-today { grid-area: today; white-space: normal; }
   .c-price { grid-area: price; text-align: left; }
   .c-ch { grid-area: ch; }
   .c-acts { grid-area: acts; width: auto; }
@@ -446,10 +446,6 @@
 
   .per {
     display: inline;
-  }
-
-  .c-today {
-    white-space: normal;
   }
 
   .skel-row {

@@ -32,6 +32,8 @@ const MAX_COAST_ROWS = 3;
 
 interface WheelDrag {
   wheel: TimeWheel;
+  /** Touch and pens scroll the wheel natively; only a mouse is carried by hand. */
+  mouse: boolean;
   el: HTMLElement;
   startY: number;
   startTop: number;
@@ -61,6 +63,8 @@ export class TimePickerComponent implements ControlValueAccessor {
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
   /** The three wheel columns, in WHEELS order. */
   private readonly cols = viewChildren<ElementRef<HTMLElement>>('col');
+  /** The hidden native selects that carry focus, one per wheel, in WHEELS order. */
+  private readonly picks = viewChildren<ElementRef<HTMLSelectElement>>('pick');
 
   /** Id of the button, for the label's `for`. */
   readonly inputId = input.required<string>();
@@ -120,10 +124,6 @@ export class TimePickerComponent implements ControlValueAccessor {
     this.disabled.set(disabled);
   }
 
-  protected optionId(wheel: TimeWheel, index: number): string {
-    return `${this.inputId()}-${wheel}-${index}`;
-  }
-
   protected toggle(): void {
     if (this.open()) this.cancel();
     else this.show();
@@ -136,25 +136,27 @@ export class TimePickerComponent implements ControlValueAccessor {
     this.indexOf(wheel).set(index);
   }
 
-  /**
-   * A tap on a row (touch and pens). The listbox owns the keyboard, so rows take no handlers of
-   * their own; a mouse press is picked on pointerup, and its click lands on the captured wheel.
-   */
-  protected onWheelClick(wheel: TimeWheel, event: MouseEvent): void {
-    const row = (event.target as HTMLElement).closest<HTMLElement>('[data-index]');
-    if (row) this.pick(wheel, Number(row.dataset['index']));
+  /** A screen reader or a mobile picker may set the select directly. */
+  protected onSelectChange(wheel: TimeWheel, event: Event): void {
+    this.pick(wheel, Number((event.target as HTMLSelectElement).value));
   }
 
-  /** Mouse only: touch and pens already scroll the wheel natively, with the same snap. */
+  /**
+   * A press on a wheel. A mouse is captured and drags the wheel by hand; touch and pens scroll it
+   * natively with the same snap, and are only watched so a tap can pick its row on release.
+   */
   protected onPointerDown(wheel: TimeWheel, event: PointerEvent): void {
-    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    const mouse = event.pointerType === 'mouse';
     const el = this.colOf(wheel);
-    if (!el) return;
-    event.preventDefault();
-    el.focus({ preventScroll: true });
-    el.setPointerCapture(event.pointerId);
+    if (!el || (mouse && event.button !== 0)) return;
+    if (mouse) {
+      event.preventDefault();
+      el.setPointerCapture(event.pointerId);
+    }
+    this.selectOf(wheel)?.focus({ preventScroll: true });
     this.drag = {
       wheel,
+      mouse,
       el,
       startY: event.clientY,
       startTop: el.scrollTop,
@@ -172,9 +174,11 @@ export class TimePickerComponent implements ControlValueAccessor {
     if (!drag.moved && Math.abs(travel) < DRAG_SLOP) return;
     if (!drag.moved) {
       drag.moved = true;
+      if (!drag.mouse) return;
       // snapping fights a hand-held wheel; it comes back on release
       this.dragging.set(drag.wheel);
     }
+    if (!drag.mouse) return;
     const dt = Math.max(event.timeStamp - drag.lastT, 1);
     drag.velocity = (event.clientY - drag.lastY) / dt;
     drag.lastY = event.clientY;
@@ -188,15 +192,22 @@ export class TimePickerComponent implements ControlValueAccessor {
     this.drag = null;
     if (drag.el.hasPointerCapture(event.pointerId)) drag.el.releasePointerCapture(event.pointerId);
     if (!drag.moved) {
-      // the captured pointer sends its click to the wheel, not the row: find the row under it
+      // a tap: the row under the pointer
       const top = drag.el.getBoundingClientRect().top;
-      const offset = event.clientY - top + drag.el.scrollTop - parseFloat(getComputedStyle(drag.el).paddingTop);
+      const offset = event.clientY - top + drag.el.scrollTop - Number.parseFloat(getComputedStyle(drag.el).paddingTop);
       this.pick(drag.wheel, Math.floor(offset / ROW));
       return;
     }
+    if (!drag.mouse) return;
     this.dragging.set(null);
     const coast = Math.min(Math.max(-drag.velocity * COAST_MS, -MAX_COAST_ROWS * ROW), MAX_COAST_ROWS * ROW);
     this.pick(drag.wheel, Math.round((drag.el.scrollTop + coast) / ROW));
+  }
+
+  /** The browser took the touch for a native scroll; the scroll handler follows the wheel. */
+  protected onPointerCancel(): void {
+    this.drag = null;
+    this.dragging.set(null);
   }
 
   protected pick(wheel: TimeWheel, index: number, smooth = true): void {
@@ -223,6 +234,9 @@ export class TimePickerComponent implements ControlValueAccessor {
         break;
       case 'Enter':
         this.save();
+        break;
+      case ' ':
+        // the native select would open its own list
         break;
       default:
         return;
@@ -269,7 +283,7 @@ export class TimePickerComponent implements ControlValueAccessor {
       this.pick('hour', this.hourIdx(), false);
       this.pick('minute', this.minuteIdx(), false);
       this.pick('period', this.periodIdx(), false);
-      this.colOf('hour')?.focus({ preventScroll: true });
+      this.selectOf('hour')?.focus({ preventScroll: true });
     });
   }
 
@@ -311,5 +325,9 @@ export class TimePickerComponent implements ControlValueAccessor {
 
   private colOf(wheel: TimeWheel): HTMLElement | undefined {
     return this.cols()[WHEEL_ORDER.indexOf(wheel)]?.nativeElement;
+  }
+
+  private selectOf(wheel: TimeWheel): HTMLSelectElement | undefined {
+    return this.picks()[WHEEL_ORDER.indexOf(wheel)]?.nativeElement;
   }
 }

@@ -16,7 +16,7 @@
       </div>
     }
     @if (successMessage()) {
-      <div class="banner" role="status">{{ successMessage() }}</div>
+      <output class="banner">{{ successMessage() }}</output>
     }
 
     @if (layout() === 'sheet') {
