@@ -28,8 +28,13 @@ env:
 
 jobs:
   deploy:
-    # Manual runs always; automatic runs only when CI passed on main.
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # Automatic runs only for a CI run on a push to main of this repository. A fork's PR can
+    # have a branch named main too: its code must never reach the deploy role.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -45,7 +50,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec ng build --configuration production
 
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ env.ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
