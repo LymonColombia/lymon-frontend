@@ -136,6 +136,15 @@ export class TimePickerComponent implements ControlValueAccessor {
     this.indexOf(wheel).set(index);
   }
 
+  /**
+   * A tap on a row (touch and pens). The listbox owns the keyboard, so rows take no handlers of
+   * their own; a mouse press is picked on pointerup, and its click lands on the captured wheel.
+   */
+  protected onWheelClick(wheel: TimeWheel, event: MouseEvent): void {
+    const row = (event.target as HTMLElement).closest<HTMLElement>('[data-index]');
+    if (row) this.pick(wheel, Number(row.dataset['index']));
+  }
+
   /** Mouse only: touch and pens already scroll the wheel natively, with the same snap. */
   protected onPointerDown(wheel: TimeWheel, event: PointerEvent): void {
     if (event.pointerType !== 'mouse' || event.button !== 0) return;

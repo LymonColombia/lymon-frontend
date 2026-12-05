@@ -57,9 +57,10 @@
           (pointerup)="onPointerUp($event)"
           (pointercancel)="onPointerUp($event)"
           (keydown)="onWheelKeydown(w.key, $event)"
+          (click)="onWheelClick(w.key, $event)"
         >
           @for (item of w.items; track item; let i = $index) {
-            <div class="row" role="option" [id]="optionId(w.key, i)" [class.row--on]="i === w.index" [attr.aria-selected]="i === w.index" (click)="pick(w.key, i)">
+            <div class="row" role="option" [id]="optionId(w.key, i)" [class.row--on]="i === w.index" [attr.aria-selected]="i === w.index" [attr.data-index]="i">
               {{ item }}
             </div>
           }
