@@ -11,6 +11,7 @@ import {
   nightsOf,
   today,
 } from '@/presentation/tenant/features/crm/guest-stays';
+import { plural } from '@/presentation/tenant/utils/format';
 import { SelectComponent, SelectOption, SelectValue } from '@/presentation/shared/components/select/select';
 import { ButtonComponent } from '@/presentation/shared/components/button/button';
 import { ShiftDatePickerComponent } from '@/presentation/tenant/components/shift-date-picker/shift-date-picker';
@@ -63,8 +64,6 @@ interface StayYear {
   summary: string;
   rows: StayRow[];
 }
-
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 const byLabel = (a: SelectOption, b: SelectOption): number => a.label.localeCompare(b.label, 'es');
 
