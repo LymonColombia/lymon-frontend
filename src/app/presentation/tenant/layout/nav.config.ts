@@ -27,7 +27,6 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       // Every room of every property; the header's property picker narrows it to one.
       { label: 'Habitaciones', route: '/admin/units' },
       { label: 'Huéspedes', route: '/admin/crm/guests' },
-      { label: 'Experiencias', route: '/admin/experiences' },
     ],
   },
   {

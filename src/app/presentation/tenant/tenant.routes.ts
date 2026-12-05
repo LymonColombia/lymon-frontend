@@ -21,9 +21,6 @@ import { GuestProfileComponent } from '@/presentation/tenant/features/crm/pages/
 import { CreateIncidentReportComponent } from '@/presentation/tenant/features/incidents/pages/create-incident-report/create-incident-report';
 import { EditIncidentReportComponent } from '@/presentation/tenant/features/incidents/pages/edit-incident-report/edit-incident-report';
 import { IncidentReportListComponent } from '@/presentation/tenant/features/incidents/pages/incident-report-list/incident-report-list';
-import { TenantExperiencesPageComponent } from '@/presentation/tenant/features/experiences/pages/experience-list/experience-list';
-import { TenantExperienceFormPageComponent } from '@/presentation/tenant/features/experiences/pages/experience-form-page/experience-form-page';
-import { TenantExperienceDetailPageComponent } from '@/presentation/tenant/features/experiences/pages/experience-detail/experience-detail';
 import { TenantReservations } from '@/presentation/tenant/features/reservations/pages/reservation-list/reservation-list';
 import { TenantSettingsComponent } from '@/presentation/tenant/features/settings/pages/settings/settings';
 import { PlansComponent } from '@/presentation/tenant/features/plans/pages/plans/plans';
@@ -82,11 +79,8 @@ export const tenantRoutes: Routes = [
       { path: 'incidents', component: IncidentReportListComponent },
       { path: 'incidents/new', component: CreateIncidentReportComponent },
       { path: 'incidents/:id/edit', component: EditIncidentReportComponent },
-      { path: 'experiences', component: TenantExperiencesPageComponent },
-      // 'new' must stay above ':id', or it is consumed as an id.
-      { path: 'experiences/new', component: TenantExperienceFormPageComponent },
-      { path: 'experiences/:id', component: TenantExperienceDetailPageComponent },
-      { path: 'experiences/:id/edit', component: TenantExperienceFormPageComponent },
+      // Experiences are off for now; the feature's code stays in features/experiences. To bring them
+      // back, route experiences, experiences/new (above :id), experiences/:id and experiences/:id/edit.
       { path: 'reservations', component: TenantReservations },
       { path: 'settings', component: TenantSettingsComponent },
       { path: 'plans', component: PlansComponent },
