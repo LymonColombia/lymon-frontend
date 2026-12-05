@@ -1,0 +1,241 @@
+/* Hallmark · shape: component (time field + wheel panel) · genre: modern-minimal · theme: brand (LyHost, .ly-theme) · redesign: full
+ * paper: var(--surface-raised) · accent: var(--primary) · display: Geist · body: Geist
+ * nav: none · signature: three wheels snapping to one quiet centre band · states: idle, hover, focus, open, active, selected, invalid, disabled · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H- E4 S4 R4 V4 · weakest: E, 5-minute steps; an off-step value from the API lands on the closest step
+ * waive 34 · overflow-x: clip lives on html and body in src/styles.css */
+:host {
+  position: relative;
+  display: block;
+  font-family: var(--font-sans);
+}
+
+/* Field */
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--ly-r-md);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: 400 16px/20px var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease-out;
+}
+
+.trigger:hover {
+  border-color: var(--ink-muted);
+}
+
+.trigger:focus-visible,
+.trigger[aria-expanded='true'] {
+  border-color: var(--primary-text);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.trigger:active {
+  background: var(--surface-sunken);
+}
+
+.trigger--bad {
+  border-color: var(--danger);
+}
+
+.trigger:disabled {
+  border-color: var(--line);
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+.clock {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.val {
+  font-variant-numeric: tabular-nums;
+}
+
+.ph {
+  color: var(--ink-muted);
+}
+
+/* Panel: floats under the field, flips up or left when the drawer has no room */
+.panel {
+  position: absolute;
+  top: 48px;
+  left: 0;
+  z-index: 20;
+  width: 272px;
+  padding: 16px 16px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--ly-r-xl);
+  background: var(--surface-raised);
+  box-shadow: var(--ly-shadow-lg);
+}
+
+.panel--up {
+  top: auto;
+  bottom: 48px;
+}
+
+.panel--end {
+  right: 0;
+  left: auto;
+}
+
+.head {
+  margin: 0 0 8px;
+  color: var(--ink);
+  font: 600 15px/22px var(--font-sans);
+  text-align: center;
+}
+
+/* Wheels: five rows tall, the middle one is the choice */
+.wheels {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: center;
+  height: 200px;
+}
+
+.band {
+  position: absolute;
+  top: 80px;
+  right: 0;
+  left: 0;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: var(--ly-r-lg);
+  background: var(--surface-sunken);
+  pointer-events: none;
+}
+
+.col {
+  position: relative;
+  height: 200px;
+  padding-block: 80px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--ly-r-lg);
+  outline: none;
+  cursor: grab;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  touch-action: pan-y;
+  user-select: none;
+  mask-image: linear-gradient(transparent, var(--ink) 35%, var(--ink) 65%, transparent);
+}
+
+.col--drag {
+  cursor: grabbing;
+  scroll-snap-type: none;
+}
+
+.col::-webkit-scrollbar {
+  display: none;
+}
+
+/* keyboard focus shows on the band and the chosen row, so the fade stays intact */
+.col:focus-visible {
+  outline: none;
+}
+
+.wheels:has(.col:focus-visible) .band {
+  border-color: var(--primary-text);
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.col:focus-visible .row--on {
+  color: var(--primary-text);
+  font-weight: 600;
+}
+
+.row {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  color: var(--ink-muted);
+  font: 500 20px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  cursor: inherit;
+  scroll-snap-align: center;
+  transition: color 120ms ease-out;
+}
+
+.row:hover {
+  color: var(--ink);
+}
+
+.row:active {
+  opacity: 0.7;
+}
+
+.row--on {
+  color: var(--ink);
+}
+
+.col--period .row {
+  font-size: 17px;
+}
+
+.colon {
+  position: relative;
+  color: var(--ink-muted);
+  font: 500 20px/1 var(--font-sans);
+  text-align: center;
+}
+
+.acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+.pop-in {
+  transform-origin: top left;
+  animation: pop 160ms var(--ease-out);
+}
+
+.pop-out {
+  transform-origin: top left;
+  animation: pop 120ms var(--ease-out) reverse both;
+}
+
+.panel--up.pop-in,
+.panel--up.pop-out {
+  transform-origin: bottom left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trigger,
+  .row {
+    transition: none;
+  }
+
+  .pop-in,
+  .pop-out {
+    animation: none;
+  }
+}
