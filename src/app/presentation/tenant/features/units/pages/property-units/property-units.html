@@ -1,104 +1,74 @@
-<app-tenant-page-layout
-  [title]="propertyName()"
-  subtitle="Gestiona las habitaciones de esta propiedad"
-  iconName="bootstrapHouseDoorFill"
-  [breadcrumbItems]="breadcrumbItems()"
-  backLink="/admin/properties"
-  backLabel="Volver a Propiedades"
->
-  @if (propertyType()) {
-    <span appTenantPageMeta class="property-type-chip">{{ propertyType() }}</span>
+<app-tenant-page-layout [title]="title()" [subtitle]="subtitle()">
+  @if (!isLoading() && !allMode() && layout() === 'table') {
+    <app-ui-button appTenantPageActions (click)="navigateToCreateUnit()">
+      <app-ui-icon name="plus" [size]="16" [strokeWidth]="2" />
+      Añadir habitación
+    </app-ui-button>
   }
 
-  <div class="units-container">
-    <div class="units-count-row">
-      <span class="units-count-chip">
-        @if (isLoading()) {
-          Cargando habitaciones...
-        } @else {
-          {{ units().length }} habitación{{ units().length !== 1 ? 'es' : '' }} registradas
-        }
-      </span>
-    </div>
-
+  <div class="rooms">
     @if (errorMessage()) {
-      <div class="alert alert-error">{{ errorMessage() }}</div>
+      <div class="banner banner--err" role="alert">
+        <span>{{ errorMessage() }}</span>
+        @if (units().length === 0 && !isLoading()) {
+          <app-ui-button variant="secondary" size="sm" (click)="retry()">Reintentar</app-ui-button>
+        }
+      </div>
     }
     @if (successMessage()) {
-      <div class="alert alert-success">{{ successMessage() }}</div>
+      <div class="banner" role="status">{{ successMessage() }}</div>
     }
 
-    @if (showUnitModal()) {
-      <app-modal
-        [open]="true"
-        [title]="editingUnit() ? 'Editar Habitación' : 'Nueva Habitación'"
-        size="large"
-        (closed)="closeUnitModal()"
-      >
-        <app-unit-form-modal
-          [propertyId]="propertyId() ?? ''"
-          [unitToEdit]="editingUnit()"
-          (saved)="onUnitSaved()"
-          (cancelled)="closeUnitModal()"
-        />
-      </app-modal>
-    }
-
-    <app-modal
-      [open]="showDeleteConfirm()"
-      title="Eliminar Habitación"
-      size="small"
-      (closed)="cancelDelete()"
-    >
-      <p class="delete-confirm-message">
-        ¿Estás seguro de que quieres eliminar <strong>{{ unitToDelete()?.name }}</strong>? Esta acción no se puede deshacer.
-      </p>
-      <div modal-footer class="form-actions">
-        <app-button type="button" variant="secondary" (clicked)="cancelDelete()">Cancelar</app-button>
-        <app-button
-          type="button"
-          variant="danger"
-          [disabled]="isDeleting()"
-          [loading]="isDeleting()"
-          (clicked)="confirmDelete()"
-        >
-          Eliminar
-        </app-button>
-      </div>
-    </app-modal>
-
-    @if (isLoading()) {
-      <div class="loading-state">
-        <div class="loading-spinner"></div>
-        <p>Cargando habitaciones...</p>
-      </div>
-    } @else if (units().length === 0) {
-      <div class="empty-state">
-        <ng-icon class="empty-state-icon" name="bootstrapHouseDoorFill" size="64px"></ng-icon>
-        <p class="empty-title">Sin habitaciones</p>
-        <p class="empty-subtitle">Esta propiedad aún no tiene habitaciones registradas.</p>
-        <app-button type="button" variant="primary" (clicked)="navigateToCreateUnit()">
-          Crear primera habitación
-        </app-button>
-      </div>
+    @if (layout() === 'sheet') {
+      <app-unit-sheet
+        [unit]="sheetUnit()"
+        [loading]="isLoading()"
+        [busy]="(occupied().get(sheetUnit()?.id ?? '') ?? 0) > 0"
+        (complete)="navigateToCreateUnit()"
+        (edit)="openEditById($event)"
+      />
     } @else {
-      <div class="units-grid">
-        @for (unit of units(); track unit.id) {
-          <app-unit-card
-            [unit]="unit"
-            (edit)="openEditUnit(unit)"
-            (deleteUnit)="openDeleteConfirm(unit)"
-          />
-        }
-
-        <button type="button" class="create-unit-card" (click)="navigateToCreateUnit()">
-          <span class="create-unit-icon" aria-hidden="true">
-            <ng-icon name="bootstrapPlus" size="20px"></ng-icon>
-          </span>
-          <span class="create-unit-title">Nueva Habitación</span>
-          <span class="create-unit-subtitle">Haz clic para agregar una habitación</span>
-        </button>
-      </div>
+      <app-rooms-table
+        [rows]="visibleRows()"
+        [total]="rows().length"
+        [loading]="isLoading()"
+        [detailsReady]="detailsReady()"
+        [query]="query()"
+        [canAdd]="!allMode()"
+        (queryChange)="onQuery($event)"
+        (add)="navigateToCreateUnit()"
+        (edit)="openEditById($event)"
+        (remove)="openDeleteById($event)"
+      />
     }
   </div>
+
+  <app-ui-drawer [open]="showUnitModal()" (openChange)="onDrawerOpenChange($event)" [heading]="drawerHeading()">
+    @if (showUnitModal()) {
+      <app-unit-form-modal
+        [propertyId]="drawerProperty()?.id ?? propertyId() ?? ''"
+        [unitToEdit]="editingUnit()"
+        [entire]="drawerEntire()"
+        [showActions]="false"
+        (saved)="onUnitSaved()"
+        (cancelled)="closeUnitModal()"
+      />
+    }
+    <app-ui-button drawerActions variant="secondary" [disabled]="unitForm()?.isSubmitting()" (click)="closeUnitModal()">
+      Cancelar
+    </app-ui-button>
+    <app-ui-button drawerActions class="push" [disabled]="unitForm()?.isSubmitting()" (click)="unitForm()?.onSubmit()">
+      {{ unitForm()?.isSubmitting() ? 'Guardando…' : editingUnit() ? 'Guardar cambios' : drawerEntire() ? 'Guardar ficha' : 'Crear habitación' }}
+    </app-ui-button>
+  </app-ui-drawer>
+
+  <app-ui-dialog [open]="showDeleteConfirm()" (openChange)="$event || cancelDelete()" heading="Eliminar habitación">
+    <p class="confirm">
+      Se eliminará <b>{{ unitToDelete()?.name }}</b>. Esta acción no se puede deshacer.
+    </p>
+    <app-ui-button dialogActions variant="secondary" [disabled]="isDeleting()" (click)="cancelDelete()">Cancelar</app-ui-button>
+    <app-ui-button dialogActions variant="danger" [disabled]="isDeleting()" (click)="confirmDelete()">
+      {{ isDeleting() ? 'Eliminando…' : 'Eliminar' }}
+    </app-ui-button>
+  </app-ui-dialog>
 </app-tenant-page-layout>

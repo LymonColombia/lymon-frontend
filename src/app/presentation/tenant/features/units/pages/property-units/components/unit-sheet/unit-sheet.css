@@ -1,0 +1,223 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand (LyHost, .ly-theme) · redesign: full
+ * paper: var(--surface) · accent: var(--primary) · display: Geist · body: Geist
+ * nav: kept (tenant shell) · signature: the house read as one sheet, photo beside its figures · states: loading, empty, full
+ * axes: light/grotesk-sans/cool · posture: photo and facts side by side · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H- E4 S4 R4 V3 · weakest: V, a house without photos; the frame says so in words instead of a stand-in picture */
+@import '../../../../../../styles/skeleton.css';
+
+:host {
+  container: sheet / inline-size;
+  display: block;
+  min-width: 0;
+}
+
+.sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--ly-r-xl);
+  background: var(--surface-raised);
+  font-family: var(--font-sans);
+  color: var(--ink);
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 320px;
+  background: var(--surface-sunken);
+}
+
+.photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo-n {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  padding: 4px 12px;
+  border-radius: var(--ly-r-full);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: 500 13px/18px var(--font-sans);
+}
+
+.photo-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+
+.photo-empty ng-icon {
+  color: var(--line-strong);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  padding: 24px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+  margin: 0;
+}
+
+.fact dt {
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.fact dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 4px 0 0;
+  font: 600 16px/24px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.fact dd.muted {
+  font-weight: 400;
+}
+
+.ch {
+  font-weight: 600;
+}
+
+.ch--ab {
+  color: var(--ab-bg);
+}
+
+.ch--bk {
+  color: var(--bk-bg);
+}
+
+.ch--vr {
+  color: var(--vr-bg);
+}
+
+.desc {
+  display: -webkit-box;
+  max-width: 64ch;
+  margin: 0;
+  overflow: hidden;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: 15px;
+  line-height: 22px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.amen-t {
+  margin: 0 0 8px;
+  color: var(--ink-muted);
+  font: 500 13px/18px var(--font-sans);
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pill {
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--ly-r-full);
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.acts {
+  margin-top: auto;
+}
+
+.body > .line {
+  display: block;
+}
+
+/* Empty: the missing sheet and the one action that fills it */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 32px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--ly-r-xl);
+  font-family: var(--font-sans);
+}
+
+.empty-t {
+  margin: 0;
+  color: var(--ink);
+  font: 600 20px/28px var(--font-sans);
+}
+
+@container sheet (max-width: 680px) {
+  .sheet {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .photo {
+    min-height: 0;
+    aspect-ratio: 16 / 10;
+  }
+
+  .body {
+    padding: 20px;
+  }
+}
+
+@container sheet (max-width: 360px) {
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The sheet (or its skeleton) fades in instead of snapping into place */
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.sheet,
+.empty {
+  animation: view-in 220ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .empty {
+    animation: none;
+  }
+}

@@ -24,7 +24,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     icon: 'bootstrapCalendar',
     items: [
       { label: 'Reservas', route: '/admin/reservations' },
-      // Needs a property: without ?propertyId the page sends you to Propiedades to pick one.
+      // Every room of every property; the header's property picker narrows it to one.
       { label: 'Habitaciones', route: '/admin/units' },
       { label: 'Huéspedes', route: '/admin/crm/guests' },
       { label: 'Experiencias', route: '/admin/experiences' },

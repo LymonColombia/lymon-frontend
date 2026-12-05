@@ -71,7 +71,9 @@ export const tenantRoutes: Routes = [
       { path: 'dashboard', component: DashboardComponent, data: { [PROPERTY_SCOPE_ROUTE_DATA]: true } },
       { path: 'properties', component: PropertiesComponent },
       { path: 'properties/:propertyId/inventory', component: InventoryComponent },
-      { path: 'units', component: PropertyUnitsComponent },
+      // a property rented whole: its sheet, the same page as the rooms view without the picker
+      { path: 'properties/:propertyId', component: PropertyUnitsComponent },
+      { path: 'units', component: PropertyUnitsComponent, data: { [PROPERTY_SCOPE_ROUTE_DATA]: true } },
       { path: 'staff', component: StaffManagementComponent, data: { [PROPERTY_SCOPE_ROUTE_DATA]: true } },
       { path: 'staff/new', component: RegisterEmployeeComponent },
       { path: 'shifts', component: ShiftBoardComponent, data: { [PROPERTY_SCOPE_ROUTE_DATA]: true } },

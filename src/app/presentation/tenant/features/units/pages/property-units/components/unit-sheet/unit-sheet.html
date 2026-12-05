@@ -1,0 +1,73 @@
+@if (loading()) {
+  <section class="sheet" aria-busy="true">
+    <p class="sr-only">Cargando la ficha</p>
+    <span class="photo skel" aria-hidden="true"></span>
+    <div class="body" aria-hidden="true">
+      <span class="skel line w-200"></span>
+      <span class="skel line w-full"></span>
+      <span class="skel line w-half"></span>
+    </div>
+  </section>
+} @else if (unit(); as u) {
+  <section class="sheet" aria-label="Ficha de la propiedad">
+    <div class="photo">
+      @let photos = u.mediaUrls ?? [];
+      @if (photos.length) {
+        <img [src]="photos[0]" alt="" loading="lazy" decoding="async" />
+        @if (photos.length > 1) {
+          <span class="photo-n">{{ photos.length }} fotos</span>
+        }
+      } @else {
+        <span class="photo-empty">
+          <ng-icon name="bootstrapHouseDoor" size="36px" aria-hidden="true"></ng-icon>
+          Sin fotos
+        </span>
+      }
+    </div>
+
+    <div class="body">
+      <dl class="facts">
+        @for (f of facts(); track f.label) {
+          <div class="fact">
+            <dt>{{ f.label }}</dt>
+            <dd [class.muted]="f.muted">{{ f.value }}</dd>
+          </div>
+        }
+        <div class="fact">
+          <dt>Canales</dt>
+          <dd>
+            @for (ch of channels(); track ch) {
+              <span [class]="'ch ch--' + ch">{{ channelLabels[ch] }}</span>
+            } @empty {
+              <span class="muted">Sin canales</span>
+            }
+          </dd>
+        </div>
+      </dl>
+
+      @if (u.description) {
+        <p class="desc">{{ u.description }}</p>
+      }
+
+      @if (u.amenities?.length) {
+        <div class="amen">
+          <h2 class="amen-t">Incluye</h2>
+          <ul class="pills">
+            @for (a of u.amenities; track a) {
+              <li class="pill">{{ a }}</li>
+            }
+          </ul>
+        </div>
+      }
+
+      <div class="acts">
+        <app-ui-button variant="secondary" (click)="edit.emit(u.id)">Editar ficha</app-ui-button>
+      </div>
+    </div>
+  </section>
+} @else {
+  <section class="empty">
+    <h2 class="empty-t">Aún no tiene precio ni capacidad</h2>
+    <app-ui-button (click)="complete.emit()">Completar ficha</app-ui-button>
+  </section>
+}

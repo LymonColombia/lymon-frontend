@@ -125,7 +125,6 @@ export interface Unit {
   bedrooms?: Bedroom[];
   inventoryCount?: number;
   pricePerNight?: number;
-  isShared?: boolean;
   amenities?: string[];
   bathroomsCount?: number;
   rating?: number | null;

@@ -22,10 +22,10 @@ export class PropertyScopeComponent {
 
   protected readonly open = signal(false);
 
-  protected readonly count = computed(() => this.scope.properties().length);
+  protected readonly count = computed(() => this.scope.options().length);
   protected readonly label = computed(() => {
     if (this.count() === 0) return 'Sin propiedades';
-    return this.scope.selected()?.name ?? 'Todas las propiedades';
+    return this.scope.shown()?.name ?? 'Todas las propiedades';
   });
   protected readonly canAdd = computed(() => this.session.currentUser()?.role !== 'STAFF');
 

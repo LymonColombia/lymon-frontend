@@ -10,11 +10,14 @@ import { GetPropertiesUseCase } from '@/domain/shared/property/use-cases/get-pro
 import { GetUnitUseCase } from '@/domain/shared/property/use-cases/get-unit.use-case';
 import { DeleteUnitUseCase } from '@/domain/shared/property/use-cases/delete-unit.use-case';
 import { ROOM_MESSAGES } from '@/domain/shared/property/room.constants';
+import { GetReservationsUseCase } from '@/domain/shared/reservation/use-cases/get-reservations.use-case';
 
 const mockGetUnits = { execute: vi.fn() };
 const mockGetProperties = { execute: vi.fn() };
 const mockGetUnit = { execute: vi.fn() };
 const mockDeleteUnit = { execute: vi.fn() };
+// Tonight's occupancy and the per-unit details load in the background; they answer empty here.
+const mockGetReservations = { execute: () => of({ reservations: [] }) };
 
 const MOCK_PROPERTY = { id: 'p1', name: 'Hotel Demo', propertyType: 'HOTEL' };
 const MOCK_UNITS = [
@@ -23,14 +26,15 @@ const MOCK_UNITS = [
 ];
 
 function activatedRouteStub(propertyId: string | null) {
-  return {
-    snapshot: {
-      queryParamMap: convertToParamMap(propertyId ? { propertyId } : {}),
-    },
-  };
+  const params = convertToParamMap(propertyId ? { propertyId } : {});
+  const none = convertToParamMap({});
+  return { snapshot: { queryParamMap: params, paramMap: none }, queryParamMap: of(params), paramMap: of(none) };
 }
 
 async function setup(pid: string | null = 'p1') {
+  if (!mockGetUnit.execute.getMockImplementation()) {
+    mockGetUnit.execute.mockImplementation((id: string) => of({ id, name: id }));
+  }
   await TestBed.configureTestingModule({
     imports: [PropertyUnitsComponent],
     providers: [
@@ -39,6 +43,7 @@ async function setup(pid: string | null = 'p1') {
       { provide: GetPropertiesUseCase, useValue: mockGetProperties },
       { provide: GetUnitUseCase, useValue: mockGetUnit },
       { provide: DeleteUnitUseCase, useValue: mockDeleteUnit },
+      { provide: GetReservationsUseCase, useValue: mockGetReservations },
       { provide: ActivatedRoute, useValue: activatedRouteStub(pid) },
     ],
     schemas: [NO_ERRORS_SCHEMA],
@@ -62,35 +67,18 @@ describe('PropertyUnitsComponent – sin propertyId en URL', () => {
     TestBed.resetTestingModule();
   });
 
-  it('navega a /admin/properties si no hay propertyId', async () => {
-    await setup(null);
-    // ngOnInit already ran during fixture.detectChanges(); spy after the fact
-    // Re-trigger to capture: use a new component
-    TestBed.resetTestingModule();
-    vi.clearAllMocks();
-    mockGetProperties.execute.mockReturnValue(of([]));
-    mockGetUnits.execute.mockReturnValue(of([]));
-    await TestBed.configureTestingModule({
-      imports: [PropertyUnitsComponent],
-      providers: [
-        provideRouter([]),
-        { provide: GetUnitsUseCase, useValue: mockGetUnits },
-        { provide: GetPropertiesUseCase, useValue: mockGetProperties },
-        { provide: GetUnitUseCase, useValue: mockGetUnit },
-        { provide: DeleteUnitUseCase, useValue: mockDeleteUnit },
-        { provide: ActivatedRoute, useValue: activatedRouteStub(null) },
-      ],
-      schemas: [NO_ERRORS_SCHEMA],
-    })
-      .overrideComponent(PropertyUnitsComponent, {
-        set: { imports: [], schemas: [NO_ERRORS_SCHEMA] },
-      })
-      .compileComponents();
-    const router2 = TestBed.inject(Router);
-    const spy = vi.spyOn(router2, 'navigate');
-    const fixture2 = TestBed.createComponent(PropertyUnitsComponent);
-    fixture2.detectChanges();
-    expect(spy).toHaveBeenCalledWith(['/admin/properties']);
+  it('carga las habitaciones de todas las propiedades', async () => {
+    // the header picker persists its choice; start from "all properties"
+    localStorage.clear();
+    mockGetProperties.execute.mockReturnValue(of([MOCK_PROPERTY, { ...MOCK_PROPERTY, id: 'p2', name: 'Casa Demo' }]));
+    mockGetUnits.execute.mockImplementation((pid: string) => of([{ id: `${pid}-u1`, name: 'Doble' }]));
+    const { component } = await setup(null);
+    expect(component.allMode()).toBe(true);
+    expect(component.title()).toBe('Habitaciones');
+    expect(mockGetUnits.execute).toHaveBeenCalledWith('p1');
+    expect(mockGetUnits.execute).toHaveBeenCalledWith('p2');
+    expect(component.units().length).toBe(2);
+    expect(component.rows().map((r) => r.place)).toEqual(['Hotel Demo', 'Casa Demo']);
   });
 });
 

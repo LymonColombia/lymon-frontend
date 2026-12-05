@@ -1,0 +1,511 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand (LyHost, .ly-theme) · redesign: full
+ * paper: var(--surface) · accent: var(--primary) · display: Geist · body: Geist
+ * nav: kept (tenant shell) · signature: the Hoy column, how many of each room type are taken tonight · states: loading, empty, no match, full
+ * axes: light/grotesk-sans/cool · posture: one table card · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H- E4 S4 R4 V4 · weakest: E, beds and channels land after the list; their cells hold a placeholder line so nothing jumps
+ * waive 34 · overflow-x: clip lives on html and body in src/styles.css; 26b · no disabled controls in the table; 24b skeleton.css · shared skeleton import */
+@import '../../../../../../styles/skeleton.css';
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.card {
+  container: rooms / inline-size;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--ly-r-xl);
+  background: var(--surface-raised);
+  font-family: var(--font-sans);
+  color: var(--ink);
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.meta {
+  margin-top: 2px;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.meta b {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Toolbar */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 12px;
+}
+
+.search {
+  display: flex;
+  flex: 0 1 360px;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 8px 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--ly-r-full);
+  background: var(--surface-raised);
+  color: var(--ink-muted);
+}
+
+.search:focus-within {
+  border-color: var(--primary-text);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.search-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 100%;
+  cursor: text;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 400 16px/20px var(--font-sans);
+}
+
+.search input::placeholder {
+  color: var(--ink-muted);
+}
+
+.search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.search-clear {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--ly-r-full);
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 150ms ease-out,
+    background-color 150ms ease-out;
+}
+
+.search.has-value .search-clear {
+  opacity: 1;
+  visibility: visible;
+}
+
+.search-clear:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+
+.search-clear:active {
+  transform: scale(0.92);
+}
+
+.search-clear:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.count {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* States */
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 32px 24px;
+}
+
+.state-t {
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.linkbtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary-text);
+  font: 600 14px/20px var(--font-sans);
+  cursor: pointer;
+}
+
+.linkbtn:hover {
+  text-decoration: underline;
+}
+
+.linkbtn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.skel-list {
+  padding: 0 16px 12px;
+}
+
+.skel-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+/* Table */
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.tbl th {
+  padding: 8px 16px;
+  color: var(--ink-muted);
+  font: 500 13px/18px var(--font-sans);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tbl td {
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.tbl .num {
+  text-align: right;
+}
+
+.c-price {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.per {
+  display: none;
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.row {
+  position: relative;
+  transition: background-color 150ms ease-out;
+}
+
+.row:hover,
+.row:has(.row-link:focus-visible) {
+  background: var(--surface-sunken);
+}
+
+.row:has(.row-link:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.who-t {
+  min-width: 0;
+}
+
+.thumb {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: var(--ly-r-md);
+  background: var(--surface-sunken);
+  color: var(--line-strong);
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.skel-row .thumb {
+  width: 48px;
+}
+
+.row-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 14px/20px var(--font-sans);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.row-link::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.row-link:focus-visible {
+  outline: none;
+}
+
+/* Tonight: words first, a thin meter for room types with several copies */
+.c-today {
+  white-space: nowrap;
+}
+
+.today {
+  display: block;
+  color: var(--ink-muted);
+}
+
+.today--busy {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.meter {
+  display: block;
+  width: 96px;
+  height: 4px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: var(--ly-r-full);
+  background: var(--surface-sunken);
+}
+
+.row:hover .meter {
+  background: var(--line);
+}
+
+.meter-fill {
+  display: block;
+  height: 100%;
+  background: var(--primary-text);
+  transform-origin: left center;
+}
+
+/* Channels: the coloured word, no dot */
+.chs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.ch {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ch--ab {
+  color: var(--ab-bg);
+}
+
+.ch--bk {
+  color: var(--bk-bg);
+}
+
+.ch--vr {
+  color: var(--vr-bg);
+}
+
+.c-acts {
+  width: 48px;
+  text-align: right;
+}
+
+.c-acts app-ui-menu {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+}
+
+/* every row's menu is its own layer: the open one must sit above the triggers of the rows below */
+.c-acts app-ui-menu:has([aria-expanded='true']) {
+  z-index: 2;
+}
+
+.more {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--ly-r-full);
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out;
+}
+
+.more::before {
+  position: absolute;
+  inset: -6px;
+  content: '';
+}
+
+.more:hover,
+.more[aria-expanded='true'] {
+  background: var(--surface-raised);
+  color: var(--ink);
+}
+
+.more:active {
+  transform: scale(0.94);
+}
+
+.more:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Narrow: each room type becomes a compact block, the name and menu on top */
+@container rooms (max-width: 720px) {
+  .tbl thead {
+    display: none;
+  }
+
+  .tbl,
+  .tbl tbody {
+    display: block;
+  }
+
+  .row {
+    display: grid;
+    grid-template-areas:
+      'room room acts'
+      'cap today today'
+      'price ch ch';
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px;
+    gap: 8px 16px;
+    padding: 16px;
+    border-top: 1px solid var(--line);
+  }
+
+  .tbl td {
+    padding: 0;
+    border: 0;
+  }
+
+  .c-room { grid-area: room; }
+  .c-cap { grid-area: cap; }
+  .c-today { grid-area: today; }
+  .c-price { grid-area: price; text-align: left; }
+  .c-ch { grid-area: ch; }
+  .c-acts { grid-area: acts; width: auto; }
+
+  .tbl .num {
+    text-align: left;
+  }
+
+  .per {
+    display: inline;
+  }
+
+  .c-today {
+    white-space: normal;
+  }
+
+  .skel-row {
+    grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .skel-row > :nth-child(n + 4) {
+    display: none;
+  }
+}
+
+@container rooms (max-width: 400px) {
+  .row {
+    grid-template-areas:
+      'room acts'
+      'cap cap'
+      'today today'
+      'price price'
+      'ch ch';
+    grid-template-columns: minmax(0, 1fr) 40px;
+  }
+
+  .search {
+    flex-basis: 100%;
+  }
+}
+
+/* A new property's rooms (or the skeleton) fade in instead of snapping into place */
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.tbl,
+.skel-list,
+.state {
+  animation: view-in 220ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tbl,
+  .skel-list,
+  .state {
+    animation: none;
+  }
+
+  .row,
+  .search-clear,
+  .more {
+    transition: none;
+  }
+
+  .search-clear:active,
+  .more:active {
+    transform: none;
+  }
+}
