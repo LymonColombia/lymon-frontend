@@ -33,7 +33,7 @@ export interface BookingRoomCard {
   readonly features: readonly BookingRoomFeature[];
   readonly amenities: readonly string[];
   readonly badgeLabel: string;
-  readonly badgeVariant?: 'available' | 'shared' | 'last';
+  readonly badgeVariant?: 'available' | 'last';
   readonly featured?: boolean;
   readonly images?: readonly string[];
   readonly rating?: number;
