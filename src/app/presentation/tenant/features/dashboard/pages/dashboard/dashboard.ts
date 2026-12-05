@@ -75,7 +75,6 @@ import {
   homeTitle,
   monthBookings,
   moveGroup,
-  plural,
   pulseItems,
   snapshot,
   staysByGuest,
@@ -84,6 +83,7 @@ import {
   todoItems,
   unitGroups,
 } from './dashboard.utils';
+import { plural } from '@/presentation/tenant/utils/format';
 import { holdInPlace, keepAt, slide } from './dashboard.motion';
 import { OccupancyRingComponent } from './components/occupancy-ring/occupancy-ring';
 

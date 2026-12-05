@@ -45,8 +45,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     icon: 'bootstrapBarChart',
     items: [
       { label: 'Propiedades', route: '/admin/properties' },
-      // No reports page exists yet; the audit log stands in until one does.
-      { label: 'Reportes', route: '/admin/audit-log' },
+      { label: 'Reportes', route: '/admin/reports' },
     ],
   },
 ];
@@ -56,6 +55,7 @@ const EXTRA_PAGES: readonly { route: string; label: string; group: string | null
   { route: '/admin/incidents', label: 'Novedades laborales', group: 'Equipo' },
   { route: '/admin/settings', label: 'Configuración', group: null },
   { route: '/admin/plans', label: 'Planes', group: null },
+  { route: '/admin/audit-log', label: 'Registro de auditoría', group: 'Negocio' },
 ];
 
 export interface Crumb {

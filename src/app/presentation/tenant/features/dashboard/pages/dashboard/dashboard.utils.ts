@@ -1,14 +1,8 @@
 /* Inicio, operación: built from design/lyhost (spec/dashboard/sections/05-home-operacion.html). */
 import { Reservation } from '@/domain/shared/reservation/reservation.model';
-import {
-  Channel,
-  channelOf,
-  dateOf,
-  dayNumber,
-} from '@/presentation/tenant/features/reservations/components/reservation-calendar/calendar.utils';
-
-/** The calendar's channels plus `mn`: a booking the team typed in, told apart from a direct LyHost one. */
-export type HomeChannel = Channel | 'mn';
+import { dateOf, dayNumber } from '@/presentation/tenant/features/reservations/components/reservation-calendar/calendar.utils';
+import { CHANNEL_NAMES, HOME_CHANNELS, HomeChannel, homeChannel } from '@/presentation/tenant/utils/channel';
+import { money, plural } from '@/presentation/tenant/utils/format';
 
 export interface HomeUnit {
   id: string;
@@ -166,17 +160,8 @@ export const TILE_STATES: Readonly<Record<TileKind, string>> = {
   free: 'Libre',
 };
 
-export const CHANNEL_NAMES: Readonly<Record<HomeChannel, { label: string; long: string }>> = {
-  ly: { label: 'LyHost', long: 'LyHost directa' },
-  mn: { label: 'Manual', long: 'Manual' },
-  ab: { label: 'Airbnb', long: 'Airbnb' },
-  bk: { label: 'Booking.com', long: 'Booking.com' },
-  ot: { label: 'Otros', long: 'Otros canales' },
-};
-
 /** Channels that charge no commission: direct bookings and the ones the team typed in. */
 const NO_FEE: ReadonlySet<HomeChannel> = new Set(['ly', 'mn']);
-const CHANNELS: readonly HomeChannel[] = ['ly', 'mn', 'ab', 'bk', 'ot'];
 /** Shown only when some booking came through them. */
 const OPTIONAL_CHANNELS: ReadonlySet<HomeChannel> = new Set(['mn', 'ot']);
 /** Pending moves shown per group before "Ver más". */
@@ -202,17 +187,6 @@ const IN_STATUSES = new Set(['active', 'check-in', 'checked-in']);
 const OUT_STATUSES = new Set(['finished', 'checked-out', 'finalizada']);
 const CANCELLED = new Set(['cancelled', 'canceled', 'cancelada']);
 
-const NUMBER = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
-
-export function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
-/** `$ 68.080.000` */
-export function money(value: number): string {
-  return `$ ${NUMBER.format(Math.round(value))}`;
-}
-
 /** `Ana, Luis y Marta`; past `max` names, `Ana, Luis y 3 más`. */
 export function listNames(names: readonly string[], max = Infinity): string {
   if (names.length > max) return `${names.slice(0, max).join(', ')} y ${names.length - max} más`;
@@ -223,11 +197,6 @@ export function listNames(names: readonly string[], max = Infinity): string {
 /** `todas las propiedades` → `Todas las propiedades` */
 export function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-/** Like the calendar's channel, with the bookings the team typed in kept apart from direct ones. */
-export function homeChannel(source: string | undefined | null): HomeChannel {
-  return (source ?? '').trim().toUpperCase() === 'MANUAL' ? 'mn' : channelOf(source);
 }
 
 /** `mié 18 nov` for the night `offset` days after `today`. */
@@ -523,7 +492,7 @@ export function channelMix(month: readonly HomeBooking[], monthName: string, see
   }
   const n = month.length || 1;
   const pct = (c: HomeChannel) => Math.round((count[c] / n) * 100);
-  const shown = CHANNELS.filter((c) => !OPTIONAL_CHANNELS.has(c) || count[c] > 0);
+  const shown = HOME_CHANNELS.filter((c) => !OPTIONAL_CHANNELS.has(c) || count[c] > 0);
 
   const rows = shown.map((c) => {
     const cells = [`${count[c]} (${pct(c)} %)`];
