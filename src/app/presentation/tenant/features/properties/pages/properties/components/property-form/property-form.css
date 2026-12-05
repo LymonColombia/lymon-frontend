@@ -1,110 +1,252 @@
-.form-card {
-  background: var(--color-bg-primary);
-  border-radius: var(--radius-xl);
-  padding: var(--spacing-3xl);
-  box-shadow: var(--shadow-sm);
+/* Hallmark · shape: app screen (side-panel form) · genre: modern-minimal · theme: brand (LyHost, .ly-theme) · redesign: full
+ * paper: var(--surface-raised) · accent: var(--primary) · display: Geist · body: Geist
+ * nav: kept (drawer chrome) · signature: what guests book, asked first · states: idle, invalid, disabled (editing) · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H- E4 S4 R4 V4 · weakest: E, the map picker keeps its own legacy look inside the Ubicación section
+ * waive 34 · overflow-x: clip lives on html and body in src/styles.css */
+:host {
+  container: pform / inline-size;
+  display: block;
 }
 
-.section-title {
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text-primary);
-  margin-bottom: var(--spacing-xl);
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-}
-
-.section-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-md);
-  background: var(--color-bg-tertiary);
-  color: var(--color-primary-dark);
-}
-
-.section-separator {
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-primary-dark);
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  margin: var(--spacing-xl) 0 var(--spacing-lg);
-  padding-bottom: var(--spacing-sm);
-  border-bottom: var(--input-border-width) solid var(--color-border-light);
-}
-
-.form-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--spacing-lg);
-  margin-bottom: var(--spacing-lg);
-}
-
-.form-group {
+.pform {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-sm);
-  margin-bottom: var(--spacing-lg);
+  font-family: var(--font-sans);
+  color: var(--ink);
 }
 
-.form-group label {
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text-primary);
-}
-
-.required {
-  color: var(--color-error);
-}
-
-.form-group textarea {
-  width: 100%;
-  padding: var(--input-padding);
-  font-family: var(--font-secondary);
-  font-size: var(--font-size-sm);
-  border: var(--input-border-width) solid var(--color-border-light);
-  border-radius: var(--radius-md);
-  outline: none;
-  transition: all var(--transition-fast);
-  background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  resize: vertical;
-  min-height: var(--spacing-6xl);
-}
-
-.form-group textarea:focus {
-  border-color: var(--color-primary);
-  box-shadow: var(--input-focus-ring);
-}
-
-.form-group textarea.input-invalid {
-  border-color: var(--color-error);
-}
-
-.field-error {
-  font-size: var(--font-size-xs);
-  color: var(--color-error);
-}
-
-.static-policy {
+/* sections of one form, a hairline between them */
+.sec {
   display: flex;
-  align-items: center;
-  height: 40px;
-  padding: var(--input-padding);
-  font-family: var(--font-secondary);
-  font-size: var(--font-size-sm);
-  border: var(--input-border-width) solid var(--color-border-light);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-tertiary);
-  color: var(--color-text-primary);
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
-@media (max-width: 768px) {
-  .form-row {
-    grid-template-columns: 1fr;
+.sec + .sec {
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--line);
+}
+
+.sec-t {
+  margin: 0;
+  color: var(--ink);
+  font: 600 16px/22px var(--font-sans);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.field,
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.lbl {
+  padding: 0;
+  color: var(--ink);
+  font: 500 14px/20px var(--font-sans);
+}
+
+.hint {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.err {
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.area {
+  width: 100%;
+  min-height: 88px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--ly-r-md);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: 400 16px/22px var(--font-sans);
+  resize: vertical;
+  transition: border-color 150ms ease-out;
+}
+
+.area:hover {
+  border-color: var(--ink-muted);
+}
+
+.area:focus-visible {
+  border-color: var(--primary-text);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.area--bad {
+  border-color: var(--danger);
+}
+
+/* What guests book: two big options, the choice that decides rooms or one listing */
+.rent-opts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.rent-opt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--ly-r-lg);
+  background: var(--surface-raised);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out;
+}
+
+.rent-opt:hover {
+  background: var(--surface-sunken);
+}
+
+.rent-opt.on {
+  border-color: var(--primary-text);
+  background: var(--primary-soft);
+}
+
+.rent-opt:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.rent-opt:active {
+  transform: scale(0.99);
+}
+
+.choice:disabled .rent-opt {
+  cursor: not-allowed;
+}
+
+.choice:disabled .rent-opt:not(.on) {
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.choice:disabled .rent-opt:not(.on) .rent-t {
+  color: var(--ink-muted);
+}
+
+.rent-opt input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rent-t {
+  color: var(--ink);
+  font: 600 15px/22px var(--font-sans);
+}
+
+.rent-h {
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip {
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--ly-r-full);
+  background: var(--surface-raised);
+  color: var(--ink-muted);
+  font: 500 14px/20px var(--font-sans);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out,
+    border-color 150ms ease-out;
+}
+
+.chip:hover {
+  background: var(--surface-sunken);
+  color: var(--ink);
+}
+
+.chip:active {
+  transform: scale(0.97);
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.chip.on {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* Things that come and go (an error, a chip) fade in place */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+
+.fade-in {
+  animation: fade-in 160ms var(--ease-out);
+}
+
+.fade-out {
+  animation: fade-in 120ms var(--ease-out) reverse both;
+}
+
+@container pform (max-width: 380px) {
+  .row,
+  .rent-opts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rent-opt,
+  .chip,
+  .area {
+    transition: none;
+  }
+
+  .fade-in,
+  .fade-out {
+    animation: none;
+  }
+
+  .rent-opt:active,
+  .chip:active {
+    transform: none;
   }
 }

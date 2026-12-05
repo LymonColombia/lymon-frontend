@@ -13,6 +13,18 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import * as L from 'leaflet';
 import { OpenStreetMapProvider } from 'leaflet-geosearch';
 
+/** Before an address is set the map opens on Colombia, not on the whole world. */
+const DEFAULT_CENTER: L.LatLngExpression = [4.6, -74.1];
+const DEFAULT_ZOOM = 5;
+/** Zoom once an address is placed: street level. */
+const MARKER_ZOOM = 16;
+const SEARCH_DEBOUNCE_MS = 350;
+/** Lets a click on a suggestion land before the list closes on blur. */
+const BLUR_CLOSE_MS = 150;
+const MIN_QUERY_LENGTH = 3;
+const MAX_RESULTS = 6;
+const PIN_SIZE: L.PointTuple = [32, 40];
+
 export interface AddressLocationValue {
   address: string;
   lat: number | null;
@@ -59,20 +71,21 @@ interface GeosearchResult {
 })
 export class AddressMapPickerComponent implements ControlValueAccessor, OnDestroy {
   private readonly provider = new OpenStreetMapProvider({
-    params: { addressdetails: 1, limit: 6, 'accept-language': 'es' },
+    params: { addressdetails: 1, limit: MAX_RESULTS, 'accept-language': 'es' },
   });
 
   private readonly markerIcon = L.divIcon({
     className: 'custom-marker',
-    html: '<div class="marker-pin"></div>',
-    iconSize: [28, 36],
-    iconAnchor: [14, 36],
+    html: '<span class="marker-pin"></span><span class="marker-shadow"></span>',
+    iconSize: PIN_SIZE,
+    iconAnchor: [PIN_SIZE[0] / 2, PIN_SIZE[1]],
   });
 
   private map?: L.Map;
   private marker?: L.Marker;
   private pendingCenter?: L.LatLngExpression;
   private searchTimeout?: ReturnType<typeof setTimeout>;
+  private blurTimeout?: ReturnType<typeof setTimeout>;
   private resizeObserver?: ResizeObserver;
   private onChange: (value: AddressLocationValue) => void = () => {
     // Replaced by registerOnChange
@@ -99,6 +112,8 @@ export class AddressMapPickerComponent implements ControlValueAccessor, OnDestro
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.searchTimeout);
+    clearTimeout(this.blurTimeout);
     this.resizeObserver?.disconnect();
     this.map?.remove();
   }
@@ -138,7 +153,7 @@ export class AddressMapPickerComponent implements ControlValueAccessor, OnDestro
       clearTimeout(this.searchTimeout);
     }
 
-    if (!value || value.trim().length < 3) {
+    if (!value || value.trim().length < MIN_QUERY_LENGTH) {
       this.isSearching.set(false);
       return;
     }
@@ -146,7 +161,7 @@ export class AddressMapPickerComponent implements ControlValueAccessor, OnDestro
     this.isSearching.set(true);
     this.searchTimeout = setTimeout(() => {
       void this.search(value.trim());
-    }, 350);
+    }, SEARCH_DEBOUNCE_MS);
   }
 
   onInputFocus(): void {
@@ -154,10 +169,10 @@ export class AddressMapPickerComponent implements ControlValueAccessor, OnDestro
   }
 
   onInputBlur(): void {
-    setTimeout(() => {
+    this.blurTimeout = setTimeout(() => {
       this.suggestions.set([]);
       this.hasNoResults.set(false);
-    }, 150);
+    }, BLUR_CLOSE_MS);
   }
 
   selectSuggestion(result: GeosearchResult): void {
@@ -189,7 +204,9 @@ export class AddressMapPickerComponent implements ControlValueAccessor, OnDestro
 
   private initMap(): void {
     const container = this.mapContainer().nativeElement;
-    this.map = L.map(container).setView([0, 0], 2);
+    this.map = L.map(container, { zoomControl: false }).setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+    L.control.zoom({ position: 'bottomright', zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(this.map);
+    this.map.attributionControl.setPrefix(false);
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
@@ -222,7 +239,7 @@ export class AddressMapPickerComponent implements ControlValueAccessor, OnDestro
   private updateMarker(lat: number, lng: number): void {
     if (!this.map) return;
 
-    this.map.setView([lat, lng], 16);
+    this.map.setView([lat, lng], MARKER_ZOOM);
 
     if (this.marker) {
       this.marker.setLatLng([lat, lng]);

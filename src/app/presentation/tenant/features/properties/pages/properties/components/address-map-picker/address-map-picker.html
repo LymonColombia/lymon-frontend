@@ -1,5 +1,9 @@
 <div class="address-picker">
   <div class="address-input-wrapper">
+    <svg class="address-icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M8 15s5-4.6 5-8.5A5 5 0 0 0 3 6.5C3 10.4 8 15 8 15Z" />
+      <circle cx="8" cy="6.5" r="1.8" />
+    </svg>
     <input
       id="address-input"
       type="text"
@@ -18,16 +22,16 @@
   </div>
 
   @if (error()) {
-    <span class="field-error">{{ error() }}</span>
+    <span class="field-error" animate.enter="fade-in" animate.leave="fade-out">{{ error() }}</span>
   }
   @if (hasNoResults() && addressText().length > 0) {
-    <span class="field-error">
-      Ubicación no encontrada por dirección. Hacé click en el mapa para marcarla manualmente.
+    <span class="field-error" animate.enter="fade-in" animate.leave="fade-out">
+      No encontramos esa dirección. Marca el punto en el mapa.
     </span>
   }
 
   @if (suggestions().length > 0) {
-    <ul class="suggestions-list">
+    <ul class="suggestions-list" animate.enter="fade-in" animate.leave="fade-out">
       @for (suggestion of suggestions(); track $index) {
         <li>
           <button

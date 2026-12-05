@@ -1,199 +1,252 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand (LyHost, .ly-theme) · redesign: full
+ * paper: var(--surface) · accent: var(--primary) · display: Geist · body: Geist
+ * nav: kept (tenant shell) · signature: tonight's occupancy, on the card and in the rooms table · states: loading, empty, error, full
+ * axes: light/grotesk-sans/cool · posture: grid of covers · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H- E4 S4 R4 V3 · weakest: V, the cover without a photo; it shows the type's icon on a sunken field, never a stock picture */
+@import '../../../../../../styles/skeleton.css';
+
 :host {
   display: block;
+  min-width: 0;
 }
 
-.property-card {
+.pc {
   position: relative;
+  container: pcard / inline-size;
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-lg);
-  min-height: 250px;
-  padding: var(--spacing-3xl);
-  border: var(--input-border-width) solid var(--color-primary-light);
-  border-radius: var(--radius-xl);
-  background:
-    linear-gradient(var(--color-bg-primary), var(--color-bg-primary)) padding-box,
-    var(--color-primary-gradient) border-box;
-  box-shadow: var(--shadow-sm);
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--ly-r-xl);
+  background: var(--surface-raised);
+  font-family: var(--font-sans);
   transition:
-    transform var(--transition-fast),
-    box-shadow var(--transition-fast);
+    transform 200ms var(--ease-out),
+    border-color 150ms ease-out;
 }
 
-.property-card:hover {
-  transform: translateY(calc(var(--spacing-xs) * -1));
-  box-shadow: var(--shadow-lg);
-  border-color: var(--color-primary);
+.pc:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-2px);
 }
 
-.property-card-content {
+.pc:has(.pc-link:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.pc:active {
+  transform: translateY(0);
+}
+
+.pc-photo {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  background: var(--surface-sunken);
+}
+
+.pc-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pc-ph {
+  color: var(--line-strong);
+}
+
+.pc-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px 20px;
+}
+
+.pc-head {
   display: flex;
   align-items: flex-start;
-  gap: var(--spacing-lg);
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.property-visual {
-  width: 112px;
-  height: 112px;
-  flex-shrink: 0;
-  border-radius: var(--radius-lg);
-  border: var(--input-border-width) solid var(--color-border-light);
-  background: var(--color-bg-tertiary);
-  color: var(--color-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.property-visual ng-icon {
-  width: 62px;
-  height: 62px;
-}
-
-.property-details {
+.pc-title {
   min-width: 0;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
 }
 
-.property-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--spacing-xs) var(--spacing-md);
-  border-radius: var(--radius-full);
-  border: var(--input-border-width) solid var(--color-border-light);
-  background: var(--color-primary-gradient);
-  color: var(--color-bg-tertiary);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: 0.4px;
+.pc-name {
+  margin: 0;
+  font: 600 17px/24px var(--font-sans);
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.pc-link {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+/* the whole card is the link */
+.pc-link::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.pc-link:focus-visible {
+  outline: none;
+}
+
+.pc-where {
+  margin: 2px 0 0;
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.pc-menu {
+  position: relative;
+  z-index: 1;
+  flex: none;
+}
+
+/* the open menu's card rises above its neighbours, so the panel is never under the next cover */
+:host:has([aria-expanded='true']) {
+  position: relative;
+  z-index: 2;
+}
+
+.pc-more {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: -4px -8px 0 0;
+  border: 0;
+  border-radius: var(--ly-r-full);
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out;
+}
+
+/* a 44px target around the 32px circle */
+.pc-more::before {
+  position: absolute;
+  inset: -6px;
+  content: '';
+}
+
+.pc-more:hover,
+.pc-more[aria-expanded='true'] {
+  background: var(--surface-sunken);
+  color: var(--ink);
+}
+
+.pc-more:active {
+  transform: scale(0.94);
+}
+
+.pc-more:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.pc-mode {
+  align-self: flex-start;
+  margin: 0;
+  padding: 2px 10px;
+  border-radius: var(--ly-r-full);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font: 500 13px/20px var(--font-sans);
+}
+
+/* a whole house reads apart from a hotel at a glance: outline instead of fill */
+.pc-mode--entire {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--ink);
+}
+
+.pc-note {
+  margin: auto 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.pc-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: auto 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.pc-stat {
+  min-width: 0;
+  padding: 0 12px;
+}
+
+.pc-stat:first-child {
+  padding-left: 0;
+}
+
+.pc-stat + .pc-stat {
+  border-left: 1px solid var(--line);
+}
+
+.pc-stat dt {
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.pc-stat dd {
+  margin: 2px 0 0;
+  color: var(--ink);
+  font: 600 15px/22px var(--font-sans);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.property-name {
-  margin: 0;
-  font-size: var(--font-size-3xl);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text-primary);
-  line-height: var(--line-height-tight);
-  word-break: break-word;
-}
-
-.property-meta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--spacing-sm);
-}
-
-.property-city {
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-}
-
-.property-menu-wrapper {
-  position: absolute;
-  top: var(--spacing-lg);
-  right: var(--spacing-lg);
-}
-
-.property-menu-trigger {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--btn-height-md);
-  height: var(--btn-height-md);
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-md);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  transition: background var(--transition-fast), color var(--transition-fast);
-}
-
-.property-menu-trigger:hover {
-  background: var(--color-bg-tertiary);
-  color: var(--color-text-primary);
-}
-
-.property-menu-dropdown {
-  position: absolute;
-  top: calc(100% + var(--spacing-xs));
-  right: 0;
-  min-width: 140px;
-  background: var(--color-bg-primary);
-  border: var(--input-border-width) solid var(--color-border-light);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
-  z-index: var(--z-dropdown);
-  overflow: hidden;
-}
-
-.property-menu-item {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  width: 100%;
-  padding: var(--spacing-sm) var(--spacing-md);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-primary);
-  font-family: var(--font-primary);
-  text-align: left;
-  transition: background var(--transition-fast);
-}
-
-.property-menu-item:hover {
-  background: var(--color-bg-tertiary);
-}
-
-.property-menu-item-danger {
-  color: var(--color-danger);
-}
-
-.property-card-actions {
-  display: flex;
-  align-items: stretch;
-  margin-top: auto;
-  width: 100%;
-  gap: 10px;
-}
-
-.property-card-actions app-button {
-  flex: 1;
-}
-
-@media (max-width: 768px) {
-  .property-card {
-    min-height: 210px;
-    padding: var(--spacing-2xl);
+/* narrow cards: each figure on its own row, label left and value right */
+@container pcard (max-width: 300px) {
+  .pc-stats {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
   }
 
-  .property-card-content {
-    gap: var(--spacing-md);
+  .pc-stat,
+  .pc-stat:first-child {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0;
   }
 
-  .property-visual {
-    width: 78px;
-    height: 78px;
+  .pc-stat + .pc-stat {
+    border-left: 0;
   }
 
-  .property-visual ng-icon {
-    width: 42px;
-    height: 42px;
+  .pc-stat dd {
+    margin: 0;
   }
+}
 
-  .property-name {
-    font-size: var(--font-size-xl);
+@media (prefers-reduced-motion: reduce) {
+  .pc,
+  .pc:hover,
+  .pc-more:active {
+    transform: none;
+    transition: none;
   }
 }

@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { PropertyType, RentalMode, getRentalMode } from '@/domain/shared/property/property.model';
+import { PROPERTY_TYPES, PROPERTY_TYPE_LABELS } from '@/domain/shared/property/property.constants';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { InputComponent } from '@/presentation/shared/components/input/input';
+import { TimePickerComponent } from '@/presentation/tenant/features/properties/pages/properties/components/time-picker/time-picker';
 import {
   AddressMapPickerComponent,
   NominatimResult,
 } from '@/presentation/tenant/features/properties/pages/properties/components/address-map-picker/address-map-picker';
-import { NgIcon, provideIcons } from '@ng-icons/core';
-import { bootstrapHouseFill } from '@ng-icons/bootstrap-icons';
 
 @Component({
   selector: 'app-property-form',
@@ -15,15 +16,48 @@ import { bootstrapHouseFill } from '@ng-icons/bootstrap-icons';
     ReactiveFormsModule,
     InputComponent,
     AddressMapPickerComponent,
-    NgIcon,
+    TimePickerComponent,
   ],
-  providers: [provideIcons({ bootstrapHouseFill })],
   templateUrl: './property-form.html',
   styleUrl: './property-form.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PropertyFormComponent {
   readonly form = input.required<FormGroup>();
+  /** How a property is rented is chosen once, when it is created. */
+  readonly creating = input(true);
+
+  protected readonly typeLabels = PROPERTY_TYPE_LABELS;
+  protected readonly modes: readonly { key: RentalMode; label: string; hint: string }[] = [
+    { key: 'ENTIRE', label: 'El alojamiento entero', hint: 'Casa, apartamento o villa' },
+    { key: 'ROOMS', label: 'Habitaciones', hint: 'Hotel, hostal o glamping' },
+  ];
+
+  protected bad(name: string): boolean {
+    const control = this.form().controls[name];
+    return control.invalid && control.touched;
+  }
+
+  protected type(): PropertyType {
+    return this.form().controls['propertyType'].value as PropertyType;
+  }
+
+  protected mode(): RentalMode {
+    return getRentalMode({ propertyType: this.type() });
+  }
+
+  protected typesFor(mode: RentalMode): PropertyType[] {
+    return PROPERTY_TYPES.filter((t) => getRentalMode({ propertyType: t }) === mode);
+  }
+
+  protected pickMode(mode: RentalMode): void {
+    if (mode !== this.mode()) this.pickType(this.typesFor(mode)[0]);
+  }
+
+  protected pickType(type: PropertyType): void {
+    this.form().controls['propertyType'].setValue(type);
+    this.form().controls['propertyType'].markAsDirty();
+  }
 
   onGeocodeResult(result: NominatimResult): void {
     const address = result.address;
