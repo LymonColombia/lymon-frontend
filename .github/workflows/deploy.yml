@@ -1,0 +1,70 @@
+name: Deploy
+
+# Ships main to AWS (lymon-infra: templates/apps/lyhost) after CI passes on it: production build,
+# uploaded to the frontend bucket that CloudFront serves at lyhost.lymon.com.co.
+# Rollback without a terminal: re-run an earlier Deploy run (it rebuilds that run's commit).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # OIDC: assume the AWS deploy role without stored keys
+
+# One deploy at a time; a newer merge waits instead of interrupting an upload.
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  # Created by lymon-infra (app stack). Trusts only main of this repository.
+  ROLE_ARN: arn:aws:iam::731211158811:role/lymon-prod-lyhost-frontend-deploy
+  BUCKET: s3://lymon-prod-lyhost-frontend-731211158811
+  DIST: dist/lymon-frontend/browser
+
+jobs:
+  deploy:
+    # Automatic runs only for a CI run on a push to main of this repository. A fork's PR can
+    # have a branch named main too: its code must never reach the deploy role.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # workflow_run: the commit CI tested, not whatever main is now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec ng build --configuration production
+
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ env.ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Hashed JS/CSS first, cached for a year (a new build gives them new names). Then the other
+      # files (icons, fonts) with a short cache, and index.html last and never cached, so it never
+      # points at files that aren't uploaded yet.
+      # ponytail: older builds' chunks are never deleted, so tabs still running an old build can
+      # lazy-load them. They're a few MB each; add an S3 lifecycle rule if that ever matters.
+      - name: Upload
+        run: |
+          HASHED=(--exclude '*' --include '*-????????.js' --include '*-????????.css')
+          aws s3 sync "$DIST" "$BUCKET" "${HASHED[@]}" --cache-control 'public,max-age=31536000,immutable'
+          aws s3 sync "$DIST" "$BUCKET" --exclude '*-????????.js' --exclude '*-????????.css' --exclude index.html \
+            --cache-control 'public,max-age=300'
+          aws s3 cp "$DIST/index.html" "$BUCKET/index.html" --cache-control no-cache
+          echo "Deployed \`$(git rev-parse --short=8 HEAD)\` to lyhost.lymon.com.co" >> "$GITHUB_STEP_SUMMARY"
