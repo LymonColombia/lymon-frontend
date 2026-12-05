@@ -1,164 +1,140 @@
-<div class="form-card" [formGroup]="form()">
-  <div class="section-title">
-    <span class="section-icon">
-      <ng-icon name="bootstrapHouseFill" size="16px"></ng-icon>
-    </span>
-    Información de la Propiedad
-  </div>
+<div class="pform" [formGroup]="form()">
+  <section class="sec">
+    <fieldset class="choice" [disabled]="!creating()">
+      <legend class="lbl">¿Qué reservan tus huéspedes?</legend>
+      <div class="rent-opts">
+        @for (m of modes; track m.key) {
+          <label class="rent-opt" [class.on]="mode() === m.key">
+            <input
+              type="radio"
+              name="rental-mode"
+              [checked]="mode() === m.key"
+              (change)="pickMode(m.key)"
+            />
+            <span class="rent-t">{{ m.label }}</span>
+            <span class="rent-h">{{ m.hint }}</span>
+          </label>
+        }
+      </div>
+      @if (!creating()) {
+        <p class="hint">No se puede cambiar después de crearla.</p>
+      }
+    </fieldset>
 
-  <div class="form-row">
-    <div class="form-group">
-      <label for="property-name">Nombre <span class="required">*</span></label>
-      <app-input
-        type="text"
-        id="property-name"
-        formControlName="name"
-        placeholder="Hotel Paraíso"
-      />
-      @if (form().controls['name'].invalid && form().controls['name'].touched) {
-        <span class="field-error">Campo requerido</span>
+    <fieldset class="choice">
+      <legend class="lbl">Tipo</legend>
+      <div class="chips">
+        @for (t of typesFor(mode()); track t) {
+          <button
+            type="button"
+            animate.enter="fade-in"
+            class="chip"
+            [class.on]="type() === t"
+            [attr.aria-pressed]="type() === t"
+            (click)="pickType(t)"
+          >
+            {{ typeLabels[t] }}
+          </button>
+        }
+      </div>
+    </fieldset>
+
+    <div class="field">
+      <label class="lbl" for="property-name">Nombre</label>
+      <app-input type="text" id="property-name" formControlName="name" placeholder="Hotel Paraíso" />
+      @if (bad('name')) {
+        <span class="err" animate.enter="fade-in" animate.leave="fade-out">Escribe el nombre</span>
       }
     </div>
-  </div>
 
-  <div class="form-group">
-    <label for="property-description">Descripción <span class="required">*</span></label>
-    <textarea
-      id="property-description"
-      formControlName="description"
-      rows="3"
-      placeholder="Describe tu propiedad..."
-      [class.input-invalid]="
-        form().controls['description'].invalid && form().controls['description'].touched
-      "
-    ></textarea>
-    @if (form().controls['description'].invalid && form().controls['description'].touched) {
-      <span class="field-error">Campo requerido</span>
-    }
-  </div>
-
-  <div class="section-separator">Dirección</div>
-
-  <div class="form-group">
-    <label for="address-input">Dirección <span class="required">*</span></label>
-    <app-address-map-picker
-      formControlName="addressLocation"
-      (geocodeResult)="onGeocodeResult($event)"
-    />
-    @if (form().controls['addressLocation'].invalid && form().controls['addressLocation'].touched) {
-      <span class="field-error">Seleccioná una ubicación en el mapa</span>
-    }
-  </div>
-
-  <div class="form-row">
-    <div class="form-group">
-      <label for="property-city">Ciudad <span class="required">*</span></label>
-      <app-input
-        type="text"
-        id="property-city"
-        formControlName="city"
-        placeholder="Bogotá"
-      />
-      @if (form().controls['city'].invalid && form().controls['city'].touched) {
-        <span class="field-error">Campo requerido</span>
+    <div class="field">
+      <label class="lbl" for="property-description">Descripción</label>
+      <textarea
+        id="property-description"
+        class="area"
+        formControlName="description"
+        rows="3"
+        [class.area--bad]="bad('description')"
+      ></textarea>
+      @if (bad('description')) {
+        <span class="err" animate.enter="fade-in" animate.leave="fade-out">Escribe una descripción</span>
       }
     </div>
-    <div class="form-group">
-      <label for="property-state">Departamento / Estado <span class="required">*</span></label>
-      <app-input
-        type="text"
-        id="property-state"
-        formControlName="state"
-        placeholder="Cundinamarca"
-      />
-      @if (form().controls['state'].invalid && form().controls['state'].touched) {
-        <span class="field-error">Campo requerido</span>
-      }
-    </div>
-  </div>
+  </section>
 
-  <div class="form-row">
-    <div class="form-group">
-      <label for="property-country">País <span class="required">*</span></label>
-      <app-input
-        type="text"
-        id="property-country"
-        formControlName="country"
-        placeholder="Colombia"
-      />
-      @if (form().controls['country'].invalid && form().controls['country'].touched) {
-        <span class="field-error">Campo requerido</span>
+  <section class="sec">
+    <h3 class="sec-t">Ubicación</h3>
+    <div class="field">
+      <label class="lbl" for="address-input">Dirección</label>
+      <app-address-map-picker formControlName="addressLocation" (geocodeResult)="onGeocodeResult($event)" />
+      @if (bad('addressLocation')) {
+        <span class="err" animate.enter="fade-in" animate.leave="fade-out">Elige la ubicación en el mapa</span>
       }
     </div>
-    <div class="form-group">
-      <label for="property-zipCode">Código Postal <span class="required">*</span></label>
-      <app-input
-        type="text"
-        id="property-zipCode"
-        formControlName="zipCode"
-        placeholder="110111"
-      />
-      @if (form().controls['zipCode'].invalid && form().controls['zipCode'].touched) {
-        <span class="field-error">Campo requerido</span>
-      }
-    </div>
-  </div>
 
-  <div class="section-separator">Políticas y Contacto</div>
+    <div class="row">
+      <div class="field">
+        <label class="lbl" for="property-city">Ciudad</label>
+        <app-input type="text" id="property-city" formControlName="city" />
+        @if (bad('city')) {
+          <span class="err" animate.enter="fade-in" animate.leave="fade-out">Campo requerido</span>
+        }
+      </div>
+      <div class="field">
+        <label class="lbl" for="property-state">Departamento</label>
+        <app-input type="text" id="property-state" formControlName="state" />
+        @if (bad('state')) {
+          <span class="err" animate.enter="fade-in" animate.leave="fade-out">Campo requerido</span>
+        }
+      </div>
+      <div class="field">
+        <label class="lbl" for="property-country">País</label>
+        <app-input type="text" id="property-country" formControlName="country" />
+        @if (bad('country')) {
+          <span class="err" animate.enter="fade-in" animate.leave="fade-out">Campo requerido</span>
+        }
+      </div>
+      <div class="field">
+        <label class="lbl" for="property-zipCode">Código postal</label>
+        <app-input type="text" id="property-zipCode" formControlName="zipCode" />
+        @if (bad('zipCode')) {
+          <span class="err" animate.enter="fade-in" animate.leave="fade-out">Campo requerido</span>
+        }
+      </div>
+    </div>
+  </section>
 
-  <div class="form-row">
-    <div class="form-group">
-      <label for="property-checkInTime">Check-in <span class="required">*</span></label>
-      <app-input
-        type="time"
-        id="property-checkInTime"
-        formControlName="checkInTime"
-      />
-      @if (form().controls['checkInTime'].invalid && form().controls['checkInTime'].touched) {
-        <span class="field-error">Campo requerido</span>
-      }
+  <section class="sec">
+    <h3 class="sec-t">Llegada y contacto</h3>
+    <div class="row">
+      <div class="field">
+        <label class="lbl" for="property-checkInTime">Check-in desde</label>
+        <app-time-picker inputId="property-checkInTime" heading="Check-in desde" formControlName="checkInTime" suggest="15:00" [invalid]="bad('checkInTime')" />
+        @if (bad('checkInTime')) {
+          <span class="err" animate.enter="fade-in" animate.leave="fade-out">Campo requerido</span>
+        }
+      </div>
+      <div class="field">
+        <label class="lbl" for="property-checkOutTime">Check-out hasta</label>
+        <app-time-picker inputId="property-checkOutTime" heading="Check-out hasta" formControlName="checkOutTime" suggest="11:00" [invalid]="bad('checkOutTime')" />
+        @if (bad('checkOutTime')) {
+          <span class="err" animate.enter="fade-in" animate.leave="fade-out">Campo requerido</span>
+        }
+      </div>
+      <div class="field">
+        <label class="lbl" for="property-hostPhone">Teléfono</label>
+        <app-input type="tel" id="property-hostPhone" formControlName="hostPhone" placeholder="+57 300 000 0000" />
+        @if (bad('hostPhone')) {
+          <span class="err" animate.enter="fade-in" animate.leave="fade-out">Campo requerido</span>
+        }
+      </div>
+      <div class="field">
+        <label class="lbl" for="property-hostEmail">Correo</label>
+        <app-input type="email" id="property-hostEmail" formControlName="hostEmail" placeholder="reservas@tuhotel.com" />
+        @if (bad('hostEmail')) {
+          <span class="err" animate.enter="fade-in" animate.leave="fade-out">Revisa el correo</span>
+        }
+      </div>
     </div>
-    <div class="form-group">
-      <label for="property-checkOutTime">Check-out <span class="required">*</span></label>
-      <app-input
-        type="time"
-        id="property-checkOutTime"
-        formControlName="checkOutTime"
-      />
-      @if (form().controls['checkOutTime'].invalid && form().controls['checkOutTime'].touched) {
-        <span class="field-error">Campo requerido</span>
-      }
-    </div>
-    <div class="form-group">
-      <label for="cancellationPolicy">Política de Cancelación</label>
-      <input id="cancellationPolicy" type="text" value="Estándar" readonly class="static-policy" />
-    </div>
-  </div>
-
-  <div class="form-row">
-    <div class="form-group">
-      <label for="property-hostPhone">Teléfono del Anfitrión <span class="required">*</span></label>
-      <app-input
-        type="tel"
-        id="property-hostPhone"
-        formControlName="hostPhone"
-        placeholder="+57 300 000 0000"
-      />
-      @if (form().controls['hostPhone'].invalid && form().controls['hostPhone'].touched) {
-        <span class="field-error">Campo requerido</span>
-      }
-    </div>
-    <div class="form-group">
-      <label for="property-hostEmail">Correo del Anfitrión <span class="required">*</span></label>
-      <app-input
-        type="email"
-        id="property-hostEmail"
-        formControlName="hostEmail"
-        placeholder="host@hotel.com"
-      />
-      @if (form().controls['hostEmail'].invalid && form().controls['hostEmail'].touched) {
-        <span class="field-error">Correo inválido</span>
-      }
-    </div>
-  </div>
+  </section>
 </div>

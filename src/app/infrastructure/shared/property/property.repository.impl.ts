@@ -20,11 +20,11 @@ export class PropertyRepositoryImpl extends PropertyRepository {
     });
   }
 
-  createProperty(data: CreatePropertyDto): Observable<unknown> {
+  createProperty(data: CreatePropertyDto, autoCreateUnit = false): Observable<unknown> {
     return this.http.post<unknown>(
       `${environment.apiUrl}${environment.properties.endpoint}`,
       data,
-      { headers: this.authHeaders },
+      { headers: this.authHeaders, params: { autoCreateUnit } },
     );
   }
 

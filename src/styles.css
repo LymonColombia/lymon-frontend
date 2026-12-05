@@ -179,6 +179,12 @@ html:has(app-tenant-shell) {
   scrollbar-gutter: stable;
 }
 
+/* a modal owns the screen: the page behind it stops scrolling (native dialogs and the legacy app-modal) */
+html:has(dialog:modal),
+html:has(.modal-backdrop) {
+  overflow: hidden;
+}
+
 body {
   font-family: var(--font-primary);
   font-size: var(--font-size-base);

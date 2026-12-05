@@ -10,7 +10,7 @@
       >
         <span class="scope-ic"><app-ui-icon name="building" [size]="15" [strokeWidth]="1.8" /></span>
         <span class="scope-label">{{ label() }}</span>
-        @if (!scope.selected()) {
+        @if (!scope.shown()) {
           <span class="scope-n">{{ count() }}</span>
         }
         <app-ui-icon class="scope-caret" name="chevronDown" [size]="14" [strokeWidth]="2" />
@@ -21,7 +21,7 @@
           Todas las propiedades
           <span class="opt-sub">{{ count() }} {{ count() === 1 ? 'propiedad' : 'propiedades' }}</span>
         </span>
-        @if (!scope.selected()) {
+        @if (!scope.shown()) {
           <app-ui-icon class="tick" name="check" [size]="16" [strokeWidth]="2.2" />
           <span class="sr">seleccionada</span>
         }
@@ -29,13 +29,13 @@
 
       <div class="sep" role="separator"></div>
 
-      @for (p of scope.properties(); track p.id) {
+      @for (p of scope.options(); track p.id) {
         <app-ui-menu-item (click)="pick(p.id)">
           <span class="opt-text">
             {{ p.name }}
             <span class="opt-sub">{{ p.city }}</span>
           </span>
-          @if (scope.selected()?.id === p.id) {
+          @if (scope.shown()?.id === p.id) {
             <app-ui-icon class="tick" name="check" [size]="16" [strokeWidth]="2.2" />
             <span class="sr">seleccionada</span>
           }

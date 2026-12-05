@@ -13,11 +13,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
-import { ButtonComponent } from '@/presentation/shared/components/button/button';
+import { UiButtonComponent } from '@/presentation/shared/ui/ui-button/ui-button';
+import { UiIconButtonComponent } from '@/presentation/shared/ui/ui-icon-button/ui-icon-button';
+import { UiIconComponent } from '@/presentation/shared/ui/ui-icon/ui-icon';
 import { InputComponent } from '@/presentation/shared/components/input/input';
 import { SelectComponent, SelectOption } from '@/presentation/shared/components/select/select';
-import { FieldLabelComponent } from '@/presentation/tenant/features/units/pages/property-units/components/field-label/field-label';
-import { TooltipComponent } from '@/presentation/tenant/components/tooltip/tooltip';
 import {
   MediaGalleryInputComponent,
   MediaGallerySelection,
@@ -61,7 +61,15 @@ const BED_TYPE_LABELS: Record<BedType, string> = {
 @Component({
   selector: 'app-unit-form-modal',
   standalone: true,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SelectComponent, FieldLabelComponent, TooltipComponent, MediaGalleryInputComponent],
+  imports: [
+    ReactiveFormsModule,
+    InputComponent,
+    SelectComponent,
+    MediaGalleryInputComponent,
+    UiButtonComponent,
+    UiIconButtonComponent,
+    UiIconComponent,
+  ],
   templateUrl: './unit-form-modal.html',
   styleUrl: './unit-form-modal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,6 +84,15 @@ export class UnitFormModalComponent {
 
   readonly propertyId = input.required<string>();
   readonly unitToEdit = input<Unit | null>(null);
+  /** The single unit of a property rented whole: there is exactly one, so no inventory field. */
+  readonly entire = input(false);
+  /** Off when a side panel draws Cancel and Save in its own footer. */
+  readonly showActions = input(true);
+
+  protected bad(name: string): boolean {
+    const control = this.form.get(name);
+    return !!control && control.invalid && control.touched;
+  }
   readonly isSubmitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly selectedAmenities = signal<Set<string>>(new Set());
@@ -248,7 +265,7 @@ export class UnitFormModalComponent {
     return {
       name: raw.name ?? '',
       description: raw.description ?? '',
-      inventoryCount: raw.inventoryCount ?? 1,
+      inventoryCount: this.entire() ? 1 : (raw.inventoryCount ?? 1),
       maxGuests: raw.maxGuests ?? 1,
       standardGuests: raw.maxGuests ?? 1,
       bathroomsCount: raw.bathroomsCount ?? 1,

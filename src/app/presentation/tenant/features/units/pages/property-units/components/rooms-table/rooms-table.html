@@ -1,0 +1,154 @@
+<section class="card" aria-label="Habitaciones" [attr.aria-busy]="loading()">
+  @if (loading() || total() > 0) {
+    <div class="tools">
+      <div class="search" [class.has-value]="query()">
+        <label class="search-field">
+          <ng-icon name="bootstrapSearch" size="16px" aria-hidden="true"></ng-icon>
+          <span class="sr-only">Buscar habitaciones</span>
+          <input
+            #searchInput
+            type="search"
+            placeholder="Buscar habitación"
+            [value]="query()"
+            (input)="queryChange.emit(searchInput.value)"
+          />
+        </label>
+        <button
+          type="button"
+          class="search-clear"
+          aria-label="Borrar búsqueda"
+          [attr.tabindex]="query() ? null : -1"
+          [attr.aria-hidden]="!query()"
+          (click)="clear()"
+        >
+          <ng-icon name="bootstrapXLg" size="12px" aria-hidden="true"></ng-icon>
+        </button>
+      </div>
+      @if (!loading()) {
+        <p class="count">{{ count() }}</p>
+      }
+    </div>
+  }
+
+  @if (loading()) {
+    <p class="sr-only">Cargando habitaciones</p>
+    <div class="skel-list" aria-hidden="true">
+      @for (i of skeletonRows; track i) {
+        <div class="skel-row">
+          <span class="thumb skel"></span>
+          <span class="skel line w-160"></span>
+          <span class="skel line w-100"></span>
+          <span class="skel line w-80"></span>
+          <span class="skel line w-120"></span>
+        </div>
+      }
+    </div>
+  } @else if (total() === 0) {
+    <div class="state">
+      <b class="state-t">Aún no hay habitaciones</b>
+      @if (canAdd()) {
+        <app-ui-button (click)="add.emit()">Añadir habitación</app-ui-button>
+      }
+    </div>
+  } @else if (rows().length === 0) {
+    <div class="state">
+      <b class="state-t">Sin resultados para «{{ query() }}»</b>
+      <button type="button" class="linkbtn" (click)="clear()">Borrar búsqueda</button>
+    </div>
+  } @else {
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th scope="col">Habitación</th>
+          <th scope="col">Capacidad</th>
+          <th scope="col" class="num">Por noche</th>
+          <th scope="col">Hoy</th>
+          <th scope="col">Canales</th>
+          <th scope="col"><span class="sr-only">Acciones</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.id) {
+          <tr class="row">
+            <td class="c-room">
+              <div class="who">
+                <span class="thumb">
+                  @if (row.photo) {
+                    <img [src]="row.photo" alt="" loading="lazy" decoding="async" />
+                  } @else {
+                    <ng-icon name="bootstrapDoorOpen" size="18px" aria-hidden="true"></ng-icon>
+                  }
+                </span>
+                <div class="who-t">
+                  <!-- the button is stretched over the row: click anywhere to edit -->
+                  <button type="button" class="row-link" (click)="edit.emit(row.id)">{{ row.name }}</button>
+                  @if (row.place || row.copies > 1) {
+                    <div class="meta">
+                      @if (row.place) {
+                        {{ row.place }}{{ row.copies > 1 ? ', ' : '' }}
+                      }
+                      @if (row.copies > 1) {
+                        <b>{{ row.copies }}</b> habitaciones
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            </td>
+            <td class="c-cap">
+              <div>{{ guests(row.guests) }}</div>
+              @if (detailsReady()) {
+                <div class="meta">{{ row.beds }}</div>
+              } @else {
+                <span class="skel line sm w-100" aria-hidden="true"></span>
+              }
+            </td>
+            <td class="c-price num">
+              @if (row.price > 0) {
+                {{ money(row.price) }} <span class="per">por noche</span>
+              } @else {
+                <span class="muted">Sin precio</span>
+              }
+            </td>
+            <td class="c-today">
+              <span class="today" [class.today--busy]="row.taken > 0">{{ tonight(row.taken, row.copies) }}</span>
+              @if (row.copies > 1) {
+                <span class="meter" aria-hidden="true">
+                  <span class="meter-fill" [style.transform]="'scaleX(' + row.taken / row.copies + ')'"></span>
+                </span>
+              }
+            </td>
+            <td class="c-ch">
+              @if (!detailsReady()) {
+                <span class="skel line sm w-80" aria-hidden="true"></span>
+              } @else if (row.channels.length) {
+                <span class="chs">
+                  @for (ch of row.channels; track ch) {
+                    <span [class]="'ch ch--' + ch">{{ channelLabels[ch] }}</span>
+                  }
+                </span>
+              } @else {
+                <span class="muted">Sin canales</span>
+              }
+            </td>
+            <td class="c-acts">
+              <app-ui-menu #menu align="end" [label]="'Opciones de ' + row.name">
+                <button
+                  menuTrigger
+                  type="button"
+                  class="more"
+                  [attr.aria-label]="'Opciones de ' + row.name"
+                  [attr.aria-expanded]="menu.open()"
+                >
+                  <ng-icon name="bootstrapThreeDots" size="16px" aria-hidden="true"></ng-icon>
+                </button>
+                <app-ui-menu-item (click)="edit.emit(row.id)">Editar</app-ui-menu-item>
+                <app-ui-menu-item tone="danger" (click)="remove.emit(row.id)">Eliminar</app-ui-menu-item>
+              </app-ui-menu>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</section>

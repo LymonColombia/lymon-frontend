@@ -19,7 +19,14 @@
         <span>{{ group() }}</span>
         <span class="sep" aria-hidden="true">/</span>
       }
-      <span class="now" aria-current="page">{{ label() }}</span>
+      @for (step of steps(); track step.label; let last = $last) {
+        @if (last) {
+          <span class="now" aria-current="page">{{ step.label }}</span>
+        } @else {
+          <a class="step" [routerLink]="step.route">{{ step.label }}</a>
+          <span class="sep" aria-hidden="true">/</span>
+        }
+      }
     </nav>
 
     <app-guest-search class="search" />

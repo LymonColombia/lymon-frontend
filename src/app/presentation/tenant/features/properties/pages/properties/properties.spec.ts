@@ -9,9 +9,14 @@ import { GetPropertiesUseCase } from '@/domain/shared/property/use-cases/get-pro
 import { CreatePropertyUseCase } from '@/domain/shared/property/use-cases/create-property.use-case';
 import { CancellationPolicy, PropertyType } from '@/domain/shared/property/property.model';
 import { PropertyRepository } from '@/domain/shared/property/property.repository';
+import { GetUnitsUseCase } from '@/domain/shared/property/use-cases/get-units.use-case';
+import { GetReservationsUseCase } from '@/domain/shared/reservation/use-cases/get-reservations.use-case';
 
 const mockGetProperties = { execute: vi.fn() };
 const mockCreateProperty = { execute: vi.fn() };
+// The card figures load in the background; they answer empty here.
+const mockGetUnits = { execute: () => of([]) };
+const mockGetReservations = { execute: () => of({ reservations: [] }) };
 
 const MOCK_PROPERTY = {
   id: 'p1',
@@ -62,6 +67,8 @@ async function setup() {
       provideRouter([]),
       { provide: GetPropertiesUseCase, useValue: mockGetProperties },
       { provide: CreatePropertyUseCase, useValue: mockCreateProperty },
+      { provide: GetUnitsUseCase, useValue: mockGetUnits },
+      { provide: GetReservationsUseCase, useValue: mockGetReservations },
     ],
     schemas: [NO_ERRORS_SCHEMA],
   })
@@ -172,7 +179,7 @@ describe('PropertiesComponent – creación exitosa de propiedad', () => {
     const { component } = await setup();
     component.form.patchValue(VALID_FORM_VALUES);
     component.onSubmit();
-    expect(component.successMessage()).toBe('Propiedad creada correctamente.');
+    expect(component.successMessage()).toBe('Propiedad creada.');
   });
 
   it('oculta el formulario tras crear', async () => {
@@ -219,6 +226,6 @@ describe('PropertiesComponent – error al crear propiedad', () => {
     const { component } = await setup();
     component.form.patchValue(VALID_FORM_VALUES);
     component.onSubmit();
-    expect(component.errorMessage()).toBe('Error al crear la propiedad. Inténtalo de nuevo.');
+    expect(component.errorMessage()).toBe('No se pudo crear la propiedad. Inténtalo de nuevo.');
   });
 });

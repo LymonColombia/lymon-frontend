@@ -1,0 +1,85 @@
+<button
+  #trigger
+  type="button"
+  class="trigger"
+  [id]="inputId()"
+  [class.trigger--bad]="invalid()"
+  [disabled]="disabled()"
+  aria-haspopup="dialog"
+  [attr.aria-expanded]="open()"
+  [attr.aria-controls]="open() ? panelId() : null"
+  (click)="toggle()"
+>
+  <svg class="clock" viewBox="0 0 16 16" aria-hidden="true">
+    <circle cx="8" cy="8" r="6.25" />
+    <path d="M8 4.5V8l2.5 1.5" />
+  </svg>
+  @if (label()) {
+    <span class="val">{{ label() }}</span>
+  } @else {
+    <span class="ph">{{ placeholder() }}</span>
+  }
+</button>
+
+@if (open()) {
+  <dialog
+    open
+    tabindex="-1"
+    class="panel"
+    [id]="panelId()"
+    [attr.aria-label]="heading()"
+    [class.panel--up]="above()"
+    [class.panel--end]="alignEnd()"
+    animate.enter="pop-in"
+    animate.leave="pop-out"
+    (keydown)="onPanelKeydown($event)"
+  >
+    <p class="head" aria-hidden="true">{{ heading() }}</p>
+
+    <div class="wheels">
+      <span class="band" aria-hidden="true"></span>
+
+      @for (w of wheels(); track w.key) {
+        @if (w.key === 'minute') {
+          <span class="colon" aria-hidden="true">:</span>
+        }
+        <div class="wheel">
+          <!-- the native select is the control for keyboards and screen readers; the wheel beside it is what the eye and the pointer use -->
+          <select
+            #pick
+            class="sr"
+            [attr.aria-label]="w.label"
+            (change)="onSelectChange(w.key, $event)"
+            (keydown)="onWheelKeydown(w.key, $event)"
+          >
+            @for (item of w.items; track item; let i = $index) {
+              <option [value]="i" [selected]="i === w.index">{{ item }}</option>
+            }
+          </select>
+          <div
+            #col
+            class="col"
+            aria-hidden="true"
+            tabindex="-1"
+            [class.col--period]="w.key === 'period'"
+            [class.col--drag]="dragging() === w.key"
+            (scroll)="onScroll(w.key, $event)"
+            (pointerdown)="onPointerDown(w.key, $event)"
+            (pointermove)="onPointerMove($event)"
+            (pointerup)="onPointerUp($event)"
+            (pointercancel)="onPointerCancel()"
+          >
+            @for (item of w.items; track item; let i = $index) {
+              <div class="row" [class.row--on]="i === w.index">{{ item }}</div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <div class="acts">
+      <app-ui-button variant="ghost" size="sm" (click)="cancel()">Cancelar</app-ui-button>
+      <app-ui-button variant="secondary" size="sm" (click)="save()">Guardar</app-ui-button>
+    </div>
+  </dialog>
+}

@@ -1,24 +1,30 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule, FormBuilder, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
+import { catchError, forkJoin, map, of } from 'rxjs';
 import {
+  TenantPageActionsDirective,
   TenantPageLayoutComponent,
-  TenantPageMetaDirective,
 } from '@/presentation/tenant/layout/tenant-page-layout/tenant-page-layout';
-import { ButtonComponent } from '@/presentation/shared/components/button/button';
-import { ModalComponent } from '@/presentation/shared/components/modal/modal';
 import { PropertyFormComponent } from './components/property-form/property-form';
 import { PropertyCardComponent } from './components/property-card/property-card';
+import { UiButtonComponent } from '@/presentation/shared/ui/ui-button/ui-button';
+import { UiDrawerComponent } from '@/presentation/shared/ui/ui-drawer/ui-drawer';
+import { UiDialogComponent } from '@/presentation/shared/ui/ui-dialog/ui-dialog';
+import { UiIconComponent } from '@/presentation/shared/ui/ui-icon/ui-icon';
+import { GetUnitsUseCase } from '@/domain/shared/property/use-cases/get-units.use-case';
+import { GetReservationsUseCase } from '@/domain/shared/reservation/use-cases/get-reservations.use-case';
+import { occupiedTonight } from '@/presentation/tenant/utils/occupancy';
+import { plural } from '@/presentation/tenant/utils/format';
+import { todayNumber } from '@/presentation/tenant/features/reservations/components/reservation-calendar/calendar.utils';
 import { GetPropertiesUseCase } from '@/domain/shared/property/use-cases/get-properties.use-case';
 import { CreatePropertyUseCase } from '@/domain/shared/property/use-cases/create-property.use-case';
 import { UpdatePropertyUseCase } from '@/domain/shared/property/use-cases/update-property.use-case';
 import { DeletePropertyUseCase } from '@/domain/shared/property/use-cases/delete-property.use-case';
 import { GetPropertyByIdUseCase } from '@/domain/shared/property/use-cases/get-property-by-id.use-case';
-import { CancellationPolicy, PropertyDetail, PropertyType, UpdatePropertyDto, Property } from '@/domain/shared/property/property.model';
-import { NgIcon, provideIcons } from '@ng-icons/core';
-import { bootstrapHouseDoorFill, bootstrapPlus } from '@ng-icons/bootstrap-icons';
+import { CancellationPolicy, PropertyDetail, PropertyType, UpdatePropertyDto, Property, Unit } from '@/domain/shared/property/property.model';
 
 @Component({
   selector: 'app-properties',
@@ -27,14 +33,14 @@ import { bootstrapHouseDoorFill, bootstrapPlus } from '@ng-icons/bootstrap-icons
   imports: [
     ReactiveFormsModule,
     TenantPageLayoutComponent,
-    TenantPageMetaDirective,
-    ButtonComponent,
-    ModalComponent,
+    TenantPageActionsDirective,
     PropertyFormComponent,
     PropertyCardComponent,
-    NgIcon,
+    UiButtonComponent,
+    UiDrawerComponent,
+    UiDialogComponent,
+    UiIconComponent,
   ],
-  providers: [provideIcons({ bootstrapHouseDoorFill, bootstrapPlus })],
   templateUrl: './properties.html',
   styleUrls: ['./properties.css'],
 })
@@ -46,6 +52,8 @@ export class PropertiesComponent implements OnInit {
   private readonly updatePropertyUseCase = inject(UpdatePropertyUseCase);
   private readonly deletePropertyUseCase = inject(DeletePropertyUseCase);
   private readonly getPropertyByIdUseCase = inject(GetPropertyByIdUseCase);
+  private readonly getUnitsUseCase = inject(GetUnitsUseCase);
+  private readonly getReservationsUseCase = inject(GetReservationsUseCase);
   private readonly router = inject(Router);
 
   readonly isLoading = signal(true);
@@ -59,10 +67,23 @@ export class PropertiesComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly properties = signal<Property[]>([]);
+  /** Units of every property, by property id; `null` until they arrive. */
+  readonly unitsByProperty = signal<ReadonlyMap<string, Unit[]> | null>(null);
+  /** Stays holding each unit tonight, by unit id. */
+  readonly occupied = signal<ReadonlyMap<string, number>>(new Map());
+  protected readonly skeletons = [0, 1, 2];
+
+  /** "3 propiedades: 2 por habitaciones y 1 completa." */
+  readonly summary = computed(() => {
+    const list = this.properties();
+    if (this.isLoading()) return 'Cargando tus propiedades…';
+    return list.length ? `${plural(list.length, 'propiedad', 'propiedades')}.` : '';
+  });
 
   private static readonly DEFAULT_PROPERTY_TYPE: PropertyType = 'HOTEL';
   private static readonly DEFAULT_CANCELLATION_POLICY: CancellationPolicy = 'STANDARD';
-  private static readonly PROPERTY_UNITS_ROUTE = '/admin/units';
+  // shortcut: one call per property and every reservation, like the dashboard; ask the API for counts per property when tenants outgrow it.
+  private static readonly RESERVATIONS_LIMIT = 10000;
   private static readonly PROPERTY_INVENTORY_ROUTE = '/admin/properties';
 
   readonly form = this.fb.group({
@@ -97,12 +118,34 @@ export class PropertiesComponent implements OnInit {
         next: (props) => {
           this.properties.set(props);
           this.isLoading.set(false);
+          this.loadFigures(props);
         },
         error: () => {
           this.errorMessage.set('No se pudieron cargar las propiedades.');
           this.isLoading.set(false);
         },
       });
+  }
+
+  /** Units and tonight's stays, for the figures on each card. A failure leaves the cards without figures. */
+  private loadFigures(props: Property[]): void {
+    this.unitsByProperty.set(null);
+    const units$ = props.length
+      ? forkJoin(props.map((p) => this.getUnitsUseCase.execute(p.id).pipe(catchError(() => of<Unit[]>([])))))
+      : of<Unit[][]>([]);
+    const stays$ = this.getReservationsUseCase
+      .execute({ page: 1, limit: PropertiesComponent.RESERVATIONS_LIMIT })
+      .pipe(map((r) => r.reservations ?? []), catchError(() => of([])));
+    forkJoin([units$, stays$])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(([lists, stays]) => {
+        this.unitsByProperty.set(new Map(props.map((p, i) => [p.id, lists[i] ?? []])));
+        this.occupied.set(occupiedTonight(stays, todayNumber()));
+      });
+  }
+
+  unitsOf(propertyId: string): Unit[] | null {
+    return this.unitsByProperty()?.get(propertyId) ?? null;
   }
 
   openForm(): void {
@@ -136,6 +179,7 @@ export class PropertiesComponent implements OnInit {
         next: (detail: PropertyDetail) => {
           this.form.patchValue({
             name: detail.name,
+            propertyType: detail.propertyType,
             description: detail.description,
             addressLocation: {
               address: detail.address,
@@ -188,20 +232,16 @@ export class PropertiesComponent implements OnInit {
           this.isDeleting.set(false);
           this.showDeleteConfirm.set(false);
           this.propertyToDelete.set(null);
-          this.successMessage.set('Propiedad eliminada correctamente.');
+          this.successMessage.set('Propiedad eliminada.');
           this.loadProperties();
         },
         error: (err: HttpErrorResponse) => {
           this.isDeleting.set(false);
           this.errorMessage.set(
-            err.error?.message ?? 'Error al eliminar la propiedad. Inténtalo de nuevo.',
+            err.error?.message ?? 'No se pudo eliminar la propiedad. Inténtalo de nuevo.',
           );
         },
       });
-  }
-
-  navigateToUnits(propertyId: string): void {
-    this.router.navigate([PropertiesComponent.PROPERTY_UNITS_ROUTE], { queryParams: { propertyId } });
   }
 
   navigateToInventory(propertyId: string): void {
@@ -222,11 +262,11 @@ export class PropertiesComponent implements OnInit {
       ? this.updatePropertyUseCase.execute(editingId, dto)
       : this.createPropertyUseCase.execute(dto);
     const successMsg = editingId
-      ? 'Propiedad actualizada correctamente.'
-      : 'Propiedad creada correctamente.';
+      ? 'Cambios guardados.'
+      : 'Propiedad creada.';
     const errorFallback = editingId
-      ? 'Error al actualizar la propiedad. Inténtalo de nuevo.'
-      : 'Error al crear la propiedad. Inténtalo de nuevo.';
+      ? 'No se pudieron guardar los cambios. Inténtalo de nuevo.'
+      : 'No se pudo crear la propiedad. Inténtalo de nuevo.';
 
     action$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {

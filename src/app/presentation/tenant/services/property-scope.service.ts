@@ -25,6 +25,17 @@ export class PropertyScopeService {
   private requested = false;
 
   readonly properties = this._properties.asReadonly();
+  private readonly _only = signal<((p: Property) => boolean) | null>(null);
+  /** What the picker offers: every property, or the ones the open view can show. */
+  readonly options = computed(() => {
+    const only = this._only();
+    return only ? this._properties().filter(only) : this._properties();
+  });
+  /** The choice as the open view reads it: null (all) when the chosen property is not among the options. */
+  readonly shown = computed<Property | null>(() => {
+    const chosen = this.selected();
+    return chosen && this.options().includes(chosen) ? chosen : null;
+  });
   readonly loaded = this._loaded.asReadonly();
   readonly isLoading = this._isLoading.asReadonly();
 
@@ -49,6 +60,11 @@ export class PropertyScopeService {
         this._properties.set(list ?? []);
         this._loaded.set(true);
       });
+  }
+
+  /** A view that can only show some properties narrows the picker; pass null when it leaves. */
+  restrict(only: ((p: Property) => boolean) | null): void {
+    this._only.set(only);
   }
 
   select(id: string | null): void {

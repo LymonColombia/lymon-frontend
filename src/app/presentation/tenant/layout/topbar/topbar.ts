@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { GuestSearchComponent } from '@/presentation/tenant/layout/guest-search/guest-search';
 import { NotificationPanelComponent } from '@/presentation/tenant/layout/notification-panel/notification-panel';
 import { PropertyScopeComponent } from '@/presentation/tenant/layout/property-scope/property-scope';
+import { CrumbStep } from '@/presentation/tenant/services/page-crumb.service';
 import { UiIconComponent } from '@/presentation/shared/ui/ui-icon/ui-icon';
 import { UiIconButtonComponent } from '@/presentation/shared/ui/ui-icon-button/ui-icon-button';
 import {
@@ -17,6 +19,7 @@ import {
     GuestSearchComponent,
     NotificationPanelComponent,
     PropertyScopeComponent,
+    RouterLink,
     UiIconComponent,
     UiIconButtonComponent,
     UiThemeToggleComponent,
@@ -27,7 +30,8 @@ import {
 })
 export class TenantTopbarComponent {
   readonly group = input<string | null>(null);
-  readonly label = input('');
+  /** Where you are after the group; every step but the last links back. */
+  readonly steps = input<readonly CrumbStep[]>([]);
   readonly theme = input.required<UiTheme>();
   readonly menuOpen = input(false);
   /** The open view filters by the chosen property (route data `propertyScope`). */

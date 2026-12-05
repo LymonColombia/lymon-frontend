@@ -4,11 +4,22 @@ export type PropertyType =
   | 'APARTAMENTO'
   | 'VILLA'
   | 'HOSTAL'
-  | 'GLAMPING'
-  | 'RURAL'
-  | 'CASA_DE_CAMPO'
-  | 'FINCA'
-  | 'APARTAHOTEL';
+  | 'GLAMPING';
+
+/** ENTIRE: the guest books the whole property (one unit). ROOMS: the guest books a room type. */
+export type RentalMode = 'ENTIRE' | 'ROOMS';
+
+// Mirrors PropertyType.shouldAutoCreateUnit() in the backend.
+const ENTIRE_PROPERTY_TYPES: ReadonlySet<string> = new Set<PropertyType>(['CASA', 'APARTAMENTO', 'VILLA']);
+
+/**
+ * The single place that decides how a property is rented. Every caller goes through here.
+ * shortcut: derived from propertyType because the backend does not store a rental mode yet;
+ * once properties carry `rentalMode`, return it here and keep this as the fallback.
+ */
+export function getRentalMode(property: { propertyType: string }): RentalMode {
+  return ENTIRE_PROPERTY_TYPES.has(property.propertyType) ? 'ENTIRE' : 'ROOMS';
+}
 
 export type CancellationPolicy = 'FLEXIBLE' | 'STANDARD' | 'STRICT';
 
@@ -95,6 +106,8 @@ export interface Property {
   name: string;
   propertyType: string;
   city: string;
+  /** Public URL of the cover photo, when one was uploaded. */
+  imageUrl?: string | null;
 }
 
 export interface PropertiesResponse {
@@ -112,7 +125,6 @@ export interface Unit {
   bedrooms?: Bedroom[];
   inventoryCount?: number;
   pricePerNight?: number;
-  isShared?: boolean;
   amenities?: string[];
   bathroomsCount?: number;
   rating?: number | null;

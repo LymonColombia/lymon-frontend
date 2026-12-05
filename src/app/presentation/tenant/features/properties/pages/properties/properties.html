@@ -1,90 +1,85 @@
-<app-tenant-page-layout
-  title="Mis Propiedades"
-  subtitle="Gestiona tus propiedades y crea nuevas habitaciones"
-  iconName="bootstrapHouseDoorFill"
->
-  <span appTenantPageMeta class="properties-count">
-    @if (isLoading()) {
-      Cargando propiedades...
-    } @else {
-      {{ properties().length }} propiedades registradas
-    }
-  </span>
+<app-tenant-page-layout title="Propiedades" [subtitle]="summary()">
+  <app-ui-button appTenantPageActions (click)="openForm()">
+    <app-ui-icon name="plus" [size]="16" [strokeWidth]="2" />
+    Nueva propiedad
+  </app-ui-button>
 
-  <div class="properties-container">
-    <!-- Alerts -->
+  <div class="props">
     @if (errorMessage()) {
-      <div class="alert alert-error">{{ errorMessage() }}</div>
+      <div class="banner banner--err" role="alert">
+        <span>{{ errorMessage() }}</span>
+        @if (properties().length === 0 && !isLoading()) {
+          <app-ui-button variant="secondary" size="sm" (click)="loadProperties()">Reintentar</app-ui-button>
+        }
+      </div>
     }
     @if (successMessage()) {
-      <div class="alert alert-success">{{ successMessage() }}</div>
+      <output class="banner">{{ successMessage() }}</output>
     }
 
-    <app-modal
-      [open]="showForm()"
-      [title]="editingProperty() ? 'Editar Propiedad' : 'Nueva Propiedad'"
-      size="large"
-      (closed)="closeForm()"
-    >
-      <form [formGroup]="form" (ngSubmit)="onSubmit()">
-        <app-property-form
-          [form]="form"
-        />
-
-        <div modal-footer class="form-actions">
-          <app-button type="button" variant="secondary" (clicked)="cancelForm()">Cancelar</app-button>
-          <app-button type="submit" variant="primary" [disabled]="isSaving()" [loading]="isSaving()">
-            {{ editingProperty() ? 'Guardar cambios' : 'Crear Propiedad' }}
-          </app-button>
-        </div>
-      </form>
-    </app-modal>
-
-    <app-modal [open]="showDeleteConfirm()" title="Eliminar Propiedad" size="small" (closed)="cancelDelete()">
-      <p class="delete-confirm-message">
-        ¿Estás seguro de que quieres eliminar <strong>{{ propertyToDelete()?.name }}</strong>? Esta acción no se puede deshacer.
-      </p>
-      <div modal-footer class="form-actions">
-        <app-button type="button" variant="secondary" (clicked)="cancelDelete()">Cancelar</app-button>
-        <app-button type="button" variant="danger" [disabled]="isDeleting()" [loading]="isDeleting()" (clicked)="confirmDelete()">Eliminar</app-button>
-      </div>
-    </app-modal>
-
-    <!-- Properties list -->
     @if (isLoading()) {
-      <div class="loading-state">
-        <div class="loading-spinner"></div>
-        <p>Cargando propiedades...</p>
+      <p class="sr-only">Cargando propiedades</p>
+      <div class="grid" aria-hidden="true">
+        @for (i of skeletons; track i) {
+          <div class="ghost">
+            <span class="ghost-photo skel"></span>
+            <span class="skel line w-160"></span>
+            <span class="skel line sm w-100"></span>
+            <span class="skel line w-full"></span>
+          </div>
+        }
       </div>
     } @else if (properties().length === 0) {
-      <div class="empty-state">
-        <ng-icon class="empty-state-icon" name="bootstrapHouseDoorFill" size="64px"></ng-icon>
-        <p class="empty-title">Aún no tienes propiedades</p>
-        <p class="empty-subtitle">Crea tu primera propiedad para empezar a gestionar habitaciones</p>
-        <app-button type="button" variant="primary" (clicked)="openForm()">
-          Crear primera propiedad
-        </app-button>
-      </div>
+      @if (!errorMessage()) {
+        <section class="empty">
+          <h2 class="empty-t">Aún no tienes propiedades</h2>
+          <app-ui-button (click)="openForm()">Crear propiedad</app-ui-button>
+        </section>
+      }
     } @else {
-      <div class="property-grid">
-        @for (prop of properties(); track prop.id) {
+      <div class="grid">
+        @for (prop of properties(); track prop.id; let i = $index) {
           <app-property-card
+            [class]="'rise d' + (i < 6 ? i + 1 : 6)"
             [property]="prop"
-            (viewUnits)="navigateToUnits($event)"
+            [units]="unitsOf(prop.id)"
+            [occupied]="occupied()"
             (viewInventory)="navigateToInventory($event)"
             (edit)="openEditForm($event)"
             (delete)="openDeleteConfirm($event)"
           />
         }
-        
-        <button class="create-property-card" type="button" (click)="openForm()">
-          <span class="create-property-icon" aria-hidden="true">
-            <ng-icon name="bootstrapPlus" size="20px"></ng-icon>
-          </span>
-          <span class="create-property-title">Nueva Propiedad</span>
-          <span class="create-property-subtitle">Haz clic para agregar una propiedad</span>
-        </button>
       </div>
     }
   </div>
+
+  <app-ui-drawer
+    [open]="showForm()"
+    (openChange)="$event || cancelForm()"
+    [heading]="editingProperty() ? 'Editar propiedad' : 'Nueva propiedad'"
+  >
+    <form [formGroup]="form" (ngSubmit)="onSubmit()">
+      <app-property-form [form]="form" [creating]="!editingProperty()" />
+    </form>
+    <app-ui-button drawerActions variant="secondary" (click)="cancelForm()">Cancelar</app-ui-button>
+    <app-ui-button drawerActions class="push" [disabled]="isSaving()" (click)="onSubmit()">
+      {{ isSaving() ? 'Guardando…' : editingProperty() ? 'Guardar cambios' : 'Crear propiedad' }}
+    </app-ui-button>
+  </app-ui-drawer>
+
+  <app-ui-dialog
+    [open]="showDeleteConfirm()"
+    (openChange)="$event || cancelDelete()"
+    heading="Eliminar propiedad"
+  >
+    <p class="confirm">
+      Se eliminará <b>{{ propertyToDelete()?.name }}</b> y sus habitaciones. No se puede deshacer.
+    </p>
+    <app-ui-button dialogActions variant="secondary" [disabled]="isDeleting()" (click)="cancelDelete()">
+      Cancelar
+    </app-ui-button>
+    <app-ui-button dialogActions variant="danger" [disabled]="isDeleting()" (click)="confirmDelete()">
+      {{ isDeleting() ? 'Eliminando…' : 'Eliminar' }}
+    </app-ui-button>
+  </app-ui-dialog>
 </app-tenant-page-layout>
