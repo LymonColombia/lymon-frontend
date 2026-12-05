@@ -2,6 +2,14 @@
   command = "ng build --configuration production"
   publish = "dist/lymon-frontend/browser"
 
+# The app calls the relative /api (CloudFront on AWS). Until cutover, Netlify proxies it to
+# Render, prefix stripped. Must come before the SPA fallback. Delete this file after cutover.
+[[redirects]]
+  from = "/api/*"
+  to = "https://lymon-backend-development.onrender.com/:splat"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

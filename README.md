@@ -27,17 +27,22 @@ pnpm install
 
 ### 3. Pick the API
 
-The API URL lives in `src/environments/`, not in `.env`:
+The app always calls the relative `/api`, in every environment (`apiUrl` in
+`src/environments/`). What answers it depends on where the app runs:
 
-| File | Used by | `apiUrl` |
-|---|---|---|
-| `environment.ts` | `pnpm start` and dev builds | shared development backend on Render |
-| `environment.production.ts` | `pnpm run build` (swapped in by `angular.json`) | shared development backend on Render |
+| Where | `/api` goes to |
+|---|---|
+| `pnpm start` | `proxy.conf.mjs`: a local backend on `http://localhost:3000` by default |
+| Netlify (until the AWS cutover) | Render, via the proxy rule in `netlify.toml` |
+| AWS | the API on the shared instance, via CloudFront |
 
-The defaults work without running anything else. To use a local backend, set `apiUrl` in
-`environment.ts` to `http://localhost:3000` and follow the
-[backend README](https://github.com/LymonColombia/lymon-backend#quick-start). Don't
-commit that change.
+For a local backend, follow the
+[backend README](https://github.com/LymonColombia/lymon-backend#quick-start) and run
+`pnpm start`. To use the shared development backend on Render instead, nothing else to run:
+
+```bash
+API_TARGET=https://lymon-backend-development.onrender.com pnpm start
+```
 
 `.env` is only for the e2e tests:
 

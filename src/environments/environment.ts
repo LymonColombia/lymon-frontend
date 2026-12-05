@@ -1,7 +1,7 @@
 export const environment = {
   production: false,
-  //apiUrl: 'https://lymon-backend-development.onrender.com',
-  apiUrl: 'http://localhost:3000',
+  // ng serve proxies /api to the backend: see proxy.conf.mjs.
+  apiUrl: '/api',
   auth: {
     endpoint: '/auth',
   },

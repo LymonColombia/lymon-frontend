@@ -7,7 +7,14 @@ import { TokenService } from '@/infrastructure/tenant/services/token.service';
 
 const REFRESH_THRESHOLD_SECONDS = 60;
 const AUTH_REFRESH_PATH = `${environment.auth.endpoint}/refresh`;
-const SKIP_DOMAINS = ['r2.cloudflarestorage.com'];
+
+/**
+ * The staff token goes to our API only. Anything else (presigned S3/R2 upload URLs) passes
+ * through untouched: S3 rejects a presigned request that also carries an Authorization header.
+ */
+function isOwnApi(url: string): boolean {
+  return url.startsWith(`${environment.apiUrl}/`);
+}
 
 interface RefreshResponse {
   data?: {
@@ -21,7 +28,7 @@ interface RefreshResponse {
 let refreshInFlight$: Observable<string> | null = null;
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  if (SKIP_DOMAINS.some(domain => req.url.includes(domain)) || isGuestRequest(req.url)) {
+  if (!isOwnApi(req.url) || isGuestRequest(req.url)) {
     return next(req);
   }
 
