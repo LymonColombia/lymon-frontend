@@ -5,6 +5,11 @@ export const environment = {
   auth: {
     endpoint: '/auth',
   },
+  // Shared Lymon login, dev pool (lymon-infra: lymon-dev-auth). Its client only accepts localhost:4200.
+  cognito: {
+    loginUrl: 'https://lymon-dev.auth.us-east-1.amazoncognito.com',
+    clientId: '2ekak6bcnir6odo2rf9eujfkn3',
+  },
   user: {
     endpoint: '/user',
   },

@@ -14,6 +14,7 @@ import { filter, map, startWith } from 'rxjs';
 
 import { GetTenantProfileUseCase } from '@/domain/tenant/tenant/use-cases/get-tenant-profile.use-case';
 import { TokenService } from '@/infrastructure/tenant/services/token.service';
+import { CognitoAuthService } from '@/infrastructure/tenant/services/cognito-auth.service';
 import { UserSessionService } from '@/infrastructure/tenant/services/user-session.service';
 import { UiAvatarComponent } from '@/presentation/shared/ui/ui-avatar/ui-avatar';
 import { UiButtonComponent } from '@/presentation/shared/ui/ui-button/ui-button';
@@ -74,6 +75,7 @@ export class SidebarComponent {
   private readonly getTenantProfile = inject(GetTenantProfileUseCase);
   private readonly userSession = inject(UserSessionService);
   private readonly tokenService = inject(TokenService);
+  private readonly cognito = inject(CognitoAuthService);
 
   readonly mobileOpen = input(false);
 
@@ -186,8 +188,14 @@ export class SidebarComponent {
 
   protected confirmLogout(): void {
     this.logoutOpen.set(false);
+    const signedInWithLymon = this.tokenService.getProvider() === 'cognito';
     this.tokenService.clear();
     this.userSession.clear();
+    if (signedInWithLymon) {
+      // End the Lymon login session too, or the next "sign in" would skip straight back in.
+      globalThis.location.assign(this.cognito.signOutUrl());
+      return;
+    }
     void this.router.navigateByUrl('/login', { replaceUrl: true });
   }
 }

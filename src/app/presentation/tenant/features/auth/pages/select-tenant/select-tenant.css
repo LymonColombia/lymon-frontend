@@ -1,0 +1,3 @@
+.card { display: flex; flex-direction: column; gap: 24px; max-width: 440px; }
+.tenants { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.tenants .btn { width: 100%; justify-content: flex-start; }

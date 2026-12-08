@@ -1,53 +1,28 @@
-import {
-  LoginResponse,
-  RegisterResponse,
-  RecoverPasswordResponse,
-  ConfirmRecoverPasswordResponse,
-} from '@/domain/tenant/auth/auth.model';
+import { AuthUser, SessionState, TenantChoice } from '@/domain/tenant/auth/auth.model';
+
+/** GET /auth/me body. */
+export interface MeDto {
+  data: AuthUser;
+}
+
+/** 403 body the API sends when the session can't be used as is. */
+export interface SessionErrorDto {
+  code?: 'ONBOARDING_REQUIRED' | 'TENANT_SELECTION_REQUIRED';
+  tenants?: TenantChoice[];
+}
 
 export class AuthMapper {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  static toLoginResponse(raw: any): LoginResponse {
-    return {
-      user: {
-        userId: raw.data.userId,
-        email: raw.data.email,
-        tenantId: raw.data.tenantId,
-        planType: raw.data.planType,
-        role: raw.data.role,
-        emailVerified: raw.data.emailVerified,
-      },
-      tokens: {
-        accessToken: raw.data.accessToken,
-        refreshToken: raw.data.refreshToken,
-      },
-    };
+  static toReadySession(raw: MeDto): SessionState {
+    const { userId, email, tenantId, planType, role, emailVerified } = raw.data;
+    return { kind: 'ready', user: { userId, email, tenantId, planType, role, emailVerified } };
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  static toRegisterResponse(raw: any): RegisterResponse {
-    return {
-      message: raw.message,
-      user: {
-        userId: raw.data.userId,
-        email: raw.data.email,
-        tenantId: raw.data.tenantId,
-        planType: raw.data.planType,
-      },
-      tokens: {
-        accessToken: raw.data.accessToken,
-        refreshToken: raw.data.refreshToken,
-      },
-    };
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  static toRecoverPasswordResponse(raw: any): RecoverPasswordResponse {
-    return { message: raw.message };
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  static toConfirmRecoverPasswordResponse(raw: any): ConfirmRecoverPasswordResponse {
-    return { message: raw.message };
+  /** The session state a 403 stands for, or null when it's an ordinary 403. */
+  static toBlockedSession(error: SessionErrorDto | null | undefined): SessionState | null {
+    if (error?.code === 'ONBOARDING_REQUIRED') return { kind: 'onboarding' };
+    if (error?.code === 'TENANT_SELECTION_REQUIRED') {
+      return { kind: 'chooseTenant', tenants: error.tenants ?? [] };
+    }
+    return null;
   }
 }

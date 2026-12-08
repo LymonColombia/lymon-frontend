@@ -6,26 +6,12 @@
     "titleC": "sin cambiar de programa.",
     "lead": "Inicia sesión para entrar a tu hotel.",
     "sessionExpired": "Tu sesión expiró. Inicia sesión de nuevo.",
-    "accountCreated": "Tu cuenta fue creada. Inicia sesión para continuar.",
-    "email": "Correo",
-    "emailPlaceholder": "nombre@hotel.com",
-    "emailRequired": "Escribe tu correo.",
-    "emailInvalid": "Ese correo no parece válido. Revisa que tenga @ y un dominio, por ejemplo tu@hotel.com.",
-    "password": "Contraseña",
-    "passwordPlaceholder": "Tu contraseña",
-    "passwordRequired": "Escribe tu contraseña.",
-    "passwordShort": "La contraseña tiene al menos 8 caracteres.",
-    "showPassword": "Mostrar contraseña",
-    "hidePassword": "Ocultar contraseña",
     "submit": "Iniciar sesión",
-    "submitting": "Iniciando sesión…",
-    "forgot": "¿Olvidaste tu contraseña?",
+    "submitting": "Abriendo el inicio de sesión…",
     "noAccount": "¿Tu hotel aún no usa LyHost?",
     "trial": "Pruébalo 5 días gratis",
     "errors": {
-      "invalidCredentials": "Correo o contraseña incorrectos.",
-      "invalidData": "Datos inválidos. Verifica los campos.",
-      "unexpected": "Ocurrió un error inesperado. Inténtalo de nuevo."
+      "signInFailed": "No pudimos iniciar tu sesión. Inténtalo de nuevo."
     },
     "scene": {
       "reception": "RECEPCIÓN",
@@ -34,66 +20,14 @@
       "checkedIn": "Check-in completado",
       "room": "Hab. 204 · $ 735.000",
       "paid": "Pago registrado"
-    }
-  },
-  "forgot": {
-    "home": "LyHost, volver al inicio",
-    "title": "¿Olvidaste tu contraseña?",
-    "lead": "A todos nos pasa. Escribe el correo de tu cuenta y te enviamos un enlace para crear una nueva.",
-    "email": "Correo",
-    "emailPlaceholder": "nombre@hotel.com",
-    "emailRequired": "Escribe tu correo.",
-    "emailInvalid": "Ese correo no parece válido. Revisa que tenga @ y un dominio, por ejemplo tu@hotel.com.",
-    "send": "Enviar enlace",
-    "sending": "Enviando…",
-    "backToLogin": "Volver a iniciar sesión",
-    "sentTitle": "Revisa tu correo",
-    "sentBefore": "Si",
-    "sentAfter": "tiene una cuenta en LyHost, te enviamos un enlace para crear una nueva contraseña. Puede tardar unos minutos; revisa también la carpeta de spam.",
-    "resend": "Reenviar enlace",
-    "resendIn": "Reenviar en",
-    "otherEmail": "Usar otro correo",
-    "errors": {
-      "invalidEmail": "Correo inválido. Verifica los campos.",
-      "unexpected": "Ocurrió un error inesperado. Inténtalo de nuevo."
-    }
-  },
-  "reset": {
-    "home": "LyHost, volver al inicio",
-    "title": "Crea una nueva contraseña",
-    "lead": "Usa al menos 8 caracteres y que sea distinta a la anterior.",
-    "password": "Nueva contraseña",
-    "confirm": "Confirmar contraseña",
-    "passwordShort": "Usa al menos 8 caracteres.",
-    "confirmRequired": "Escribe la contraseña otra vez.",
-    "mismatch": "Las contraseñas no coinciden. Escríbela igual en los dos campos.",
-    "showPassword": "Mostrar contraseña",
-    "hidePassword": "Ocultar contraseña",
-    "strengthLow": "Baja",
-    "strengthHigh": "Alta",
-    "strength": {
-      "1": "Seguridad débil",
-      "2": "Seguridad aceptable",
-      "3": "Seguridad fuerte",
-      "4": "Seguridad muy fuerte"
     },
-    "save": "Guardar contraseña",
-    "saving": "Guardando…",
-    "doneTitle": "Listo, tu contraseña cambió",
-    "doneLead": "Ya puedes iniciar sesión con tu nueva contraseña.",
-    "login": "Iniciar sesión",
-    "errors": {
-      "invalidLink": "El enlace es inválido o ha expirado.",
-      "unexpected": "Ocurrió un error inesperado. Inténtalo de nuevo."
-    }
+    "lymonAccount": "Usas tu cuenta Lymon: la misma para todos los productos de Lymon."
   },
   "register": {
     "home": "LyHost, volver al inicio",
     "stepsLabel": "Pasos para crear tu cuenta",
     "steps": {
       "hotel": "Tu hotel",
-      "email": "Correo",
-      "password": "Contraseña",
       "plan": "Plan",
       "billing": "Pago"
     },
@@ -104,29 +38,6 @@
     "hotelLabel": "Nombre del hotel",
     "hotelPlaceholder": "Hotel del Valle",
     "hotelRequired": "Escribe el nombre de tu hotel.",
-    "emailTitle": "¿A qué correo te escribimos?",
-    "emailLead": "Lo usarás para iniciar sesión en LyHost.",
-    "email": "Correo",
-    "emailPlaceholder": "nombre@hotel.com",
-    "emailRequired": "Escribe tu correo.",
-    "emailInvalid": "Ese correo no parece válido. Revisa que tenga @ y un dominio, por ejemplo tu@hotel.com.",
-    "passwordTitle": "Crea una contraseña",
-    "passwordLead": "Usa al menos 8 caracteres. Mezclar números y mayúsculas la hace más segura.",
-    "password": "Contraseña",
-    "confirm": "Confirmar contraseña",
-    "passwordShort": "Usa al menos 8 caracteres.",
-    "confirmRequired": "Escribe la contraseña otra vez.",
-    "mismatch": "Las contraseñas no coinciden. Escríbela igual en los dos campos.",
-    "showPassword": "Mostrar contraseña",
-    "hidePassword": "Ocultar contraseña",
-    "strengthLow": "Baja",
-    "strengthHigh": "Alta",
-    "strength": {
-      "1": "Débil",
-      "2": "Aceptable",
-      "3": "Fuerte",
-      "4": "Muy fuerte"
-    },
     "termsBefore": "Acepto los",
     "termsLink": "términos y condiciones",
     "termsRequired": "Acepta los términos y condiciones para continuar.",
@@ -156,24 +67,26 @@
     "payBefore": "Pagar",
     "payAfter": "y crear cuenta",
     "creating": "Creando tu cuenta…",
-    "haveAccount": "¿Ya tienes cuenta?",
-    "login": "Inicia sesión",
     "errors": {
-      "emailTaken": "Ya existe una cuenta con este correo.",
+      "emailTaken": "Tu cuenta Lymon ya tiene un hotel en LyHost. Inicia sesión para entrar.",
       "invalidData": "Datos inválidos. Verifica los campos.",
       "unexpected": "Ocurrió un error inesperado. Inténtalo de nuevo."
     },
     "scene": {
       "yourHotel": "Tu hotel",
-      "to": "Para",
-      "emailSample": "tu@hotel.com",
-      "typePassword": "Escribe tu contraseña",
-      "pwMismatch": "Las contraseñas aún no coinciden",
-      "pwMatch": "Contraseñas iguales",
-      "security": "Seguridad",
       "invoice": "FACTURA",
       "monthly": "Total mensual",
       "expires": "Vence"
     }
+  },
+  "callback": {
+    "signingIn": "Iniciando sesión…"
+  },
+  "selectTenant": {
+    "title": "¿A qué hotel quieres entrar?",
+    "lead": "Tu cuenta Lymon tiene acceso a varios hoteles. Puedes cambiar después cerrando sesión.",
+    "loading": "Cargando tus hoteles…",
+    "error": "No pudimos cargar tus hoteles. Inténtalo de nuevo.",
+    "retry": "Reintentar"
   }
 }

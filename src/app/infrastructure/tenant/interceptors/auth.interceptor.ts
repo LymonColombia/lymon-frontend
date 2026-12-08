@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { Observable, catchError, finalize, map, shareReplay, switchMap, throwError } from 'rxjs';
 import { environment } from '@env';
 import { TokenService } from '@/infrastructure/tenant/services/token.service';
+import { refreshCognitoIdToken } from '@/infrastructure/tenant/services/cognito-auth.service';
 
 const REFRESH_THRESHOLD_SECONDS = 60;
 const AUTH_REFRESH_PATH = `${environment.auth.endpoint}/refresh`;
@@ -27,12 +28,15 @@ interface RefreshResponse {
 
 let refreshInFlight$: Observable<string> | null = null;
 
-export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  if (!isOwnApi(req.url) || isGuestRequest(req.url)) {
-    return next(req);
+export const authInterceptor: HttpInterceptorFn = (incoming, next) => {
+  if (!isOwnApi(incoming.url) || isGuestRequest(incoming.url)) {
+    return next(incoming);
   }
 
   const tokenService = inject(TokenService);
+  // Someone in several tenants picked one (select-tenant page): the API scopes every call to it.
+  const tenantId = tokenService.getTenantId();
+  const req = tenantId ? incoming.clone({ setHeaders: { 'X-Tenant-Id': tenantId } }) : incoming;
   const http = inject(HttpClient);
   const router = inject(Router);
   const accessToken = tokenService.getAccessToken();
@@ -48,8 +52,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           return throwError(() => error);
         }
 
-        const currentRefreshToken = tokenService.getRefreshToken();
-        if (!currentRefreshToken || isTokenExpired(currentRefreshToken)) {
+        if (!canRefresh(tokenService)) {
           tokenService.clear();
           router.navigate(['/login'], { queryParams: { sessionExpired: true } });
           return throwError(() => error);
@@ -67,8 +70,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     );
   }
 
-  const refreshToken = tokenService.getRefreshToken();
-  if (!refreshToken || isTokenExpired(refreshToken)) {
+  if (!canRefresh(tokenService)) {
     tokenService.clear();
     router.navigate(['/login'], { queryParams: { sessionExpired: true } });
     return throwError(() => new Error('Session expired'));
@@ -101,6 +103,21 @@ export function refreshAccessToken(http: HttpClient, tokenService: TokenService)
     return throwError(() => new Error('Refresh token is missing'));
   }
 
+  if (tokenService.getProvider() === 'cognito') {
+    refreshInFlight$ = refreshCognitoIdToken(http, currentRefreshToken).pipe(
+      map((idToken) => {
+        // Cognito keeps the same refresh token until it expires (30 days by default).
+        tokenService.store({ accessToken: idToken, refreshToken: currentRefreshToken }, 'cognito');
+        return idToken;
+      }),
+      finalize(() => {
+        refreshInFlight$ = null;
+      }),
+      shareReplay(1),
+    );
+    return refreshInFlight$;
+  }
+
   const refreshUrl = `${environment.apiUrl}${AUTH_REFRESH_PATH}`;
 
   refreshInFlight$ = http.post<RefreshResponse>(refreshUrl, { refreshToken: currentRefreshToken }).pipe(
@@ -126,6 +143,16 @@ export function refreshAccessToken(http: HttpClient, tokenService: TokenService)
   );
 
   return refreshInFlight$;
+}
+
+/**
+ * Cognito refresh tokens are encrypted, so their expiry can't be read here: try, and let a failed
+ * refresh end the session. The API's own refresh tokens are JWTs with a readable exp.
+ */
+function canRefresh(tokenService: TokenService): boolean {
+  const refreshToken = tokenService.getRefreshToken();
+  if (!refreshToken) return false;
+  return tokenService.getProvider() === 'cognito' || !isTokenExpired(refreshToken);
 }
 
 function isRefreshRequest(url: string): boolean {
