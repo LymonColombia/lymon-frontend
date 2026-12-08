@@ -7,8 +7,8 @@ import { LoginComponent } from '@/presentation/tenant/features/auth/pages/login/
 import { provideTranslocoScope } from '@jsverse/transloco';
 import { AUTH_SCOPE, loadAuth } from '@/presentation/tenant/features/auth/i18n/auth-i18n';
 import { RegisterComponent } from '@/presentation/tenant/features/auth/pages/register/register';
-import { RecoverPasswordComponent } from '@/presentation/tenant/features/auth/pages/recover-password/recover-password';
-import { ConfirmRecoverPasswordComponent } from '@/presentation/tenant/features/auth/pages/recover-password-confirm/recover-password-confirm';
+import { AuthCallbackComponent } from '@/presentation/tenant/features/auth/pages/auth-callback/auth-callback';
+import { SelectTenantComponent } from '@/presentation/tenant/features/auth/pages/select-tenant/select-tenant';
 import { DashboardComponent } from '@/presentation/tenant/features/dashboard/pages/dashboard/dashboard';
 import { PropertiesComponent } from '@/presentation/tenant/features/properties/pages/properties/properties';
 import { InventoryComponent } from '@/presentation/tenant/features/inventory/pages/inventory/inventory';
@@ -29,9 +29,9 @@ import { GuestReportComponent } from '@/presentation/tenant/features/reports/pag
 import { StorageTestComponent } from '@/presentation/tenant/features/storage-test/pages/storage-test/storage-test';
 
 /**
- * Admin back office. The auth pages stay at the root because the backend emails
- * `/recover-password/confirm?token=` and cannot be changed from this repo.
- * Everything behind the session hangs off the /admin shell.
+ * Admin back office. Sign-in happens on the shared Lymon login (Cognito): /login sends people
+ * there and /auth/callback brings them back. Signed in without a tenant yet: /register
+ * (onboarding). In several tenants: /select-tenant. Everything else hangs off the /admin shell.
  */
 export const tenantRoutes: Routes = [
   {
@@ -41,21 +41,21 @@ export const tenantRoutes: Routes = [
     providers: [provideTranslocoScope(AUTH_SCOPE)],
   },
   {
+    path: 'auth/callback',
+    component: AuthCallbackComponent,
+    canActivate: [loadAuth],
+    providers: [provideTranslocoScope(AUTH_SCOPE)],
+  },
+  {
     path: 'register',
     component: RegisterComponent,
-    canActivate: [adminPublicGuard, loadAuth],
+    canActivate: [adminGuard, loadAuth],
     providers: [provideTranslocoScope(AUTH_SCOPE)],
   },
   {
-    path: 'recover-password',
-    component: RecoverPasswordComponent,
-    canActivate: [adminPublicGuard, loadAuth],
-    providers: [provideTranslocoScope(AUTH_SCOPE)],
-  },
-  {
-    path: 'recover-password/confirm',
-    component: ConfirmRecoverPasswordComponent,
-    canActivate: [adminPublicGuard, loadAuth],
+    path: 'select-tenant',
+    component: SelectTenantComponent,
+    canActivate: [adminGuard, loadAuth],
     providers: [provideTranslocoScope(AUTH_SCOPE)],
   },
 

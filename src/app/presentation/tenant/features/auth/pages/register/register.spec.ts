@@ -4,29 +4,26 @@ import { of, throwError, Subject } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { RegisterComponent } from './register';
-import { RegisterUseCase } from '@/domain/tenant/auth/use-cases/register.use-case';
-import { LoginUseCase } from '@/domain/tenant/auth/use-cases/login.use-case';
+import { OnboardUseCase } from '@/domain/tenant/auth/use-cases/onboard.use-case';
 import { GetPlansUseCase } from '@/domain/shared/plan/use-cases/get-plans.use-case';
 import { PLANS } from '@/domain/shared/plan/plan.model';
-import { TokenService } from '@/infrastructure/tenant/services/token.service';
-import { UserSessionService } from '@/infrastructure/tenant/services/user-session.service';
+import { SessionState } from '@/domain/tenant/auth/auth.model';
 import es from '@/presentation/tenant/features/auth/i18n/es.json';
 import en from '@/presentation/tenant/features/auth/i18n/en.json';
 
-const mockRegister = { execute: vi.fn() };
-const mockLogin = { execute: vi.fn() };
+const mockOnboard = { execute: vi.fn() };
 const mockGetPlans = { execute: vi.fn() };
-const mockTokenService = { clear: vi.fn() };
-const mockUserSession = { clear: vi.fn() };
 
 const HOTEL = 'Hotel Aurora';
-const EMAIL = 'owner@aurora.com';
-const PASSWORD = 'Password1';
 const VALID_CARD = '4111111111111111';
 const VALID_EXPIRY = '12/99'; // far in the future
 const PAST_EXPIRY = '01/20';
 const VALID_CVV = '123';
 const PAID_DELAY_MS = 1500;
+const READY: SessionState = {
+  kind: 'ready',
+  user: { userId: 'u1', email: 'owner@aurora.com', tenantId: 't1', role: 'ADMIN' },
+};
 
 async function setup(lang: 'es' | 'en' = 'es') {
   await TestBed.configureTestingModule({
@@ -40,11 +37,8 @@ async function setup(lang: 'es' | 'en' = 'es') {
     ],
     providers: [
       provideRouter([{ path: '**', children: [] }]),
-      { provide: RegisterUseCase, useValue: mockRegister },
-      { provide: LoginUseCase, useValue: mockLogin },
+      { provide: OnboardUseCase, useValue: mockOnboard },
       { provide: GetPlansUseCase, useValue: mockGetPlans },
-      { provide: TokenService, useValue: mockTokenService },
-      { provide: UserSessionService, useValue: mockUserSession },
     ],
   }).compileComponents();
 
@@ -52,28 +46,18 @@ async function setup(lang: 'es' | 'en' = 'es') {
   const component = fixture.componentInstance;
   fixture.detectChanges();
   const router = TestBed.inject(Router);
-  const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+  const navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
   return { fixture, component, router, navigateSpy };
 }
 
 type Component = RegisterComponent;
 
 function fillHotel(c: Component) {
-  c.hotelForm.patchValue({ tenantName: HOTEL });
+  c.hotelForm.patchValue({ tenantName: HOTEL, terms: true });
 }
-function fillEmail(c: Component) {
-  c.accountForm.patchValue({ email: EMAIL });
-}
-function fillPassword(c: Component) {
-  c.passwordForm.patchValue({ password: PASSWORD, confirmPassword: PASSWORD, terms: true });
-}
-/** Fills and advances through hotel, email and password, landing on the plan step. */
+/** Fills and advances through the hotel step, landing on the plan step. */
 function goToPlanStep(c: Component) {
   fillHotel(c);
-  c.next();
-  fillEmail(c);
-  c.next();
-  fillPassword(c);
   c.next();
 }
 function fillBilling(c: Component) {
@@ -87,8 +71,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   TestBed.resetTestingModule();
   mockGetPlans.execute.mockReturnValue(of(PLANS));
-  mockRegister.execute.mockReturnValue(of({}));
-  mockLogin.execute.mockReturnValue(of({}));
+  mockOnboard.execute.mockReturnValue(of(READY));
 });
 
 afterEach(() => {
@@ -105,70 +88,24 @@ describe('RegisterComponent – steps', () => {
 
   it('should not advance and should mark the step touched when the hotel name is empty', async () => {
     const { component } = await setup();
+    component.hotelForm.patchValue({ terms: true });
     component.next();
     expect(component.step()).toBe('hotel');
     expect(component.hotelForm.controls.tenantName.touched).toBe(true);
   });
 
-  it('should not advance from the email step when the email is malformed', async () => {
+  it('should not advance from the hotel step when the terms are not accepted', async () => {
     const { component } = await setup();
-    fillHotel(component);
+    component.hotelForm.patchValue({ tenantName: HOTEL, terms: false });
     component.next();
-    component.accountForm.patchValue({ email: 'not-an-email' });
-    component.next();
-    expect(component.step()).toBe('email');
-    expect(component.accountForm.controls.email.touched).toBe(true);
+    expect(component.step()).toBe('hotel');
+    expect(component.hotelForm.controls.terms.touched).toBe(true);
   });
 
-  it('should not advance from the password step when the password is too short', async () => {
+  it('should advance from hotel to plan when the hotel step is valid', async () => {
     const { component } = await setup();
-    fillHotel(component);
-    component.next();
-    fillEmail(component);
-    component.next();
-    component.passwordForm.patchValue({ password: 'short', confirmPassword: 'short', terms: true });
-    component.next();
-    expect(component.step()).toBe('password');
-    expect(component.passwordForm.controls.password.touched).toBe(true);
-  });
-
-  it('should not advance from the password step when the passwords do not match', async () => {
-    const { component } = await setup();
-    fillHotel(component);
-    component.next();
-    fillEmail(component);
-    component.next();
-    component.passwordForm.patchValue({ password: PASSWORD, confirmPassword: 'Different1', terms: true });
-    component.next();
-    expect(component.step()).toBe('password');
-    expect(component.passwordForm.hasError('passwordsMismatch')).toBe(true);
-  });
-
-  it('should not advance from the password step when the terms are not accepted', async () => {
-    const { component } = await setup();
-    fillHotel(component);
-    component.next();
-    fillEmail(component);
-    component.next();
-    component.passwordForm.patchValue({ password: PASSWORD, confirmPassword: PASSWORD, terms: false });
-    component.next();
-    expect(component.step()).toBe('password');
-    expect(component.passwordForm.controls.terms.touched).toBe(true);
-  });
-
-  it('should advance hotel, email, password and plan when each step is valid', async () => {
-    const { component } = await setup();
-    const visited = [component.step()];
-    fillHotel(component);
-    component.next();
-    visited.push(component.step());
-    fillEmail(component);
-    component.next();
-    visited.push(component.step());
-    fillPassword(component);
-    component.next();
-    visited.push(component.step());
-    expect(visited).toEqual(['hotel', 'email', 'password', 'plan']);
+    goToPlanStep(component);
+    expect(component.step()).toBe('plan');
   });
 
   it('should load plans once when entering the plan step and not again when coming back', async () => {
@@ -212,31 +149,29 @@ describe('RegisterComponent – steps', () => {
     const { component } = await setup();
     goToPlanStep(component);
     component.next();
-    expect(mockRegister.execute).not.toHaveBeenCalled();
+    expect(mockOnboard.execute).not.toHaveBeenCalled();
     expect(component.isLoading()).toBe(false);
   });
 });
 
 // ─── steps() list ────────────────────────────────────────────────────────────
 describe('RegisterComponent – steps list', () => {
-  it('should have 4 steps for the default TRIAL plan', async () => {
+  it('should have 2 steps for the default TRIAL plan (email and password are on the Lymon sign-up)', async () => {
     const { component } = await setup();
-    expect(component.steps()).toEqual(['hotel', 'email', 'password', 'plan']);
+    expect(component.steps()).toEqual(['hotel', 'plan']);
   });
 
-  it('should have 5 steps ending with billing for a paid plan', async () => {
+  it('should have 3 steps ending with billing for a paid plan', async () => {
     const { component } = await setup();
     component.selectPlan('PLUS');
-    expect(component.steps()).toHaveLength(5);
-    expect(component.steps().at(-1)).toBe('billing');
+    expect(component.steps()).toEqual(['hotel', 'plan', 'billing']);
   });
 
   it('should remove billing when switching back to TRIAL', async () => {
     const { component } = await setup();
     component.selectPlan('PLUS');
     component.selectPlan('TRIAL');
-    expect(component.steps()).toHaveLength(4);
-    expect(component.steps()).not.toContain('billing');
+    expect(component.steps()).toEqual(['hotel', 'plan']);
   });
 });
 
@@ -244,14 +179,9 @@ describe('RegisterComponent – steps list', () => {
 describe('RegisterComponent – back and goTo', () => {
   it('should keep entered values when going back', async () => {
     const { component } = await setup();
-    fillHotel(component);
-    component.next();
-    fillEmail(component);
-    component.next();
+    goToPlanStep(component);
     component.back();
-    expect(component.step()).toBe('email');
-    expect(component.accountForm.controls.email.value).toBe(EMAIL);
-    component.back();
+    expect(component.step()).toBe('hotel');
     expect(component.hotelForm.controls.tenantName.value).toBe(HOTEL);
   });
 
@@ -267,37 +197,30 @@ describe('RegisterComponent – back and goTo', () => {
     component.goTo(0);
     expect(component.step()).toBe('hotel');
     expect(component.hotelForm.controls.tenantName.value).toBe(HOTEL);
-    expect(component.passwordForm.controls.password.value).toBe(PASSWORD);
   });
 
   it('should ignore goTo to the current or a later step', async () => {
     const { component } = await setup();
-    fillHotel(component);
-    component.next();
+    goToPlanStep(component);
     component.goTo(1);
     expect(component.stepIndex()).toBe(1);
-    component.goTo(3);
+    component.goTo(2);
     expect(component.stepIndex()).toBe(1);
   });
 });
 
 // ─── Trial ───────────────────────────────────────────────────────────────────
-describe('RegisterComponent – trial registration', () => {
-  it('should register immediately with TRIAL and no card data on the plan step', async () => {
+describe('RegisterComponent – trial onboarding', () => {
+  it('should create the tenant immediately with TRIAL and no card data on the plan step', async () => {
     const { component } = await setup();
     goToPlanStep(component);
     component.next();
-    expect(mockRegister.execute).toHaveBeenCalledTimes(1);
-    expect(mockRegister.execute).toHaveBeenCalledWith({
-      tenantName: HOTEL,
-      email: EMAIL,
-      password: PASSWORD,
-      planType: 'TRIAL',
-    });
+    expect(mockOnboard.execute).toHaveBeenCalledTimes(1);
+    expect(mockOnboard.execute).toHaveBeenCalledWith({ tenantName: HOTEL, planType: 'TRIAL' });
   });
 
-  it('should have isLoading true while the register request is pending', async () => {
-    mockRegister.execute.mockReturnValue(new Subject().asObservable());
+  it('should have isLoading true while the request is pending', async () => {
+    mockOnboard.execute.mockReturnValue(new Subject().asObservable());
     const { component } = await setup();
     goToPlanStep(component);
     component.next();
@@ -305,17 +228,17 @@ describe('RegisterComponent – trial registration', () => {
   });
 
   it('should ignore next() while loading', async () => {
-    mockRegister.execute.mockReturnValue(new Subject().asObservable());
+    mockOnboard.execute.mockReturnValue(new Subject().asObservable());
     const { component } = await setup();
     goToPlanStep(component);
     component.next();
     component.next();
-    expect(mockRegister.execute).toHaveBeenCalledTimes(1);
+    expect(mockOnboard.execute).toHaveBeenCalledTimes(1);
   });
 });
 
 // ─── Paid plan ───────────────────────────────────────────────────────────────
-describe('RegisterComponent – paid registration', () => {
+describe('RegisterComponent – paid onboarding', () => {
   async function toBillingStep() {
     const ctx = await setup();
     goToPlanStep(ctx.component);
@@ -338,7 +261,7 @@ describe('RegisterComponent – paid registration', () => {
     vi.advanceTimersByTime(PAID_DELAY_MS);
     expect(component.isLoading()).toBe(false);
     expect(component.billingForm.controls.cardNumber.touched).toBe(true);
-    expect(mockRegister.execute).not.toHaveBeenCalled();
+    expect(mockOnboard.execute).not.toHaveBeenCalled();
   });
 
   it('should block when the expiry is invalid', async () => {
@@ -348,7 +271,7 @@ describe('RegisterComponent – paid registration', () => {
     component.next();
     vi.advanceTimersByTime(PAID_DELAY_MS);
     expect(component.billingForm.controls.expiry.hasError('expiryInvalid')).toBe(true);
-    expect(mockRegister.execute).not.toHaveBeenCalled();
+    expect(mockOnboard.execute).not.toHaveBeenCalled();
   });
 
   it('should block when the cvv is invalid', async () => {
@@ -358,7 +281,7 @@ describe('RegisterComponent – paid registration', () => {
     component.next();
     vi.advanceTimersByTime(PAID_DELAY_MS);
     expect(component.billingForm.controls.cvv.invalid).toBe(true);
-    expect(mockRegister.execute).not.toHaveBeenCalled();
+    expect(mockOnboard.execute).not.toHaveBeenCalled();
   });
 
   it('should strip non-digits from the card number input', async () => {
@@ -391,7 +314,7 @@ describe('RegisterComponent – paid registration', () => {
     expect(component.billingForm.controls.expiry.hasError('expiryPast')).toBe(true);
   });
 
-  it('should wait 1500 ms before registering with PLUS and no card data', async () => {
+  it('should wait 1500 ms before creating the tenant with PLUS and no card data', async () => {
     vi.useFakeTimers();
     const { component } = await toBillingStep();
     fillBilling(component);
@@ -399,46 +322,37 @@ describe('RegisterComponent – paid registration', () => {
 
     expect(component.isLoading()).toBe(true);
     vi.advanceTimersByTime(PAID_DELAY_MS - 1);
-    expect(mockRegister.execute).not.toHaveBeenCalled();
+    expect(mockOnboard.execute).not.toHaveBeenCalled();
 
     vi.advanceTimersByTime(1);
-    expect(mockRegister.execute).toHaveBeenCalledTimes(1);
-    expect(mockRegister.execute).toHaveBeenCalledWith({
-      tenantName: HOTEL,
-      email: EMAIL,
-      password: PASSWORD,
-      planType: 'PLUS',
-    });
+    expect(mockOnboard.execute).toHaveBeenCalledTimes(1);
+    expect(mockOnboard.execute).toHaveBeenCalledWith({ tenantName: HOTEL, planType: 'PLUS' });
   });
 });
 
-// ─── After register ──────────────────────────────────────────────────────────
-describe('RegisterComponent – after register', () => {
-  it('should navigate to the dashboard when the auto login succeeds', async () => {
+// ─── After onboarding ────────────────────────────────────────────────────────
+describe('RegisterComponent – after onboarding', () => {
+  it('should go to the dashboard once the session is ready', async () => {
     const { component, navigateSpy } = await setup();
     goToPlanStep(component);
     component.next();
-    expect(mockLogin.execute).toHaveBeenCalledWith({ email: EMAIL, password: PASSWORD });
-    expect(navigateSpy).toHaveBeenCalledWith(['/admin/dashboard']);
+    expect(navigateSpy).toHaveBeenCalledWith('/admin/dashboard');
     expect(component.isLoading()).toBe(false);
   });
 
-  it('should clear the session and go to login when the auto login fails', async () => {
-    mockLogin.execute.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+  it('should go to the tenant picker when the person now belongs to several tenants', async () => {
+    mockOnboard.execute.mockReturnValue(of({ kind: 'chooseTenant', tenants: [] } satisfies SessionState));
     const { component, navigateSpy } = await setup();
     goToPlanStep(component);
     component.next();
-    expect(mockTokenService.clear).toHaveBeenCalledTimes(1);
-    expect(mockUserSession.clear).toHaveBeenCalledTimes(1);
-    expect(navigateSpy).toHaveBeenCalledWith(['/login'], { queryParams: { registered: 'true' } });
-    expect(component.isLoading()).toBe(false);
+    expect(navigateSpy).toHaveBeenCalledWith('/select-tenant');
   });
 });
 
 // ─── Errors ──────────────────────────────────────────────────────────────────
-describe('RegisterComponent – register errors', () => {
+describe('RegisterComponent – onboarding errors', () => {
   async function submitWith(error: HttpErrorResponse, lang: 'es' | 'en' = 'es') {
-    mockRegister.execute.mockReturnValue(throwError(() => error));
+    mockOnboard.execute.mockReturnValue(throwError(() => error));
     const ctx = await setup(lang);
     goToPlanStep(ctx.component);
     ctx.component.next();
@@ -446,7 +360,7 @@ describe('RegisterComponent – register errors', () => {
   }
 
   it.each([
-    ['409', new HttpErrorResponse({ status: 409 }), 'Ya existe una cuenta con este correo.'],
+    ['409', new HttpErrorResponse({ status: 409 }), 'Tu cuenta Lymon ya tiene un hotel en LyHost. Inicia sesión para entrar.'],
     [
       '400 with a backend message',
       new HttpErrorResponse({ status: 400, error: { message: 'El nombre del hotel ya existe' } }),
@@ -455,18 +369,14 @@ describe('RegisterComponent – register errors', () => {
     ['400 without a backend message', new HttpErrorResponse({ status: 400 }), 'Datos inválidos. Verifica los campos.'],
     ['other statuses', new HttpErrorResponse({ status: 500 }), 'Ocurrió un error inesperado. Inténtalo de nuevo.'],
   ])('should show the right message on %s', async (_case, error, expected) => {
-    const { component } = await submitWith(error);
+    const { component, navigateSpy } = await submitWith(error);
     expect(component.errorMessage()).toBe(expected);
     expect(component.isLoading()).toBe(false);
-  });
-
-  it('should not auto login when register fails', async () => {
-    await submitWith(new HttpErrorResponse({ status: 500 }));
-    expect(mockLogin.execute).not.toHaveBeenCalled();
+    expect(navigateSpy).not.toHaveBeenCalled();
   });
 
   it('should clear a previous error when submitting again', async () => {
-    mockRegister.execute.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+    mockOnboard.execute.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
     const { component } = await setup();
     goToPlanStep(component);
     component.next();
@@ -477,7 +387,7 @@ describe('RegisterComponent – register errors', () => {
 
   it('should translate the 409 message to English', async () => {
     const { component } = await submitWith(new HttpErrorResponse({ status: 409 }), 'en');
-    expect(component.errorMessage()).toBe('An account with this email already exists.');
+    expect(component.errorMessage()).toBe('Your Lymon account already has a hotel on LyHost. Sign in to enter.');
   });
 });
 
@@ -498,20 +408,6 @@ describe('RegisterComponent – scene helpers', () => {
     const { component } = await setup();
     component.hotelForm.patchValue({ tenantName: 'A'.repeat(40) });
     expect(component.signText()).toBe('A'.repeat(21) + '…');
-  });
-
-  it('should report passwordsMatch only for equal passwords of at least 8 characters', async () => {
-    const { component } = await setup();
-    expect(component.passwordsMatch()).toBe(false);
-
-    component.passwordForm.patchValue({ password: 'short', confirmPassword: 'short' });
-    expect(component.passwordsMatch()).toBe(false);
-
-    component.passwordForm.patchValue({ password: PASSWORD, confirmPassword: 'Other1234' });
-    expect(component.passwordsMatch()).toBe(false);
-
-    component.passwordForm.patchValue({ password: PASSWORD, confirmPassword: PASSWORD });
-    expect(component.passwordsMatch()).toBe(true);
   });
 
   it('should show the last 4 digits of the card number', async () => {

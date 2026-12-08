@@ -1,78 +1,37 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { LoginUseCase } from '@/domain/tenant/auth/use-cases/login.use-case';
-import { HttpErrorResponse } from '@angular/common/http';
-import { AuthText, authText } from '@/presentation/tenant/features/auth/i18n/auth-i18n';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { authText } from '@/presentation/tenant/features/auth/i18n/auth-i18n';
 import { LyhostBadgeComponent } from '@/presentation/public/features/landing/pages/lyhost-page/components/lyhost-badge/lyhost-badge';
+import { CognitoAuthService } from '@/infrastructure/tenant/services/cognito-auth.service';
 
+/**
+ * Entry to the back office. Email and password are asked on the shared Lymon login (Cognito), so
+ * this page only sends people there, to sign in or to create their Lymon account.
+ */
 @Component({
   selector: 'app-login',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink, LyhostBadgeComponent],
+  imports: [RouterLink, LyhostBadgeComponent],
   templateUrl: './login.html',
   styleUrls: ['../../styles/auth-shell.css', './login.css'],
 })
 export class LoginComponent {
-  private readonly fb = inject(FormBuilder);
-  private readonly loginUseCase = inject(LoginUseCase);
-  private readonly router = inject(Router);
+  private readonly cognito = inject(CognitoAuthService);
+  private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
 
-  readonly isLoading = signal(false);
   readonly t = authText('login');
+  readonly isRedirecting = signal(false);
+  readonly sessionExpired = signal(this.query.get('sessionExpired') === 'true');
+  /** Set by /auth/callback when the round trip to the Lymon login failed. */
+  readonly signInFailed = signal(this.query.get('signInFailed') === 'true');
 
-  private readonly errorKey = signal<keyof AuthText['login']['errors'] | null>(null);
-  readonly errorMessage = computed(() => {
-    const key = this.errorKey();
-    return key ? this.t().errors[key] : null;
-  });
-  readonly showPassword = signal(false);
-  readonly sessionExpired = signal(
-    inject(ActivatedRoute).snapshot.queryParamMap.get('sessionExpired') === 'true',
-  );
-  readonly accountCreated = signal(
-    inject(ActivatedRoute).snapshot.queryParamMap.get('registered') === 'true',
-  );
-
-  readonly form = this.fb.group({
-    email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(8)]],
-  });
-
-  onSubmit(): void {
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      return;
-    }
-
-    this.isLoading.set(true);
-    this.errorKey.set(null);
-
-    const { email, password } = this.form.getRawValue();
-
-    this.loginUseCase.execute({ email: email!, password: password! }).subscribe({
-      next: () => {
-        this.isLoading.set(false);
-        this.router.navigate(['/admin/dashboard']);
-      },
-      error: (err: HttpErrorResponse) => {
-        this.isLoading.set(false);
-        if (err.status === 401) {
-          this.errorKey.set('invalidCredentials');
-        } else if (err.status === 400) {
-          this.errorKey.set('invalidData');
-        } else {
-          this.errorKey.set('unexpected');
-        }
-      },
-    });
+  signIn(): void {
+    this.isRedirecting.set(true);
+    void this.cognito.signIn();
   }
 
-  get emailControl() {
-    return this.form.controls.email;
-  }
-
-  get passwordControl() {
-    return this.form.controls.password;
+  signUp(): void {
+    this.isRedirecting.set(true);
+    void this.cognito.signUp();
   }
 }

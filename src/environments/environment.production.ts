@@ -5,6 +5,11 @@ export const environment = {
   auth: {
     endpoint: '/auth',
   },
+  // Shared Lymon login (lymon-infra: auth stack + lyhost's app client).
+  cognito: {
+    loginUrl: 'https://auth.lymon.com.co',
+    clientId: '5ild2g7adu1g6531esokkc1fi7',
+  },
   user: {
     endpoint: '/user',
   },
