@@ -1,30 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import {
-  AbstractControl,
-  FormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { RegisterUseCase } from '@/domain/tenant/auth/use-cases/register.use-case';
-import { LoginUseCase } from '@/domain/tenant/auth/use-cases/login.use-case';
+import { OnboardUseCase } from '@/domain/tenant/auth/use-cases/onboard.use-case';
 import { GetPlansUseCase } from '@/domain/shared/plan/use-cases/get-plans.use-case';
-import { TokenService } from '@/infrastructure/tenant/services/token.service';
-import { UserSessionService } from '@/infrastructure/tenant/services/user-session.service';
 import { PlanType } from '@/domain/tenant/auth/auth.model';
 import { Plan, isFreePlan } from '@/domain/shared/plan/plan.model';
 import { ModalComponent } from '@/presentation/shared/components/modal/modal';
 import { AuthText, authText } from '@/presentation/tenant/features/auth/i18n/auth-i18n';
-import { passwordStrength } from '@/presentation/tenant/features/auth/password-strength';
-
-function passwordsMatchValidator(control: AbstractControl): ValidationErrors | null {
-  const password = control.get('password')?.value;
-  const confirmPassword = control.get('confirmPassword')?.value;
-  return password === confirmPassword ? null : { passwordsMismatch: true };
-}
+import { sessionRoute } from '@/presentation/tenant/features/auth/session-route';
 
 const EXPIRY_REGEX = /^(\d{2})\/(\d{2})$/;
 
@@ -48,11 +33,15 @@ function futureExpiryValidator(control: AbstractControl): ValidationErrors | nul
   return null;
 }
 
-export type RegisterStep = 'hotel' | 'email' | 'password' | 'plan' | 'billing';
+export type RegisterStep = 'hotel' | 'plan' | 'billing';
 
 /** Bar heights of the plan scene, cheapest to most complete. */
 const PLAN_BAR_HEIGHTS = [60, 100, 150, 200];
 
+/**
+ * Onboarding: someone signed in with their Lymon account but without a tenant yet sets up their
+ * hotel here. Email and password were already asked on the Lymon sign-up page.
+ */
 @Component({
   selector: 'app-register',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,11 +51,8 @@ const PLAN_BAR_HEIGHTS = [60, 100, 150, 200];
 })
 export class RegisterComponent {
   private readonly fb = inject(FormBuilder);
-  private readonly registerUseCase = inject(RegisterUseCase);
-  private readonly loginUseCase = inject(LoginUseCase);
+  private readonly onboardUseCase = inject(OnboardUseCase);
   private readonly getPlansUseCase = inject(GetPlansUseCase);
-  private readonly tokenService = inject(TokenService);
-  private readonly userSessionService = inject(UserSessionService);
   private readonly router = inject(Router);
 
   readonly t = authText('register');
@@ -74,18 +60,8 @@ export class RegisterComponent {
   readonly form = this.fb.group({
     hotel: this.fb.group({
       tenantName: ['', Validators.required],
+      terms: [false, Validators.requiredTrue],
     }),
-    account: this.fb.group({
-      email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
-    }),
-    password: this.fb.group(
-      {
-        password: ['', [Validators.required, Validators.minLength(8)]],
-        confirmPassword: ['', Validators.required],
-        terms: [false, Validators.requiredTrue],
-      },
-      { validators: passwordsMatchValidator },
-    ),
     plan: this.fb.group({
       planType: ['TRIAL' as PlanType, Validators.required],
     }),
@@ -99,8 +75,6 @@ export class RegisterComponent {
   readonly stepIndex = signal(0);
   readonly isLoading = signal(false);
   readonly isTermsOpen = signal(false);
-  readonly showPassword = signal(false);
-  readonly showConfirmation = signal(false);
 
   readonly availablePlans = signal<Plan[]>([]);
   readonly plansLoading = signal(false);
@@ -116,11 +90,6 @@ export class RegisterComponent {
 
   // Form values as signals, for the step list and the scenes
   private readonly tenantName = toSignal(this.hotelForm.controls.tenantName.valueChanges, { initialValue: '' });
-  private readonly email = toSignal(this.accountForm.controls.email.valueChanges, { initialValue: '' });
-  private readonly password = toSignal(this.passwordForm.controls.password.valueChanges, { initialValue: '' });
-  private readonly confirmPassword = toSignal(this.passwordForm.controls.confirmPassword.valueChanges, {
-    initialValue: '',
-  });
   private readonly planType = toSignal(this.planForm.controls.planType.valueChanges, {
     initialValue: 'TRIAL' as PlanType,
   });
@@ -137,37 +106,14 @@ export class RegisterComponent {
 
   /** The card step only exists for paid plans. */
   readonly steps = computed<RegisterStep[]>(() => {
-    const base: RegisterStep[] = ['hotel', 'email', 'password', 'plan'];
+    const base: RegisterStep[] = ['hotel', 'plan'];
     return this.isTrialSelected() ? base : [...base, 'billing'];
   });
   readonly step = computed(() => this.steps()[Math.min(this.stepIndex(), this.steps().length - 1)]);
   readonly isLastStep = computed(() => this.stepIndex() >= this.steps().length - 1);
 
-  readonly strength = computed(() => passwordStrength(this.password() ?? ''));
-  readonly strengthWord = computed(() => {
-    const s = this.strength();
-    return s ? this.t().strength[String(s) as keyof AuthText['register']['strength']] : '';
-  });
-  readonly passwordsMatch = computed(
-    () => (this.password() ?? '').length >= 8 && this.password() === this.confirmPassword(),
-  );
-
   // Scene text
   readonly signText = computed(() => this.short(this.tenantName() ?? '', 22) || this.t().scene.yourHotel);
-  readonly emailShown = computed(() => this.short(this.email() ?? '', 24) || this.t().scene.emailSample);
-  readonly emailOk = computed(() => this.accountForm.controls.email.valid && !!this.email());
-  readonly pwDots = computed(() => '•'.repeat(Math.min((this.password() ?? '').length, 14)));
-  readonly pwLabel = computed(() => {
-    const scene = this.t().scene;
-    if (this.passwordsMatch()) return `${scene.pwMatch} · ${this.strengthWord()}`;
-    if (this.confirmPassword() && this.confirmPassword() !== this.password()) return scene.pwMismatch;
-    return this.strength() ? `${scene.security}: ${this.strengthWord()}` : scene.typePassword;
-  });
-  readonly meter = computed(() => {
-    const score = this.strength();
-    const lit = score >= 3 ? 'var(--brand-600)' : 'var(--brand-300)';
-    return [0, 1, 2, 3].map((n) => ({ x: 186 + n * 38, fill: n < score ? lit : 'var(--line)' }));
-  });
   readonly planBars = computed(() =>
     this.availablePlans()
       .slice(0, PLAN_BAR_HEIGHTS.length)
@@ -200,12 +146,6 @@ export class RegisterComponent {
   get hotelForm() {
     return this.form.controls.hotel;
   }
-  get accountForm() {
-    return this.form.controls.account;
-  }
-  get passwordForm() {
-    return this.form.controls.password;
-  }
   get planForm() {
     return this.form.controls.plan;
   }
@@ -213,13 +153,11 @@ export class RegisterComponent {
     return this.form.controls.billing;
   }
 
-  /** Validate the current step, then go to the next one, or create the account on the last. */
+  /** Validate the current step, then go to the next one, or create the tenant on the last. */
   next(): void {
     if (this.isLoading()) return;
     const groups = {
       hotel: this.hotelForm,
-      email: this.accountForm,
-      password: this.passwordForm,
       plan: this.planForm,
       billing: this.billingForm,
     };
@@ -288,20 +226,21 @@ export class RegisterComponent {
     this.serverMessage.set(null);
     // ponytail: no payment provider yet, so a paid plan only waits 1.5 s like the previous page did
     if (this.isTrialSelected()) {
-      this.register();
+      this.onboard();
     } else {
-      globalThis.setTimeout(() => this.register(), 1500);
+      globalThis.setTimeout(() => this.onboard(), 1500);
     }
   }
 
-  private register(): void {
+  private onboard(): void {
     const tenantName = this.hotelForm.controls.tenantName.value!;
-    const email = this.accountForm.controls.email.value!;
-    const password = this.passwordForm.controls.password.value!;
     const planType = this.planForm.controls.planType.value!;
 
-    this.registerUseCase.execute({ tenantName, email, password, planType }).subscribe({
-      next: () => this.autoLogin(email, password),
+    this.onboardUseCase.execute({ tenantName, planType }).subscribe({
+      next: (state) => {
+        this.isLoading.set(false);
+        void this.router.navigateByUrl(sessionRoute(state));
+      },
       error: (err: HttpErrorResponse) => {
         this.isLoading.set(false);
         if (err.status === 409) {
@@ -312,21 +251,6 @@ export class RegisterComponent {
         } else {
           this.errorKey.set('unexpected');
         }
-      },
-    });
-  }
-
-  private autoLogin(email: string, password: string): void {
-    this.loginUseCase.execute({ email, password }).subscribe({
-      next: () => {
-        this.isLoading.set(false);
-        this.router.navigate(['/admin/dashboard']);
-      },
-      error: () => {
-        this.isLoading.set(false);
-        this.tokenService.clear();
-        this.userSessionService.clear();
-        this.router.navigate(['/login'], { queryParams: { registered: 'true' } });
       },
     });
   }
