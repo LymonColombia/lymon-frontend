@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
 import { environment } from '@env';
 import { CognitoAuthService } from './cognito-auth.service';
 import { TokenService } from './token.service';
@@ -20,7 +21,12 @@ describe('CognitoAuthService', () => {
     vi.spyOn(CognitoAuthService.prototype as unknown as { leaveApp(url: string): void }, 'leaveApp').mockImplementation(
       assign,
     );
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({
+      imports: [
+        TranslocoTestingModule.forRoot({ langs: {}, translocoConfig: { availableLangs: ['es', 'en'], defaultLang: 'es' } }),
+      ],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
     service = TestBed.inject(CognitoAuthService);
     tokenService = TestBed.inject(TokenService);
     http = TestBed.inject(HttpTestingController);
@@ -47,6 +53,14 @@ describe('CognitoAuthService', () => {
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
     expect(url.searchParams.get('code_challenge')).toMatch(/^[\w-]{43}$/);
     expect(url.searchParams.get('state')).toBeTruthy();
+  });
+
+  it("shows the hosted pages in the app's language", async () => {
+    expect((await startSignIn()).searchParams.get('lang')).toBe('es');
+
+    TestBed.inject(TranslocoService).setActiveLang('en');
+    await service.signUp();
+    expect(new URL(assign.mock.calls[1][0] as string).searchParams.get('lang')).toBe('en');
   });
 
   it('sends people to the hosted sign-up for new accounts', async () => {
