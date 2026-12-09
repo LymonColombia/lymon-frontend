@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable, firstValueFrom, map } from 'rxjs';
+import { TranslocoService } from '@jsverse/transloco';
 import { environment } from '@env';
 import { TokenService } from '@/infrastructure/tenant/services/token.service';
 
@@ -60,6 +61,7 @@ export function refreshCognitoIdToken(http: HttpClient, refreshToken: string): O
 export class CognitoAuthService {
   private readonly http = inject(HttpClient);
   private readonly tokenService = inject(TokenService);
+  private readonly transloco = inject(TranslocoService);
 
   /** Leaves the app for the hosted sign-in page. */
   signIn(): Promise<void> {
@@ -124,6 +126,9 @@ export class CognitoAuthService {
       state,
       code_challenge: await sha256(verifier),
       code_challenge_method: 'S256',
+      // Cognito ignores the browser's Accept-Language and shows English unless told otherwise, so
+      // the hosted pages get the language the app is showing.
+      lang: this.transloco.getActiveLang(),
     });
     this.leaveApp(`${environment.cognito.loginUrl}/${path}?${params.toString()}`);
   }
