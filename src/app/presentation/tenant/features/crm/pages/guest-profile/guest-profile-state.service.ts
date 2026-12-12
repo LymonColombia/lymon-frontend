@@ -31,6 +31,7 @@ import { GetUnitsUseCase } from '@/domain/shared/property/use-cases/get-units.us
 import { GetStaffUseCase } from '@/domain/tenant/staff/use-cases/get-staff.use-case';
 import { UserSessionService } from '@/infrastructure/tenant/services/user-session.service';
 import { staysOf, stayStatus } from '@/presentation/tenant/features/crm/guest-stays';
+import { activityOf } from '@/presentation/tenant/features/crm/pages/guest-profile/guest-activity';
 
 const RATINGS_PAGE_SIZE = 20;
 
@@ -115,6 +116,12 @@ export class GuestProfileStateService {
   readonly tags = computed(() => this.guest()?.tags?.filter((t) => t.trim()) ?? []);
   readonly stays = computed(() => staysOf(this.bookings()));
   readonly status = computed(() => stayStatus(this.bookings()));
+  /** Notes, emails, reviews and booking milestones on one timeline, newest first. */
+  readonly activity = computed(() => activityOf(this.bookings(), this.notes(), this.emails(), this.ratings()));
+  /** The timeline is still filling in while any of its sources loads. */
+  readonly isActivityLoading = computed(
+    () => this.isBookingsLoading() || this.isNotesLoading() || this.isEmailsLoading() || this.isRatingsLoading(),
+  );
   readonly hasMoreRatings = computed(() => {
     const page = this.ratingsPage();
     return page !== null && page.page < page.totalPages;

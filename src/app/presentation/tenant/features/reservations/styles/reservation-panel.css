@@ -1,0 +1,221 @@
+/* Shared pieces of the reservation side panels (new reservation, reservation detail),
+ * from the LyHost design. Each component lists this file in styleUrls, so it stays scoped. */
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  animation: rise 300ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.muted {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.small {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* label + control, same rhythm as app-ui-text-field */
+.fld {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fld-l {
+  padding-left: 4px;
+  color: var(--ink);
+  font: 600 13px/16px var(--font-sans);
+  letter-spacing: 0.02em;
+}
+
+.sel,
+.area {
+  width: 100%;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: 400 15px/20px var(--font-sans);
+  transition: border-color 150ms ease-out;
+}
+
+.sel {
+  height: 44px;
+  padding: 0 14px;
+  border-radius: var(--ly-r-full);
+  cursor: pointer;
+}
+
+.area {
+  padding: 12px 16px;
+  border-radius: var(--ly-r-lg);
+  resize: vertical;
+}
+
+.sel:focus-visible,
+.area:focus-visible {
+  border-color: var(--primary-text);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.err {
+  margin: -8px 0 0;
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.note {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--ly-r-lg);
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* status: a dot and an ink label, never colour alone */
+.st {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font: 400 13px/18px var(--font-sans);
+}
+
+.st::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: var(--ly-r-full);
+  background: var(--neutral-dot);
+}
+
+.st.ok::before {
+  background: var(--success);
+}
+
+.st.wait::before {
+  background: var(--warning);
+}
+
+.st.info::before {
+  background: var(--info);
+}
+
+.st.bad::before {
+  background: var(--danger);
+}
+
+/* check-in · nights · check-out */
+.rd-dates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--ly-r-lg);
+  background: var(--surface-sunken);
+}
+
+.rd-dates span {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.rd-dates b {
+  display: block;
+  color: var(--ink);
+  font: 600 17px/24px var(--font-sans);
+}
+
+.rd-dates .end {
+  text-align: right;
+}
+
+.rd-n {
+  color: var(--ink-muted);
+  font: 500 12px/16px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* label / value rows */
+.rd-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.rd-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.rd-row:first-child {
+  border-top: 0;
+}
+
+.rd-row dt {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.rd-row dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.push {
+  margin-left: auto;
+}
+
+@media (max-width: 420px) {
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pane {
+    animation: none;
+  }
+
+  .sel,
+  .area {
+    transition: none;
+  }
+}

@@ -45,6 +45,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       { label: 'Propiedades', route: '/admin/properties' },
       { label: 'Reportes', route: '/admin/reports' },
+      { label: 'Auditoría', route: '/admin/audit-log' },
     ],
   },
 ];
@@ -54,7 +55,6 @@ const EXTRA_PAGES: readonly { route: string; label: string; group: string | null
   { route: '/admin/incidents', label: 'Novedades laborales', group: 'Equipo' },
   { route: '/admin/settings', label: 'Configuración', group: null },
   { route: '/admin/plans', label: 'Planes', group: null },
-  { route: '/admin/audit-log', label: 'Registro de auditoría', group: 'Negocio' },
 ];
 
 export interface Crumb {

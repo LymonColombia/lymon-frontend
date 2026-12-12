@@ -1,333 +1,697 @@
-/* ── Alerts ── */
-.alert {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 16px;
-  border-radius: 10px;
-  font-size: 14px;
-  margin-bottom: 24px;
+/* Hallmark · redesign: full · scope: app · shape: app screen · theme: brand (LyHost .ly-theme, the CRM's search and chips) · reference: a vertical audit trail, one bubble per event on a rail · signature: each event a bubble on the rail, its verb a chip that says at a glance whether something moved forward or was undone, its node the area's icon · motion: the dashboard's rise, block by block; a bubble opens on its grid track with --ease-out */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R5 V4 · weakest: P, the rail and the bubbles follow the reference the owner chose on purpose */
+/* Hallmark · waive 26b · no disabled attribute on any own control in audit-log.html · los chips, las filas y el filtro de persona siempre responden; "Ver más" se deshabilita dentro de app-ui-button */
+/* Hallmark · dismissed 49 · audit-log.html:158 is a whole log bubble, a sentence that wraps by design, not a button label */
+/* Hallmark · dropped the action select, the user-id field and the page numbers · las áreas, la búsqueda y "Ver solo la actividad de" los reemplazan; "Ver más" reemplaza la paginación */
+
+:host {
+  display: block;
 }
 
-.alert-error {
-  background: #fff0f0;
-  border: 1px solid #f5c2c7;
-  color: #842029;
-}
-
-.alert-forbidden {
-  background: #fffbeb;
-  border: 1px solid #f6d860;
-  color: #92400e;
-}
-
-/* ── Filter bar ── */
-.filter-bar {
-  background: white;
-  border: 1px solid #e8e8e8;
-  border-radius: 12px;
-  padding: 16px 20px;
-  margin-bottom: 24px;
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.filter-fields {
-  display: flex;
-  gap: 10px;
-  flex: 1;
-  flex-wrap: wrap;
-}
-
-.filter-select,
-.filter-input {
-  height: 40px;
-  padding: 0 12px;
-  border: 1.5px solid #e0e0e0;
-  border-radius: 8px;
-  font-family: 'Syne', sans-serif;
-  font-size: 13px;
-  color: #1a1a1a;
-  background: #fafafa;
-  outline: none;
-  transition: border-color 0.2s;
-  min-width: 140px;
-}
-
-.filter-select:focus,
-.filter-input:focus {
-  border-color: #009a44;
-  background: white;
-}
-
-.filter-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.btn-search {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 16px;
-  background: #1a1a1a;
-  color: white;
-  border: none;
-  border-radius: 8px;
-  font-family: 'Syne', sans-serif;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.btn-search:hover {
-  background: #333;
-}
-
-.btn-clear {
-  height: 40px;
-  padding: 0 14px;
-  background: transparent;
-  color: #666;
-  border: 1.5px solid #e0e0e0;
-  border-radius: 8px;
-  font-family: 'Syne', sans-serif;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn-clear:hover {
-  border-color: #e53e3e;
-  color: #e53e3e;
-}
-
-/* ── Results count ── */
-.results-count {
-  font-size: 13px;
-  color: #666;
-  margin-bottom: 12px;
-}
-
-/* ── Loading ── */
-.loading-state {
+.log {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding: 60px 0;
-  color: #888;
-  font-size: 15px;
+  gap: var(--space-4);
+  min-width: 0;
+  font-family: var(--font-sans);
+  /* the layout answers to the width the shell leaves it, not the window: the sidebar folds and unfolds */
+  container: log / inline-size;
 }
 
-.spinner {
-  width: 36px;
-  height: 36px;
-  border: 3px solid #e0e0e0;
-  border-top-color: #009a44;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-/* ── Empty state ── */
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding: 60px 0;
-  color: #999;
-  font-size: 15px;
-}
-
-/* ── Table ── */
-.table-wrapper {
-  background: white;
-  border: 1px solid #e8e8e8;
-  border-radius: 12px;
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
-}
-
-.audit-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-
-.audit-table thead {
-  background: #f9f9f9;
-  border-bottom: 1px solid #e8e8e8;
-}
-
-.audit-table th {
-  padding: 12px 16px;
-  text-align: left;
-  font-weight: 700;
-  color: #555;
+  clip: rect(0 0 0 0);
   white-space: nowrap;
 }
 
-.audit-table td {
-  padding: 12px 16px;
-  border-bottom: 1px solid #f0f0f0;
-  vertical-align: middle;
-  color: #1a1a1a;
+.muted {
+  color: var(--ink-muted);
 }
 
-.audit-table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.audit-table tbody tr:hover {
-  background: #fafafa;
-}
-
-.cell-date {
-  white-space: nowrap;
-  color: #555;
+.num {
   font-variant-numeric: tabular-nums;
 }
 
-.cell-email {
-  max-width: 200px;
+.k-label {
+  color: var(--ink-muted);
+  font: 500 13px/20px var(--font-sans);
 }
 
-.email-link {
-  background: none;
-  border: none;
-  color: #009a44;
-  font-family: 'Syne', sans-serif;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 0;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  max-width: 180px;
-  display: block;
-  white-space: nowrap;
-  text-align: left;
+/* ---------- Tools: search, period, area ---------- */
+
+.tools,
+.filters,
+.range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
 }
 
-.email-link:hover {
-  text-decoration: underline;
-}
-
-.cell-id {
-  font-family: monospace;
-  font-size: 11px;
-  color: #888;
-  max-width: 140px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cell-meta {
-  color: #666;
-  max-width: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* ── Badges ── */
-.badge {
-  display: inline-block;
-  padding: 3px 10px;
-  border-radius: 20px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-  text-transform: uppercase;
-}
-
-.badge-blue {
-  background: #dbeafe;
-  color: #1d4ed8;
-}
-
-.badge-green {
-  background: #dcfce7;
-  color: #166534;
-}
-
-.badge-yellow {
-  background: #fef9c3;
-  color: #854d0e;
-}
-
-.badge-red {
-  background: #fee2e2;
-  color: #991b1b;
-}
-
-.entity-chip {
-  display: inline-block;
-  padding: 3px 10px;
-  background: #f0f0f0;
-  border-radius: 20px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #444;
-  white-space: nowrap;
-}
-
-/* ── Pagination ── */
-.pagination {
+.search {
+  flex: 1 1 320px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 24px 0 8px;
-  flex-wrap: wrap;
+  gap: var(--space-1);
+  height: 40px;
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--ly-r-full);
+  background: var(--surface-raised);
+  color: var(--ink-muted);
+  box-sizing: border-box;
+  cursor: text;
+  /* the border (the focus ring) changes at once; only the soft halo eases in */
+  transition: box-shadow 0.25s var(--ease-out);
 }
 
-.page-btn {
-  min-width: 36px;
-  height: 36px;
-  padding: 0 10px;
-  border: 1.5px solid #e0e0e0;
-  background: white;
-  border-radius: 8px;
-  font-family: 'Syne', sans-serif;
-  font-size: 13px;
-  font-weight: 600;
-  color: #444;
+.search:focus-within {
+  border-color: var(--primary-text);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.search-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 100%;
+  cursor: text;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 400 14px/20px var(--font-sans);
+  outline: none;
+}
+
+.search input::placeholder {
+  color: var(--ink-muted);
+}
+
+.search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+/* the clear button exists only while there is text, and grows in when it appears */
+.search-clear {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--ly-r-full);
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    opacity 0.18s var(--ease-out),
+    transform 0.25s var(--ease-out),
+    background-color 0.15s var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.6);
+  }
 }
 
-.page-btn:hover:not(:disabled) {
-  border-color: #009a44;
-  color: #009a44;
+.search-clear:hover {
+  background: var(--line);
+  color: var(--ink);
 }
 
-.page-btn.active {
-  background: #009a44;
-  border-color: #009a44;
-  color: white;
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
-.page-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+.chip,
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--ly-r-full);
+  background: var(--surface-raised);
+  color: var(--ink-muted);
+  font: 500 13px/20px var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s var(--ease-out),
+    color 0.15s var(--ease-out),
+    border-color 0.15s var(--ease-out);
 }
 
-.page-ellipsis {
+.chip:hover {
+  background: var(--surface-sunken);
+  color: var(--ink);
+}
+
+.chip.on,
+.person {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* the person filter is on by definition: its hover says it will come off */
+.person {
+  gap: var(--space-2);
+}
+
+.person:hover {
+  border-color: var(--primary-hover);
+  background: var(--primary-hover);
+}
+
+.date {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.date input {
+  height: 32px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--ly-r-md);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: 400 13px/20px var(--font-sans);
+  color-scheme: inherit;
+}
+
+/* pressed: controls sink a touch under the pointer */
+.chip:active,
+.person:active,
+.search-clear:active {
+  transform: scale(0.97);
+}
+
+.chip:focus-visible,
+.person:focus-visible,
+.search-clear:focus-visible,
+.date input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--ly-r-lg);
+  background: var(--danger-soft);
+  color: var(--danger);
   font-size: 14px;
-  color: #999;
-  padding: 0 4px;
-  line-height: 36px;
+  line-height: 20px;
+}
+
+/* ---------- The log: a rail of bubbles, one per event ---------- */
+
+.tl {
+  --node: 28px;
+  --rail-gap: var(--space-3);
+  min-width: 0;
+  /* a bubble sizes to its sentence; the cap keeps the longest from running the full width */
+  max-width: 52rem;
+}
+
+/* a new filter is on its way: the old answer stays readable but steps back */
+.day {
+  transition: opacity 0.22s var(--ease-out);
+}
+
+.tl.refreshing .day {
+  opacity: 0.55;
+}
+
+.day + .day {
+  margin-top: var(--space-6);
+}
+
+.day-h {
+  margin: 0 0 var(--space-2);
+  color: var(--ink);
+  font: 600 14px/20px var(--font-sans);
+}
+
+.evs {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+
+.ev,
+.sk-ev {
+  display: grid;
+  grid-template-columns: var(--node) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--rail-gap);
+  padding-block: var(--space-1);
+}
+
+.ev {
+  --node-mid: calc(var(--space-1) * 2 + var(--node) / 2);
+  position: relative;
+  animation: evin 0.32s var(--ease-out) both;
+}
+
+/* the rail: each node draws the stretch down to the next one, so a day with one event has none */
+.ev:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: var(--node-mid);
+  bottom: calc(var(--node-mid) * -1);
+  left: calc(var(--node) / 2 - 0.5px);
+  width: 1px;
+  background: var(--line-strong);
+}
+
+/* the node names the area: the same icon the area's filter chip wears */
+.node {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--node);
+  height: var(--node);
+  margin-top: var(--space-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--ly-r-full);
+  background: var(--surface-raised);
+  box-sizing: border-box;
+  color: var(--ink-muted);
+  transition: color 0.15s var(--ease-out);
+}
+
+.bubble {
+  justify-self: start;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--ly-r-lg);
+  background: var(--surface-raised);
+  transition: border-color 0.15s var(--ease-out);
+}
+
+.ev:hover .bubble,
+.ev.open .bubble {
+  border-color: var(--line-strong);
+}
+
+.ev:hover .node,
+.ev.open .node {
+  color: var(--ink);
+}
+
+/* an open bubble widens to hold its facts; a one-word sentence would squeeze them */
+.ev.open .bubble {
+  min-width: min(100%, 34rem);
+}
+
+/* One button per bubble: the sentence and its time open the detail. */
+.ev-row {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: calc(var(--ly-r-lg) - 1px);
+  background: transparent;
+  color: var(--ink);
+  font: 400 14px/24px var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ev-row:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.ev-line {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.who,
+.obj {
+  font-weight: 600;
+}
+
+.link {
+  color: var(--ink-muted);
+}
+
+/* the verb is the chip: what happened reads before who or to what */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: 0 var(--space-2);
+  border-radius: var(--ly-r-full);
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font: 500 12px/22px var(--font-sans);
+  vertical-align: 1px;
+}
+
+/* colour only where it means something: undone in red, moved forward in the brand green */
+.tag.danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.tag.done {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+.ev-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.ev-chev {
+  transition: transform 0.22s var(--ease-out);
+}
+
+.ev.open .ev-chev {
+  transform: rotate(180deg);
+}
+
+/* The detail opens on its grid track, so the bubble below slides down with it and nothing jumps. */
+.ev-detail {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  /* a closed detail must not widen its bubble past the sentence */
+  contain: inline-size;
+  transition:
+    grid-template-rows 0.42s var(--ease-out),
+    visibility 0s 0.42s;
+}
+
+.ev.open .ev-detail {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows 0.42s var(--ease-out),
+    visibility 0s;
+}
+
+.ev-detail-in {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ev-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  margin: 0 var(--space-3);
+  padding: var(--space-3) 0 var(--space-3);
+  border-top: 1px solid var(--line);
+  opacity: 0;
+  transition: opacity 0.22s var(--ease-out);
+}
+
+.ev.open .ev-body {
+  opacity: 1;
+  transition-delay: 0.08s;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-6);
+  width: 100%;
+  margin: 0;
+}
+
+.fact {
+  display: contents;
+}
+
+.fact dt {
+  color: var(--ink-muted);
+  font: 500 13px/20px var(--font-sans);
+  white-space: nowrap;
+}
+
+.fact dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: break-word;
+}
+
+.change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.change .was {
+  color: var(--ink-muted);
+}
+
+.change ng-icon {
+  color: var(--ink-muted);
+}
+
+.change .now {
+  font-weight: 600;
+}
+
+/* an id is code: set it as code, quiet */
+.ref {
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+/* the count and "Ver más" line up with the bubbles, past the rail */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  margin-top: var(--space-4);
+  padding-left: calc(var(--node) + var(--rail-gap));
+}
+
+.count {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* a figure in a support line: the data reads apart from the words */
+.fig {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ---------- Empty, forbidden and loading ---------- */
+
+.empty,
+.soon {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.empty {
+  padding: var(--space-8) var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--ly-r-xl);
+}
+
+.soon {
+  padding: 48px var(--space-6);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--ly-r-xl);
+}
+
+.soon-t {
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.skel.node {
+  width: var(--node);
+  height: var(--node);
+  margin-top: var(--space-1);
+  border-radius: var(--ly-r-full);
+}
+
+.sk-bubble {
+  display: grid;
+  gap: var(--space-1);
+  justify-self: start;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--ly-r-lg);
+}
+
+.day > .skel:first-child {
+  margin-bottom: var(--space-3);
+}
+
+/* ---------- Motion ---------- */
+
+/* The page arrives like the dashboard: each block rises in, a beat after the one before. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes evin {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.cardin {
+  animation: rise 0.5s var(--ease-out) both;
+  animation-delay: calc(var(--d, 0) * 70ms);
+}
+
+.d1 {
+  --d: 1;
+}
+
+.d2 {
+  --d: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cardin,
+  .ev {
+    animation: none;
+  }
+
+  .search,
+  .search-clear,
+  .chip,
+  .person,
+  .day,
+  .node,
+  .bubble,
+  .ev-chev,
+  .ev-detail,
+  .ev.open .ev-detail,
+  .ev-body {
+    transition: none;
+  }
+
+  .chip:active,
+  .person:active,
+  .search-clear:active {
+    transform: none;
+  }
+}
+
+/* ---------- Narrow: the breakpoints read the log's own width ---------- */
+
+/* the person filter names the actor where there is room; the sentence above already says who */
+.narrow {
+  display: none;
+}
+
+@container log (max-width: 640px) {
+  .search {
+    flex-basis: 100%;
+  }
+
+  /* one row each, swiped sideways like the CRM's tags, so the log starts on the first screen */
+  .chips {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    /* room for the focus ring, which the scroll box would otherwise clip */
+    padding: var(--space-1);
+    scrollbar-width: none;
+  }
+
+  .tools > .chips,
+  .filters > .chips {
+    flex: 1 1 100%;
+  }
+
+  /* label over value: two columns would squeeze the values to a word a line */
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .fact dd {
+    margin-bottom: var(--space-2);
+  }
+}
+
+@container log (max-width: 440px) {
+  /* a slimmer rail leaves the sentence more of a phone's width */
+  .tl {
+    --node: 24px;
+    --rail-gap: var(--space-2);
+  }
+
+  .wide {
+    display: none;
+  }
+
+  .narrow {
+    display: inline;
+  }
 }

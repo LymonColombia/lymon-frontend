@@ -1,269 +1,278 @@
-<div class="wizard-overlay-wrapper">
-  <button type="button" class="wizard-overlay-backdrop" (click)="onClose()" aria-label="Cerrar modal"></button>
-  <div class="wizard-container">
-    <header class="wizard-header">
-      <div class="header-title">
-        <ng-icon name="bootstrapCalendarPlus" class="title-icon"></ng-icon>
-        <div>
-          <h2>Nueva Reserva</h2>
-          <p>Completa los pasos para registrar una nueva estancia</p>
+<app-ui-drawer
+  [open]="true"
+  (openChange)="$event || onClose()"
+  heading="Nueva reserva"
+  [subtitle]="subtitle()"
+  [progress]="progress()"
+>
+  <div class="pane">
+    @switch (step()) {
+      <!-- Guest: look them up by document; register only if they are new -->
+      @case (0) {
+        <p class="muted">Pídele el documento al huésped. Si ya ha estado con ustedes, sus datos aparecen solos.</p>
+        <div class="doc-row">
+          <label class="fld doc-type">
+            <span class="fld-l">Tipo</span>
+            <select class="sel" [value]="form().docType" (change)="setDoc({ docType: $any($event.target).value })">
+              @for (d of docTypes; track d.v) {
+                <option [value]="d.v" [selected]="d.v === form().docType">{{ d.label }}</option>
+              }
+            </select>
+          </label>
+          <app-ui-text-field
+            class="doc-num"
+            (keydown.enter)="onEnter($event)"
+            label="Número de documento"
+            [inputmode]="docType().mode"
+            [placeholder]="docType().ph"
+            [value]="form().doc"
+            (valueChange)="setDoc({ doc: $event })"
+            [error]="errors().doc ?? ''"
+          />
+          <app-ui-button class="doc-go" variant="secondary" [disabled]="looking()" (click)="lookup()">
+            {{ looking() ? 'Buscando…' : 'Buscar' }}
+          </app-ui-button>
         </div>
-      </div>
-      <button class="close-btn" (click)="onClose()" aria-label="Cerrar">
-        <ng-icon name="bootstrapX"></ng-icon>
-      </button>
-    </header>
+        @if (lookupError()) {
+          <p class="err" role="alert">{{ lookupError() }}</p>
+        }
 
-    <nav class="step-indicator" aria-label="Progreso de la reserva">
-      <div class="step-item" [class.active]="currentStep() === 1" [class.completed]="currentStep() > 1">
-        <div class="step-icon">
-          @if (currentStep() > 1) {
-          <ng-icon name="bootstrapCheck"></ng-icon>
-          } @else {
-          1
-          }
+        @if (found()) {
+          <output class="gfound">
+            <span class="face" aria-hidden="true">{{ guestInitials() }}</span>
+            <span class="grow">
+              <b>{{ form().guest || 'Sin nombre' }}</b>
+              <span>{{ guestDoc() }}</span>
+              @if (form().email) {
+                <span>{{ form().email }}</span>
+              }
+            </span>
+            <span class="st ok">Registrado</span>
+          </output>
+        }
+
+        @if (isNew()) {
+          <output class="gnew">
+            <b>Huésped nuevo</b>
+            <span>No hay nadie con este documento. Regístralo con estos datos.</span>
+          </output>
+          <app-ui-text-field
+            (keydown.enter)="onEnter($event)"
+            label="Nombre completo"
+            autocomplete="name"
+            placeholder="Ana Restrepo"
+            [value]="form().guest"
+            (valueChange)="set('guest', $event)"
+            [error]="errors().guest ?? ''"
+          />
+          <app-ui-text-field
+            (keydown.enter)="onEnter($event)"
+            label="Correo"
+            type="email"
+            autocomplete="email"
+            placeholder="ana@correo.com"
+            [value]="form().email"
+            (valueChange)="set('email', $event)"
+            [error]="errors().email ?? ''"
+          />
+          <app-ui-text-field
+            (keydown.enter)="onEnter($event)"
+            label="Teléfono (opcional)"
+            type="tel"
+            inputmode="tel"
+            autocomplete="tel"
+            placeholder="300 123 4567"
+            [value]="form().phone"
+            (valueChange)="set('phone', $event)"
+          />
+        }
+      }
+
+      <!-- Stay: property, dates, room and companions -->
+      @case (1) {
+        <div class="gchip">
+          <span class="face" aria-hidden="true">{{ guestInitials() }}</span>
+          <span class="grow">
+            <b>{{ form().guest || 'Huésped' }}</b>
+            <span>{{ form().guestId ? 'Registrado' : 'Nuevo' }} · {{ guestDoc() }}</span>
+          </span>
+          <button type="button" class="link-btn" (click)="changeGuest()">Cambiar</button>
         </div>
-        <span>Identificación</span>
-      </div>
 
-      <div class="step-line" [class.completed]="currentStep() > 1"></div>
+        @if (properties().length > 1) {
+          <label class="fld">
+            <span class="fld-l">Propiedad</span>
+            <select class="sel" [value]="form().propertyId" (change)="pickProperty($any($event.target).value)">
+              <option value="" disabled [selected]="!form().propertyId">Elige una propiedad</option>
+              @for (p of properties(); track p.id) {
+                <option [value]="p.id" [selected]="p.id === form().propertyId">{{ p.name }}</option>
+              }
+            </select>
+          </label>
+        }
 
-      <div class="step-item" [class.active]="currentStep() === 2" [class.completed]="currentStep() > 2"
-        [class.disabled]="guestExists() === true">
-        <div class="step-icon">
-          @if (currentStep() > 2) {
-          <ng-icon name="bootstrapCheck"></ng-icon>
-          } @else {
-          2
-          }
+        <div class="two">
+          <label class="fld">
+            <span class="fld-l">Check-in</span>
+            <input
+              class="sel"
+              type="date"
+              [min]="today"
+              [value]="form().checkIn"
+              (change)="pickCheckIn($any($event.target).value)"
+            />
+          </label>
+          <label class="fld">
+            <span class="fld-l">Check-out</span>
+            <input
+              class="sel"
+              type="date"
+              [min]="form().checkIn || today"
+              [value]="form().checkOut"
+              (change)="set('checkOut', $any($event.target).value)"
+            />
+          </label>
         </div>
-        <span>Registro</span>
-      </div>
+        <p class="muted small tight">{{ stayLine() }}</p>
+        @if (errors().date) {
+          <p class="err" role="alert">{{ errors().date }}</p>
+        }
 
-      <div class="step-line" [class.completed]="currentStep() > 2"></div>
-
-      <div class="step-item" [class.active]="currentStep() === 3">
-        <div class="step-icon">3</div>
-        <span>Reserva</span>
-      </div>
-    </nav>
-
-    <main class="wizard-content">
-      @if (currentStep() === 1) {
-      <section class="step-section animate-fade-in">
-        <div class="question-container">
-          <div class="info-icon-wrapper">
-            <ng-icon name="bootstrapPersonCheck" class="info-icon"></ng-icon>
-          </div>
-          <h3>Identifica al huésped</h3>
-          <p>Ingresa el número de identificación. El sistema revisa si el huésped ya está registrado.</p>
-
-          <form class="wizard-form id-lookup-form" (ngSubmit)="lookupGuest()">
-            @if (lookupState() === 'error') {
-            <div class="error-message">
-              <ng-icon name="bootstrapInfoCircle"></ng-icon>
-              {{ lookupErrorMessage() }}
-            </div>
-            }
-            <div class="form-group full-width">
-              <label for="idNumber">Número de Identificación</label>
-              <input type="text" id="idNumber" name="idNumber" [ngModel]="guestIdNumber()"
-                (ngModelChange)="onIdNumberInput($event)" placeholder="Ej. 1020304050"
-                [disabled]="lookupState() === 'loading'" autocomplete="off">
-              @if (idNumberFormatError()) {
-              <span class="field-error">{{ idNumberFormatError() }}</span>
+        @if (form().propertyId) {
+          <span class="fld-l" id="res-unit-l">Habitación</span>
+          @if (unitsLoading()) {
+            <p class="muted small">Cargando habitaciones…</p>
+          } @else if (unitOptions().length) {
+            <div class="checks" role="radiogroup" aria-labelledby="res-unit-l">
+              @for (u of unitOptions(); track u.id) {
+                <label class="check-row">
+                  <input
+                    type="radio"
+                    name="res-unit"
+                    [checked]="form().unitId === u.id"
+                    (change)="set('unitId', u.id)"
+                  />
+                  <span>
+                    <b>{{ u.label }}</b>
+                    @if (u.meta) {
+                      <span class="meta">{{ u.meta }}</span>
+                    }
+                  </span>
+                </label>
               }
             </div>
+          } @else {
+            <p class="note">Esta propiedad aún no tiene habitaciones. Agrégalas en Propiedades.</p>
+          }
+        }
+        @if (errors().unit) {
+          <p class="err" role="alert">{{ errors().unit }}</p>
+        }
 
-            <div class="form-group full-width action-buttons">
-              @if (lookupState() === 'error') {
-              <button type="submit" class="btn btn-secondary" [disabled]="lookupState() === 'loading'">
-                <ng-icon name="bootstrapArrowRepeat"></ng-icon>
-                Reintentar
-              </button>
-              } @else {
-              <button type="submit" class="btn btn-primary" [disabled]="lookupState() === 'loading'">
-                @if (lookupState() === 'loading') {
-                Buscando...
-                } @else {
-                <ng-icon name="bootstrapSearch"></ng-icon>
-                Buscar
-                }
-              </button>
-              }
-            </div>
-          </form>
+        <div class="comp-head">
+          <span class="fld-l">Acompañantes</span>
+          <span class="muted small">{{ paxLine() }}</span>
         </div>
-      </section>
+        @if (!form().companions.length) {
+          <p class="muted small tight">Viaja solo. Agrega a cada persona que se quede con el huésped.</p>
+        }
+        @for (c of form().companions; track c.id; let i = $index) {
+          <div class="comp">
+            <div class="comp-top">
+              <b>Acompañante {{ i + 1 }}</b>
+              <button
+                type="button"
+                class="tx"
+                [attr.aria-label]="'Quitar acompañante ' + (i + 1)"
+                title="Quitar"
+                (click)="removeCompanion(c.id)"
+              >
+                <app-ui-icon name="close" [size]="14" [strokeWidth]="2" />
+              </button>
+            </div>
+            <app-ui-text-field
+              label="Nombre completo"
+              placeholder="Nombre y apellido"
+              [value]="c.name"
+              (valueChange)="setCompanion(c.id, { name: $event })"
+              [error]="compError(c.id)"
+            />
+            <div class="comp-doc">
+              <label class="fld doc-type">
+                <span class="fld-l">Documento</span>
+                <select class="sel" [value]="c.docType" (change)="setCompanion(c.id, { docType: $any($event.target).value })">
+                  @for (d of docTypes; track d.v) {
+                    <option [value]="d.v" [selected]="d.v === c.docType">{{ d.short }}</option>
+                  }
+                </select>
+              </label>
+              <app-ui-text-field
+                class="doc-num"
+                label="Número"
+                [inputmode]="compDocType(c).mode"
+                [placeholder]="compDocType(c).ph"
+                [hint]="c.minor ? 'Opcional para menores' : ''"
+                [value]="c.doc"
+                (valueChange)="setCompanion(c.id, { doc: $event })"
+              />
+            </div>
+            <label class="check-inline">
+              <input type="checkbox" [checked]="c.minor" (change)="setCompanion(c.id, { minor: $any($event.target).checked })" />
+              Menor de edad
+            </label>
+          </div>
+        }
+        <app-ui-button class="add-comp" variant="ghost" [disabled]="pax() >= maxPax" (click)="addCompanion()">
+          <app-ui-icon name="plus" [size]="16" [strokeWidth]="2" />
+          Agregar acompañante
+        </app-ui-button>
+        @if (errors().pax) {
+          <p class="err" role="alert">{{ errors().pax }}</p>
+        }
       }
 
-      @if (currentStep() === 2) {
-      <section class="step-section animate-slide-in">
-        <header class="section-header">
-          <h3>Información del Huésped</h3>
-          <p>Registra los datos personales del nuevo cliente</p>
-        </header>
-
-        <form class="wizard-form grid-2-cols">
-          @if (errorMessage()) {
-          <div class="error-message">
-            <ng-icon name="bootstrapInfoCircle"></ng-icon>
-            {{ errorMessage() }}
+      <!-- Summary -->
+      @case (2) {
+        <div class="rd-dates">
+          <div>
+            <span>Check-in</span>
+            <b>{{ dayLong(form().checkIn) }}</b>
           </div>
+          <div class="rd-n">{{ stayLine() }}</div>
+          <div class="end">
+            <span>Check-out</span>
+            <b>{{ dayLong(form().checkOut) }}</b>
+          </div>
+        </div>
+        <dl class="rd-list">
+          @for (r of rows(); track r.k) {
+            <div class="rd-row">
+              <dt>{{ r.k }}</dt>
+              <dd>{{ r.v }}</dd>
+            </div>
           }
-          <div class="form-group full-width">
-            <label for="regIdNumber">Número de Identificación</label>
-            <input type="text" id="regIdNumber" [(ngModel)]="guestForm.idNumber" name="regIdNumber" readonly
-              class="readonly-input">
-          </div>
-          <div class="form-group full-width">
-            <label for="fullName">Nombre Completo</label>
-            <input type="text" id="fullName" [(ngModel)]="guestForm.fullName" name="fullName" placeholder="Ej. Juan Pérez"
-              required>
-          </div>
-          <div class="form-group full-width">
-            <label for="primaryEmail">Correo Electrónico</label>
-            <input type="email" id="primaryEmail" [(ngModel)]="guestForm.primaryEmail" name="primaryEmail"
-              placeholder="juan.perez@example.com" required>
-          </div>
-        </form>
-      </section>
+        </dl>
+        <label class="fld">
+          <span class="fld-l">Notas (opcional)</span>
+          <textarea
+            class="area"
+            rows="3"
+            placeholder="Llega tarde, pidió cuna…"
+            [value]="form().notes"
+            (input)="set('notes', $any($event.target).value)"
+          ></textarea>
+        </label>
+        @if (saveError()) {
+          <p class="err" role="alert">{{ saveError() }}</p>
+        }
       }
-
-      @if (currentStep() === 3) {
-      <section class="step-section animate-slide-in">
-        <header class="section-header">
-          <h3>Detalles de la Reserva</h3>
-          <p>Configura los parámetros de la estancia</p>
-        </header>
-
-        <form class="wizard-form grid-2-cols">
-          @if (errorMessage()) {
-          <div class="error-message">
-            <ng-icon name="bootstrapInfoCircle"></ng-icon>
-            {{ errorMessage() }}
-          </div>
-          }
-          <fieldset class="form-group full-width guest-fieldset">
-            <legend class="field-label">Huésped</legend>
-            <div class="guest-summary">
-              <div class="guest-summary-avatar">
-                <ng-icon name="bootstrapPersonCheck"></ng-icon>
-              </div>
-              <div class="guest-summary-info">
-                <strong>{{ guestForm.fullName || 'Sin nombre' }}</strong>
-                <span>ID: {{ guestForm.idNumber }}</span>
-                @if (guestForm.primaryEmail) {
-                <span>{{ guestForm.primaryEmail }}</span>
-                }
-              </div>
-              <span class="guest-summary-badge">{{ guestExists() ? 'Registrado' : 'Nuevo' }}</span>
-            </div>
-          </fieldset>
-
-          <div class="form-group">
-            <label for="propertySelect">Propiedad</label>
-            <div class="select-wrapper">
-              <select id="propertySelect" [(ngModel)]="reservationForm.propertyId" name="propertyId" (ngModelChange)="onPropertySelect($event)">
-                <option value="" disabled selected>Selecciona propiedad...</option>
-                @for (prop of properties(); track prop.id) {
-                <option [value]="prop.id">{{ prop.name }}</option>
-                }
-              </select>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label for="unitSelect">Habitación</label>
-            <div class="select-wrapper">
-              <select id="unitSelect" [(ngModel)]="reservationForm.unitId" name="unitId">
-                <option value="" disabled selected>Selecciona habitación...</option>
-                @for (unit of units(); track unit.id) {
-                <option [value]="unit.id">{{ unit.name }}</option>
-                }
-              </select>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label for="guestsCount">Cantidad de Huéspedes</label>
-            <input type="number" id="guestsCount" [(ngModel)]="reservationForm.guestsCount" name="guestsCount" min="1"
-              max="20">
-          </div>
-
-          <div class="form-group">
-            <label for="source">Medio de Reserva</label>
-            <input type="text" id="source" [value]="reservationForm.source" readonly class="readonly-input">
-            <span class="input-hint"><ng-icon name="bootstrapInfoCircle"></ng-icon> Las reservas administrativas son
-              siempre manuales</span>
-          </div>
-
-          <div class="form-group">
-            <label for="checkIn">Fecha de Entrada</label>
-            <app-shift-date-picker
-              id="checkIn"
-              name="checkIn"
-              [value]="reservationForm.checkIn"
-              [minDate]="today"
-              [maxDate]="reservationForm.checkOut"
-              [rangeAnchor]="reservationForm.checkOut"
-              (dateChange)="reservationForm.checkIn = $event">
-            </app-shift-date-picker>
-          </div>
-
-          <div class="form-group">
-            <label for="checkOut">Fecha de Salida</label>
-            <app-shift-date-picker
-              id="checkOut"
-              name="checkOut"
-              [value]="reservationForm.checkOut"
-              [minDate]="reservationForm.checkIn || today"
-              [rangeAnchor]="reservationForm.checkIn"
-              (dateChange)="reservationForm.checkOut = $event">
-            </app-shift-date-picker>
-          </div>
-
-          <div class="form-group full-width">
-            <label for="notes">Notas</label>
-            <textarea id="notes" [(ngModel)]="reservationForm.notes" name="notes" rows="3"
-              placeholder="Notas adicionales sobre la reserva..."></textarea>
-          </div>
-        </form>
-      </section>
-      }
-    </main>
-
-    <footer class="wizard-footer">
-      <div class="footer-left">
-        @if (currentStep() > 1) {
-        <button class="btn btn-ghost" (click)="prevStep()">
-          <ng-icon name="bootstrapArrowLeft"></ng-icon>
-          Anterior
-        </button>
-        }
-      </div>
-      <div class="footer-right">
-        @if (currentStep() === 2) {
-        <button class="btn btn-primary" (click)="registerAndNext()" [disabled]="isCreatingGuest() || !guestForm.fullName || !guestForm.primaryEmail">
-          @if (isCreatingGuest()) {
-          Registrando...
-          } @else {
-          Siguiente
-          <ng-icon name="bootstrapArrowRight"></ng-icon>
-          }
-        </button>
-        }
-        @if (currentStep() === 3) {
-        <button class="btn btn-emerald" (click)="onSubmit()" [disabled]="isSubmitting()">
-          @if (isSubmitting()) {
-          Creando...
-          } @else {
-          <ng-icon name="bootstrapCheck"></ng-icon>
-          Confirmar Reserva
-          }
-        </button>
-        }
-      </div>
-    </footer>
+    }
   </div>
-</div>
+
+  @if (step() > 0) {
+    <app-ui-button drawerActions variant="secondary" [disabled]="saving()" (click)="back()">Atrás</app-ui-button>
+  }
+  <app-ui-button drawerActions class="push" [disabled]="saving() || looking()" (click)="next()">
+    {{ lastStep() ? (saving() ? 'Creando…' : 'Crear reserva') : 'Continuar' }}
+  </app-ui-button>
+</app-ui-drawer>

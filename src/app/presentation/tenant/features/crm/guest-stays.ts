@@ -93,7 +93,8 @@ export function stayStatus(bookings: readonly CrmGuestBooking[], on = today()): 
 
   const now = currentStay(stays, on);
   if (now) {
-    if (daysBetween(dayOf(now.checkIn), on) === 0) return { key: 'soon', label: 'Llega hoy', tone: 'wait' };
+    // On arrival day a guest already checked in is staying, not arriving.
+    if (now.status !== 'CHECKED_IN' && daysBetween(dayOf(now.checkIn), on) === 0) return { key: 'soon', label: 'Llega hoy', tone: 'wait' };
     if (daysBetween(on, dayOf(now.checkOut)) === 0) return { key: 'in', label: 'Sale hoy', tone: 'ok' };
     return { key: 'in', label: 'Hospedado', tone: 'ok' };
   }
@@ -173,6 +174,16 @@ const MONEY = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD
 export function formatMoney(amount: number): string {
   return MONEY.format(amount);
 }
+
+const STARS = 5;
+
+/** Five flags, true for each star a rating fills. */
+export function starsOf(rate: number): boolean[] {
+  return Array.from({ length: STARS }, (_, i) => i < Math.round(rate));
+}
+
+/** [0, 1, …, n - 1], for placeholder rows. */
+export const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
 
 export function initials(name: string): string {
   return (

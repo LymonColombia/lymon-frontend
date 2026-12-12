@@ -2,7 +2,7 @@ import { Observable, map } from 'rxjs';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { ReservationRepository, PaginatedReservations } from '@/domain/shared/reservation/reservation.repository';
-import { Reservation } from '@/domain/shared/reservation/reservation.model';
+import { CheckInTraveler, Reservation } from '@/domain/shared/reservation/reservation.model';
 import { CreateReservationInput } from '@/domain/shared/reservation/use-cases/create-reservation.use-case';
 import { UpdateReservationInput } from '@/domain/shared/reservation/use-cases/update-reservation.use-case';
 import { environment } from '@env';
@@ -53,8 +53,9 @@ export class ReservationRepositoryImpl extends ReservationRepository {
     return this.http.post<void>(`${this.baseUrl}${this.endpoint}/${reservationId}/confirm`, {});
   }
 
-  checkIn(reservationId: string): Observable<void> {
-    return this.http.post<void>(`${this.baseUrl}${this.endpoint}/${reservationId}/check-in`, {});
+  checkIn(reservationId: string, travelers?: CheckInTraveler[]): Observable<void> {
+    const body = travelers?.length ? { travelers } : {};
+    return this.http.post<void>(`${this.baseUrl}${this.endpoint}/${reservationId}/check-in`, body);
   }
 
   checkOut(reservationId: string): Observable<void> {

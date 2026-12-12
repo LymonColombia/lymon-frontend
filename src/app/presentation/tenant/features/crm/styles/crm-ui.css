@@ -181,6 +181,9 @@ label.chip { position: relative; display: inline-flex; align-items: center; }
 
 .iconbtn:hover:not(:disabled) { background: var(--surface-sunken); }
 .iconbtn:disabled { opacity: 0.4; cursor: not-allowed; }
+/* quiet variant for actions inside a card: no ring until hovered */
+.iconbtn.sm { width: 30px; height: 30px; border-color: transparent; background: transparent; color: var(--ink-muted); }
+.iconbtn.sm:hover:not(:disabled) { color: var(--ink); background: var(--surface-sunken); }
 
 /* pressed: controls sink a touch under the pointer */
 .chip:active,
@@ -270,7 +273,49 @@ app-button.btn-danger {
   --color-bg-primary: var(--on-primary);
 }
 
+/* Category picker: the chosen one takes its category colour */
+.catpick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background: var(--surface-raised);
+  color: var(--ink-muted);
+  font: 500 13px/18px var(--font-sans);
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.catpick:hover {
+  color: var(--ink);
+}
+
+/* the chosen category reads at a glance: its colour plus a full ring */
+.catpick.on {
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 1px currentColor;
+  font-weight: 600;
+}
+
+.catpick.gen.on { background: var(--surface-raised); color: var(--ink); }
+.catpick.pref.on { background: var(--info-soft); color: var(--info); }
+.catpick.beh.on { background: var(--warning-soft); color: var(--warning); }
+.catpick.inc.on { background: var(--danger-soft); color: var(--danger); }
+
+.catpick:has(.radio-hidden:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* pressed: controls sink a touch under the pointer */
+.catpick:active {
+  transform: scale(0.97);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cardin { animation: none; }
-  .chip, .iconbtn, .ta, .field-input { transition: none; }
+  .chip, .iconbtn, .ta, .field-input, .catpick { transition: none; }
 }

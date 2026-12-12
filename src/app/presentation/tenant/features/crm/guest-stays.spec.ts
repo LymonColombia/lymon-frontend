@@ -72,6 +72,11 @@ describe('guest-stays', () => {
       expect(stayStatus([booking('a', '2026-11-15', '2026-11-18')], ON).label).toBe('Llega hoy');
     });
 
+    it('is "Hospedado" on the arrival day once checked in', () => {
+      const b = booking('a', '2026-11-15', '2026-11-18', { status: 'CHECKED_IN' });
+      expect(stayStatus([b], ON)).toEqual({ key: 'in', label: 'Hospedado', tone: 'ok' });
+    });
+
     it('is "Sale hoy" on the departure day', () => {
       expect(stayStatus([booking('a', '2026-11-12', '2026-11-15')], ON).label).toBe('Sale hoy');
     });

@@ -140,6 +140,10 @@ export class GuestsCrmComponent implements OnInit {
   readonly page = signal(0);
 
   private loadSub?: Subscription;
+  private bookingsSub?: Subscription;
+
+  /** The chosen property's id; a computed, so a fresh object for the same property does not reload. */
+  private readonly scopeId = computed(() => this.scope.selected()?.id);
 
   /** "Mostrando: …" names what the topbar's property scope actually filters to. */
   readonly scopeLine = computed(() => `Mostrando: ${this.scope.selected()?.name ?? 'todas las propiedades'}`);
@@ -207,6 +211,12 @@ export class GuestsCrmComponent implements OnInit {
   }));
 
   constructor() {
+    // the list loads for the property chosen in the topbar, and again whenever it changes
+    effect(() => {
+      const propertyId = this.scopeId();
+      untracked(() => this.loadGuests(propertyId));
+    });
+
     // filters, sort and page live in the URL: back, reload and shared links keep them
     effect(() => {
       const queryParams = this.queryParams();
@@ -218,7 +228,6 @@ export class GuestsCrmComponent implements OnInit {
 
   ngOnInit(): void {
     this.readUrl(this.route.snapshot.queryParamMap.get.bind(this.route.snapshot.queryParamMap));
-    this.loadGuests();
   }
 
   onQuery(value: string): void {
@@ -325,7 +334,7 @@ export class GuestsCrmComponent implements OnInit {
   }
 
   retry(): void {
-    this.loadGuests();
+    this.loadGuests(this.scopeId());
   }
 
   /** Opens the profile handing over the guest (saves a refetch) and the filters (for the way back). */
@@ -369,21 +378,22 @@ export class GuestsCrmComponent implements OnInit {
     if (Number.isInteger(page) && page > 1) this.page.set(page - 1);
   }
 
-  private loadGuests(): void {
+  private loadGuests(propertyId?: string): void {
     this.loadSub?.unsubscribe();
+    this.bookingsSub?.unsubscribe();
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
     this.loadSub = this.getCrmGuestsUseCase
-      .execute()
+      .execute({ propertyId })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (guests) => {
           const listed = guests.filter((g): g is ListedGuest => !!g.id?.trim());
-          // the guests show at once; each one's stays fill in as its bookings arrive
-          this.rows.set(listed.map((g) => this.toRow(g, null)));
+          // the list brings each guest's bookings; a guest without them fills in from its own request
+          this.rows.set(listed.map((g) => this.toRow(g, g.bookings ?? null)));
           this.isLoading.set(false);
-          this.loadBookings(listed);
+          this.loadBookings(listed.filter((g) => !g.bookings));
         },
         error: (error: HttpErrorResponse) => {
           this.isLoading.set(false);
@@ -392,9 +402,11 @@ export class GuestsCrmComponent implements OnInit {
       });
   }
 
-  // shortcut: one bookings request per guest; switch to a batch endpoint when the API offers one.
+  // shortcut: one bookings request per guest, only for an API whose list does not send bookings yet;
+  // remove once every backend the app talks to does.
   private loadBookings(guests: ListedGuest[]): void {
-    from(guests)
+    if (guests.length === 0) return;
+    this.bookingsSub = from(guests)
       .pipe(
         mergeMap(
           (guest) =>

@@ -1,122 +1,128 @@
 @if (state.guest(); as guest) {
-  <section class="card gp-head">
-    <div class="gp-top">
+  <section class="card side" aria-labelledby="guest-name">
+    <div class="who">
       <span class="face gp-face" aria-hidden="true">{{ initials() }}</span>
-      <div class="gp-id">
-        <div class="gp-name-row">
-          <h1 class="gp-name">{{ guest.name }}</h1>
-          @if (state.status().key !== 'none') {
-            <app-stay-status [status]="state.status()" />
-          }
-        </div>
-        <div class="gp-contact">
-          <span>
-            <ng-icon name="bootstrapEnvelope" size="14px" aria-hidden="true"></ng-icon>
-            {{ guest.email || 'Sin correo' }}
-          </span>
-          <span [class.mono]="phone()">
-            <ng-icon name="bootstrapTelephone" size="14px" aria-hidden="true"></ng-icon>
-            {{ phone() || 'Sin teléfono' }}
-          </span>
-          @if (since()) {
-            <span>{{ since() }}</span>
-          }
-        </div>
-      </div>
+      <h1 class="gp-name" id="guest-name">{{ guest.name }}</h1>
+      @if (state.status().key !== 'none') {
+        <app-stay-status [status]="state.status()" />
+      }
+      @if (since()) {
+        <span class="muted since">{{ since() }}</span>
+      }
       <ng-content select="[appProfileActions]"></ng-content>
     </div>
 
-    <div class="tags" #tagsArea>
-      @for (tag of state.tags(); track tag) {
-        <span class="pchip tag">
-          {{ tagLabel(tag) }}
-          <button type="button" class="tag-x" [attr.aria-label]="'Quitar etiqueta ' + tagLabel(tag)" (click)="state.toggleTag(tag)">
-            <ng-icon name="bootstrapX" size="12px" aria-hidden="true"></ng-icon>
-          </button>
-        </span>
-      } @empty {
-        <span class="muted small">Sin etiquetas</span>
-      }
-      <button
-        #tagsTrigger
-        type="button"
-        class="linkbtn add-tag"
-        aria-haspopup="dialog"
-        [attr.aria-expanded]="isTagsOpen()"
-        (click)="toggleTags()"
-      >
-        <ng-icon name="bootstrapPlusLg" size="12px" aria-hidden="true"></ng-icon>
-        Editar etiquetas
-      </button>
-
-      @if (isTagsOpen()) {
-        <dialog class="tag-pop" open aria-label="Etiquetas del huésped">
-          <label class="tag-search">
-            <ng-icon name="bootstrapSearch" size="14px" aria-hidden="true"></ng-icon>
-            <span class="sr-only">Buscar etiqueta</span>
-            <input #tagInput id="tag-search" type="search" placeholder="Buscar etiqueta" [value]="tagQuery()" (input)="tagQuery.set(tagInput.value)" />
-          </label>
-          <div class="tag-list">
-            @for (tag of shownTags(); track tag) {
-              <button type="button" class="tag-opt" [attr.aria-pressed]="isTagged(tag)" (click)="state.toggleTag(tag)">
-                {{ tagLabel(tag) }}
-                <ng-icon class="tick" [class.on]="isTagged(tag)" name="bootstrapCheck2" size="16px" aria-hidden="true"></ng-icon>
-              </button>
-            } @empty {
-              <p class="muted small empty">Sin resultados</p>
-            }
-          </div>
-          <div class="tag-count arr-meta">{{ state.tags().length }} de {{ allTags.length }} seleccionadas</div>
-        </dialog>
-      }
+    <div class="block">
+      <h2 class="block-t">Contacto</h2>
+      <dl class="facts">
+        <div>
+          <dt>Correo electrónico</dt>
+          <dd class="wrap">{{ guest.email || 'Sin correo' }}</dd>
+        </div>
+        <div>
+          <dt>Teléfono</dt>
+          <dd [class.num]="phone()">{{ phone() || 'Sin teléfono' }}</dd>
+        </div>
+      </dl>
     </div>
 
-    @if (state.isBookingsLoading()) {
-      <ng-container [ngTemplateOutlet]="statsSkeleton" />
-    } @else if (state.stays().length > 0) {
-      <dl class="gp-stats" aria-label="Datos clave del huésped">
-        @for (stat of keyStats(); track stat.label) {
-          <div>
-            <dt>{{ stat.label }}</dt>
-            <dd>{{ stat.value }}</dd>
-            <dd class="arr-meta">{{ stat.sub }}</dd>
-          </div>
-        }
-      </dl>
-    }
-  </section>
-} @else {
-  <section class="card gp-head" aria-busy="true">
-    <p class="sr-only">Cargando perfil</p>
-    <div class="gp-top" aria-hidden="true">
-      <span class="face gp-face skel"></span>
-      <div class="gp-id">
-        <span class="skel sk-name w-240"></span>
-        <div class="gp-contact">
-          <span class="skel line w-200"></span>
-          <span class="skel line w-120"></span>
-          <span class="skel line w-160"></span>
+    <div class="block">
+      <div class="block-h">
+        <h2 class="block-t">Etiquetas</h2>
+        <div class="tags-anchor" #tagsArea>
+          <button
+            #tagsTrigger
+            type="button"
+            class="linkbtn add-tag"
+            aria-haspopup="dialog"
+            [attr.aria-expanded]="isTagsOpen()"
+            (click)="toggleTags()"
+          >
+            <ng-icon name="bootstrapPlusLg" size="12px" aria-hidden="true"></ng-icon>
+            Editar
+          </button>
+
+          @if (isTagsOpen()) {
+            <dialog class="tag-pop" open aria-label="Etiquetas del huésped">
+              <label class="tag-search">
+                <ng-icon name="bootstrapSearch" size="14px" aria-hidden="true"></ng-icon>
+                <span class="sr-only">Buscar etiqueta</span>
+                <input #tagInput id="tag-search" type="search" placeholder="Buscar etiqueta" [value]="tagQuery()" (input)="tagQuery.set(tagInput.value)" />
+              </label>
+              <div class="tag-list">
+                @for (tag of shownTags(); track tag) {
+                  <button type="button" class="tag-opt" [attr.aria-pressed]="isTagged(tag)" (click)="state.toggleTag(tag)">
+                    {{ tagLabel(tag) }}
+                    @if (isTagged(tag)) {
+                      <ng-icon class="tick" name="bootstrapCheck2" size="16px" aria-hidden="true"></ng-icon>
+                    }
+                  </button>
+                } @empty {
+                  <p class="muted small empty">Sin resultados</p>
+                }
+              </div>
+              <div class="tag-count arr-meta">{{ state.tags().length }} de {{ allTags.length }} seleccionadas</div>
+            </dialog>
+          }
         </div>
       </div>
-      <span class="skel sk-act w-120"></span>
+      <div class="tags">
+        @for (tag of state.tags(); track tag) {
+          <span class="pchip tag">
+            {{ tagLabel(tag) }}
+            <button type="button" class="tag-x" [attr.aria-label]="'Quitar etiqueta ' + tagLabel(tag)" (click)="state.toggleTag(tag)">
+              <ng-icon name="bootstrapX" size="12px" aria-hidden="true"></ng-icon>
+            </button>
+          </span>
+        } @empty {
+          <span class="muted small">Sin etiquetas</span>
+        }
+      </div>
     </div>
-    <div class="tags" aria-hidden="true">
-      <span class="skel pill w-80"></span>
-      <span class="skel pill w-100"></span>
-      <span class="skel line w-100"></span>
+
+    <div class="block">
+      <h2 class="block-t">Historial del huésped</h2>
+      @if (state.isBookingsLoading()) {
+        <ng-container [ngTemplateOutlet]="historySkeleton" />
+      } @else if (state.bookingsError()) {
+        <p class="feedback err">{{ state.bookingsError() }}</p>
+      } @else {
+        <dl class="rows">
+          @for (row of history(); track row.label) {
+            <div>
+              <dt>{{ row.label }}</dt>
+              <dd>{{ row.value }}</dd>
+            </div>
+          }
+        </dl>
+      }
     </div>
-    <ng-container [ngTemplateOutlet]="statsSkeleton" />
+  </section>
+} @else {
+  <section class="card side" aria-busy="true">
+    <p class="sr-only">Cargando perfil</p>
+    <div class="who" aria-hidden="true">
+      <span class="face gp-face skel"></span>
+      <span class="skel sk-name w-160"></span>
+      <span class="skel line w-80"></span>
+      <span class="skel line w-120"></span>
+    </div>
+    <div class="block" aria-hidden="true">
+      <span class="skel line w-80"></span>
+      <span class="skel line w-200"></span>
+      <span class="skel line w-120"></span>
+    </div>
+    <div class="block" aria-hidden="true">
+      <span class="skel line w-80"></span>
+      <ng-container [ngTemplateOutlet]="historySkeleton" />
+    </div>
   </section>
 }
 
-<ng-template #statsSkeleton>
-  <div class="gp-stats" aria-hidden="true">
-    @for (i of skeletonStats; track i) {
-      <div>
-        <span class="skel line sm w-60"></span>
-        <span class="skel sk-value w-100"></span>
-        <span class="skel line sm w-120"></span>
-      </div>
+<ng-template #historySkeleton>
+  <div class="rows" aria-hidden="true">
+    @for (i of skeletonRows; track i) {
+      <div><span class="skel line w-80"></span><span class="skel line w-60"></span></div>
     }
   </div>
 </ng-template>

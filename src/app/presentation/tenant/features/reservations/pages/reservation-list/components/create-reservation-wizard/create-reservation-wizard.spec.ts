@@ -13,6 +13,18 @@ const mockGetPropertiesUseCase = { execute: vi.fn() };
 const mockGetUnitsUseCase = { execute: vi.fn() };
 const mockFindTenantGuestByIdNumberUseCase = { execute: vi.fn() };
 
+// Far-future dates so the "check-in not before today" rule never trips.
+const CHECK_IN = '2099-07-01';
+const CHECK_OUT = '2099-07-05';
+const DOC = '1.020.448.315';
+const DOC_KEY = '1020448315';
+
+const UNIT = { id: 'unit-1', name: 'Suite 1', maxGuests: 3, pricePerNight: 100000 };
+const FOUND_GUEST = { id: 'guest-1', fullName: 'Ana Gómez', primaryEmail: 'ana@test.com' };
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Internals = any;
+
 async function setup() {
   const testingModule = TestBed.configureTestingModule({
     imports: [CreateReservationWizardComponent],
@@ -32,23 +44,32 @@ async function setup() {
   await testingModule.compileComponents();
 
   const fixture = TestBed.createComponent(CreateReservationWizardComponent);
-  const component = fixture.componentInstance;
   fixture.detectChanges();
+  const c = fixture.componentInstance as Internals;
 
-  return { fixture, component };
+  return { fixture, component: fixture.componentInstance, c };
 }
 
-function fillValidReservationForm(
-  component: CreateReservationWizardComponent,
-  overrides: Partial<typeof component.reservationForm> = {},
-): void {
-  component.reservationForm.guestId = 'guest-1';
-  component.reservationForm.propertyId = 'property-1';
-  component.reservationForm.unitId = 'unit-1';
-  component.reservationForm.checkIn = '2026-07-01';
-  component.reservationForm.checkOut = '2026-07-05';
-  component.reservationForm.guestsCount = 2;
-  Object.assign(component.reservationForm, overrides);
+/** Walks an existing guest to the summary step, ready to submit. */
+function goToSummaryAsFoundGuest(c: Internals): void {
+  c.setDoc({ doc: DOC });
+  c.next(); // lookup -> found -> step 1
+  c.set('checkIn', CHECK_IN);
+  c.set('checkOut', CHECK_OUT);
+  c.next(); // step 1 -> 2
+}
+
+/** Fills a new guest on step 0 and goes on to the summary step. */
+function goToSummaryAsNewGuest(c: Internals): void {
+  c.setDoc({ doc: DOC });
+  c.next(); // lookup -> unknown, stays on step 0
+  c.set('guest', 'Luis Pérez');
+  c.set('email', 'luis@test.com');
+  c.set('phone', '3001234567');
+  c.next(); // step 0 -> 1
+  c.set('checkIn', CHECK_IN);
+  c.set('checkOut', CHECK_OUT);
+  c.next(); // step 1 -> 2
 }
 
 describe('CreateReservationWizardComponent', () => {
@@ -56,391 +77,370 @@ describe('CreateReservationWizardComponent', () => {
     vi.clearAllMocks();
     TestBed.resetTestingModule();
 
-    mockGetPropertiesUseCase.execute.mockReturnValue(of([]));
-    mockGetUnitsUseCase.execute.mockReturnValue(of([]));
+    mockGetPropertiesUseCase.execute.mockReturnValue(of([{ id: 'property-1', name: 'Casa Azul' }]));
+    mockGetUnitsUseCase.execute.mockReturnValue(of([UNIT]));
     mockCreateReservationUseCase.execute.mockReturnValue(of({}));
-    mockCreateTenantGuestUseCase.execute.mockReturnValue(of({ guestId: 'guest-new', fullName: 'New Guest', primaryEmail: 'new@test.com' }));
-    mockFindTenantGuestByIdNumberUseCase.execute.mockReturnValue(of(null));
+    mockCreateTenantGuestUseCase.execute.mockReturnValue(
+      of({ guestId: 'guest-new', fullName: 'Luis Pérez', primaryEmail: 'luis@test.com' }),
+    );
+    mockFindTenantGuestByIdNumberUseCase.execute.mockReturnValue(of(FOUND_GUEST));
   });
 
-  describe('onSubmit() — date-string pass-through (LYMON-1092)', () => {
-    it('should submit checkIn/checkOut as raw YYYY-MM-DD strings without any Date round-trip', async () => {
-      const { component } = await setup();
-      fillValidReservationForm(component);
+  describe('initialisation', () => {
+    it('should preselect the only property and its only unit', async () => {
+      const { c } = await setup();
 
-      component.onSubmit();
-
-      expect(mockCreateReservationUseCase.execute).toHaveBeenCalledWith(
-        expect.objectContaining({ checkIn: '2026-07-01', checkOut: '2026-07-05' }),
-      );
+      expect(mockGetUnitsUseCase.execute).toHaveBeenCalledWith('property-1');
+      expect(c.form().propertyId).toBe('property-1');
+      expect(c.form().unitId).toBe('unit-1');
+      expect(c.step()).toBe(0);
     });
 
-    it('should pass through the full reservation payload including guestsCount coerced to a number', async () => {
-      const { component } = await setup();
-      fillValidReservationForm(component, { notes: 'Llegada tardía', source: 'MANUAL' });
+    it('should set saveError when properties fail to load', async () => {
+      mockGetPropertiesUseCase.execute.mockReturnValue(throwError(() => new Error('boom')));
+      const { c } = await setup();
 
-      component.onSubmit();
+      expect(c.saveError()).toContain('No pudimos cargar tus propiedades');
+    });
+  });
 
+  describe('step 0 — guest lookup', () => {
+    it('should look the document up (normalised) when pressing Continuar on step 0', async () => {
+      const { c } = await setup();
+      c.setDoc({ doc: DOC });
+
+      c.next();
+
+      expect(mockFindTenantGuestByIdNumberUseCase.execute).toHaveBeenCalledWith(DOC_KEY);
+    });
+
+    it('should jump to step 1 with the guest data when the guest is found', async () => {
+      const { c } = await setup();
+      c.setDoc({ doc: DOC });
+
+      c.next();
+
+      expect(c.step()).toBe(1);
+      expect(c.form()).toEqual(
+        expect.objectContaining({ looked: true, guestId: 'guest-1', guest: 'Ana Gómez', email: 'ana@test.com' }),
+      );
+      expect(c.found()).toBe(true);
+      expect(c.looking()).toBe(false);
+    });
+
+    it('should stay on step 0 in new-guest mode when the document is unknown', async () => {
+      mockFindTenantGuestByIdNumberUseCase.execute.mockReturnValue(of(null));
+      const { c } = await setup();
+      c.setDoc({ doc: DOC });
+
+      c.next();
+
+      expect(c.step()).toBe(0);
+      expect(c.isNew()).toBe(true);
+      expect(c.form().guestId).toBe('');
+    });
+
+    it('should not look up and should flag the document when it is empty', async () => {
+      const { c } = await setup();
+
+      c.next();
+
+      expect(mockFindTenantGuestByIdNumberUseCase.execute).not.toHaveBeenCalled();
+      expect(c.errors().doc).toBeTruthy();
+      expect(c.step()).toBe(0);
+    });
+
+    it('should set lookupError and stop looking when the lookup fails', async () => {
+      mockFindTenantGuestByIdNumberUseCase.execute.mockReturnValue(throwError(() => new Error('net')));
+      const { c } = await setup();
+      c.setDoc({ doc: DOC });
+
+      c.next();
+
+      expect(c.lookupError()).toContain('No pudimos buscar el documento');
+      expect(c.looking()).toBe(false);
+      expect(c.step()).toBe(0);
+    });
+
+    it('should forget the previous lookup when the document changes', async () => {
+      const { c } = await setup();
+      c.setDoc({ doc: DOC });
+      c.next();
+
+      c.setDoc({ doc: '99999' });
+
+      expect(c.form()).toEqual(expect.objectContaining({ looked: false, guestId: '', guest: '', email: '' }));
+    });
+  });
+
+  describe('validation blocks moving on', () => {
+    it('should block a new guest without name and email on step 0', async () => {
+      mockFindTenantGuestByIdNumberUseCase.execute.mockReturnValue(of(null));
+      const { c } = await setup();
+      c.setDoc({ doc: DOC });
+      c.next(); // lookup
+
+      c.next(); // try to continue with empty guest data
+
+      expect(c.step()).toBe(0);
+      expect(c.errors().guest).toBeTruthy();
+      expect(c.errors().email).toBeTruthy();
+    });
+
+    it('should block step 1 without dates', async () => {
+      const { c } = await setup();
+      c.setDoc({ doc: DOC });
+      c.next();
+
+      c.next();
+
+      expect(c.step()).toBe(1);
+      expect(c.errors().date).toBeTruthy();
+    });
+
+    it('should block step 1 without a unit', async () => {
+      mockGetUnitsUseCase.execute.mockReturnValue(of([UNIT, { ...UNIT, id: 'unit-2' }]));
+      const { c } = await setup();
+      c.setDoc({ doc: DOC });
+      c.next();
+      c.set('checkIn', CHECK_IN);
+      c.set('checkOut', CHECK_OUT);
+
+      c.next();
+
+      expect(c.step()).toBe(1);
+      expect(c.errors().unit).toBeTruthy();
+    });
+
+    it('should block step 1 when people exceed the unit maxGuests', async () => {
+      const { c } = await setup();
+      c.setDoc({ doc: DOC });
+      c.next();
+      c.set('checkIn', CHECK_IN);
+      c.set('checkOut', CHECK_OUT);
+      // maxGuests = 3, so 3 companions make 4 people
+      c.addCompanion();
+      c.addCompanion();
+      c.addCompanion();
+      c.form().companions.forEach((comp: { id: number }) => c.setCompanion(comp.id, { name: 'Acompañante Uno' }));
+
+      c.next();
+
+      expect(c.step()).toBe(1);
+      expect(c.errors().pax).toBeTruthy();
+    });
+
+    it('should block step 1 when a companion has no name', async () => {
+      const { c } = await setup();
+      c.setDoc({ doc: DOC });
+      c.next();
+      c.set('checkIn', CHECK_IN);
+      c.set('checkOut', CHECK_OUT);
+      c.addCompanion();
+      const id = c.form().companions[0].id;
+
+      c.next();
+
+      expect(c.step()).toBe(1);
+      expect(c.compError(id)).toBeTruthy();
+    });
+
+    it('should move back one step but never below 0', async () => {
+      const { c } = await setup();
+      c.setDoc({ doc: DOC });
+      c.next(); // step 1
+
+      c.back();
+      c.back();
+
+      expect(c.step()).toBe(0);
+    });
+  });
+
+  describe('companions and dates', () => {
+    it('should add, edit and remove companions', async () => {
+      const { c } = await setup();
+
+      c.addCompanion();
+      const id = c.form().companions[0].id;
+      c.setCompanion(id, { name: 'Mia' });
+      expect(c.form().companions[0].name).toBe('Mia');
+      expect(c.pax()).toBe(2);
+
+      c.removeCompanion(id);
+      expect(c.form().companions).toEqual([]);
+    });
+
+    it('should switch a companion document to TI when marked as minor', async () => {
+      const { c } = await setup();
+      c.addCompanion();
+      const id = c.form().companions[0].id;
+
+      c.setCompanion(id, { minor: true });
+
+      expect(c.form().companions[0].docType).toBe('TI');
+    });
+
+    it('should clear check-out when the new check-in is not before it', async () => {
+      const { c } = await setup();
+      c.set('checkOut', CHECK_OUT);
+
+      c.pickCheckIn('2099-07-10');
+
+      expect(c.form().checkIn).toBe('2099-07-10');
+      expect(c.form().checkOut).toBe('');
+    });
+  });
+
+  describe('submit', () => {
+    it('should create only the reservation for an existing guest, with guestsCount = 1 + companions and notes', async () => {
+      const { c } = await setup();
+      c.setDoc({ doc: DOC });
+      c.next();
+      c.set('checkIn', CHECK_IN);
+      c.set('checkOut', CHECK_OUT);
+      c.addCompanion();
+      c.setCompanion(c.form().companions[0].id, { name: 'Mia Gómez', doc: '123456', docType: 'TI' });
+      c.next(); // to summary
+
+      c.next(); // submit
+
+      expect(mockCreateTenantGuestUseCase.execute).not.toHaveBeenCalled();
       expect(mockCreateReservationUseCase.execute).toHaveBeenCalledWith({
         propertyId: 'property-1',
         unitId: 'unit-1',
         guestId: 'guest-1',
-        checkIn: '2026-07-01',
-        checkOut: '2026-07-05',
+        checkIn: CHECK_IN,
+        checkOut: CHECK_OUT,
         guestsCount: 2,
         source: 'MANUAL',
-        notes: 'Llegada tardía',
+        notes: 'Acompañantes: Mia Gómez (TI 123456)',
       });
     });
 
-    it('should omit notes when the notes field is empty', async () => {
-      const { component } = await setup();
-      fillValidReservationForm(component, { notes: '' });
+    it('should send notes as undefined when there are no companions', async () => {
+      const { c } = await setup();
+      goToSummaryAsFoundGuest(c);
 
-      component.onSubmit();
+      c.next();
 
       expect(mockCreateReservationUseCase.execute).toHaveBeenCalledWith(
-        expect.objectContaining({ notes: undefined }),
+        expect.objectContaining({ guestsCount: 1, notes: undefined }),
       );
     });
 
-    it('should emit reservationCreated and close the wizard on success', async () => {
-      const { component } = await setup();
-      fillValidReservationForm(component);
-      const reservationCreatedSpy = vi.fn();
-      const closeWizardSpy = vi.fn();
-      component.reservationCreated.subscribe(reservationCreatedSpy);
-      component.closeWizard.subscribe(closeWizardSpy);
+    it('should not submit before reaching the summary step', async () => {
+      const { c } = await setup();
+      c.setDoc({ doc: DOC });
+      c.next();
 
-      component.onSubmit();
-
-      expect(reservationCreatedSpy).toHaveBeenCalled();
-      expect(closeWizardSpy).toHaveBeenCalled();
-      expect(component.isSubmitting()).toBe(false);
+      expect(mockCreateReservationUseCase.execute).not.toHaveBeenCalled();
     });
 
-    it('should set an error message and stop submitting when the use-case fails', async () => {
+    it('should create the guest (with documentType and phone) and then the reservation for a new guest', async () => {
+      mockFindTenantGuestByIdNumberUseCase.execute.mockReturnValue(of(null));
+      const { c } = await setup();
+      goToSummaryAsNewGuest(c);
+
+      c.next(); // submit
+
+      expect(mockCreateTenantGuestUseCase.execute).toHaveBeenCalledWith({
+        fullName: 'Luis Pérez',
+        primaryEmail: 'luis@test.com',
+        idNumber: DOC_KEY,
+        documentType: 'CC',
+        phone: '3001234567',
+      });
+      expect(mockCreateReservationUseCase.execute).toHaveBeenCalledWith(
+        expect.objectContaining({ guestId: 'guest-new', guestsCount: 1 }),
+      );
+    });
+
+    it('should not create the guest twice when the reservation fails and is retried', async () => {
+      mockFindTenantGuestByIdNumberUseCase.execute.mockReturnValue(of(null));
+      mockCreateReservationUseCase.execute.mockReturnValueOnce(throwError(() => new Error('fail')));
+      const { c } = await setup();
+      goToSummaryAsNewGuest(c);
+
+      c.next(); // first submit fails
+      expect(c.saving()).toBe(false);
+      expect(c.saveError()).not.toBe('');
+      expect(c.form().guestId).toBe('guest-new');
+
+      c.next(); // retry succeeds
+
+      expect(mockCreateTenantGuestUseCase.execute).toHaveBeenCalledTimes(1);
+      expect(mockCreateReservationUseCase.execute).toHaveBeenCalledTimes(2);
+      expect(mockCreateReservationUseCase.execute).toHaveBeenLastCalledWith(
+        expect.objectContaining({ guestId: 'guest-new' }),
+      );
+      expect(c.saveError()).toBe('');
+    });
+
+    it('should not create a reservation when guest creation fails', async () => {
+      mockFindTenantGuestByIdNumberUseCase.execute.mockReturnValue(of(null));
+      mockCreateTenantGuestUseCase.execute.mockReturnValue(
+        throwError(() => ({ error: { message: ['Correo inválido', 'otro'] } })),
+      );
+      const { c } = await setup();
+      goToSummaryAsNewGuest(c);
+
+      c.next();
+
+      expect(mockCreateReservationUseCase.execute).not.toHaveBeenCalled();
+      expect(c.saveError()).toBe('Correo inválido');
+      expect(c.saving()).toBe(false);
+    });
+
+    it('should emit reservationCreated on success', async () => {
+      const { component, c } = await setup();
+      const created = vi.fn();
+      component.reservationCreated.subscribe(created);
+      goToSummaryAsFoundGuest(c);
+
+      c.next();
+
+      expect(created).toHaveBeenCalledTimes(1);
+      expect(c.saving()).toBe(false);
+      expect(c.saveError()).toBe('');
+    });
+
+    it('should set saveError from the API message and not emit when the reservation fails', async () => {
       mockCreateReservationUseCase.execute.mockReturnValue(
-        throwError(() => ({ error: { message: 'La habitación ya está reservada.' } })),
+        throwError(() => ({ error: { message: 'Unidad no disponible' } })),
       );
-      const { component } = await setup();
-      fillValidReservationForm(component);
+      const { component, c } = await setup();
+      const created = vi.fn();
+      component.reservationCreated.subscribe(created);
+      goToSummaryAsFoundGuest(c);
 
-      component.onSubmit();
+      c.next();
 
-      expect(component.isSubmitting()).toBe(false);
-      expect(component.errorMessage()).toBe('La habitación ya está reservada.');
+      expect(c.saveError()).toBe('Unidad no disponible');
+      expect(created).not.toHaveBeenCalled();
+      expect(c.saving()).toBe(false);
+    });
+
+    it('should fall back to a generic saveError when the error has no message', async () => {
+      mockCreateReservationUseCase.execute.mockReturnValue(throwError(() => new Error()));
+      const { c } = await setup();
+      goToSummaryAsFoundGuest(c);
+
+      c.next();
+
+      expect(c.saveError()).toContain('No pudimos crear la reserva');
     });
   });
 
-  describe('validateReservation() — lexicographic date comparison (via onSubmit)', () => {
-    it('should accept checkOut strictly after checkIn', async () => {
-      const { component } = await setup();
-      fillValidReservationForm(component, { checkIn: '2026-07-01', checkOut: '2026-07-02' });
-
-      component.onSubmit();
-
-      expect(component.errorMessage()).toBeNull();
-      expect(mockCreateReservationUseCase.execute).toHaveBeenCalled();
-    });
-
-    it.each([
-      { name: 'checkOut equals checkIn', checkIn: '2026-07-01', checkOut: '2026-07-01' },
-      { name: 'checkOut is before checkIn', checkIn: '2026-07-10', checkOut: '2026-07-01' },
-    ])('should reject when $name', async ({ checkIn, checkOut }) => {
-      const { component } = await setup();
-      fillValidReservationForm(component, { checkIn, checkOut });
-
-      component.onSubmit();
-
-      expect(component.errorMessage()).toBe('La fecha de salida debe ser posterior a la fecha de entrada.');
-      expect(mockCreateReservationUseCase.execute).not.toHaveBeenCalled();
-    });
-
-    it('should correctly compare dates spanning a year boundary lexicographically', async () => {
-      const { component } = await setup();
-      fillValidReservationForm(component, { checkIn: '2026-12-30', checkOut: '2027-01-02' });
-
-      component.onSubmit();
-
-      expect(component.errorMessage()).toBeNull();
-      expect(mockCreateReservationUseCase.execute).toHaveBeenCalled();
-    });
-
-    it.each([
-      { name: 'a malformed checkIn date string (not YYYY-MM-DD)', checkIn: '07/01/2026', checkOut: '2026-07-05' },
-      { name: 'a malformed checkOut date string (not YYYY-MM-DD)', checkIn: '2026-07-01', checkOut: 'not-a-date' },
-      { name: 'a checkIn that is a full ISO datetime instead of a bare date', checkIn: '2026-07-01T15:00:00.000Z', checkOut: '2026-07-05' },
-    ])('should reject $name', async ({ checkIn, checkOut }) => {
-      const { component } = await setup();
-      fillValidReservationForm(component, { checkIn, checkOut });
-
-      component.onSubmit();
-
-      expect(component.errorMessage()).toBe('Las fechas seleccionadas no son válidas.');
-      expect(mockCreateReservationUseCase.execute).not.toHaveBeenCalled();
-    });
-
-    it('should require guestId, propertyId, unitId, checkIn, and checkOut before validating dates', async () => {
-      const { component } = await setup();
-
-      component.onSubmit();
-
-      expect(component.errorMessage()).toBe('Debes seleccionar un huésped.');
-      expect(mockCreateReservationUseCase.execute).not.toHaveBeenCalled();
-    });
-
-    it('should reject a guestsCount below 1', async () => {
-      const { component } = await setup();
-      fillValidReservationForm(component, { guestsCount: 0 });
-
-      component.onSubmit();
-
-      expect(component.errorMessage()).toBe('La cantidad de huéspedes debe ser al menos 1.');
-      expect(mockCreateReservationUseCase.execute).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('ngOnInit()', () => {
-    it('should load properties and map missing names to a fallback label', async () => {
-      mockGetPropertiesUseCase.execute.mockReturnValue(
-        of([{ id: 'p1', name: '', propertyType: 'hotel', city: 'Bogota' }]),
-      );
-
-      const { component } = await setup();
-
-      expect(component.properties()).toEqual([{ id: 'p1', name: 'Propiedad sin nombre' }]);
-    });
-
-  });
-
-  describe('onPropertySelect()', () => {
-    it('should load units for the selected property', async () => {
-      mockGetUnitsUseCase.execute.mockReturnValue(of([{ id: 'u1', name: 'Suite 101' }]));
-      const { component } = await setup();
-
-      component.onPropertySelect('property-1');
-
-      expect(mockGetUnitsUseCase.execute).toHaveBeenCalledWith('property-1');
-      expect(component.units()).toEqual([{ id: 'u1', name: 'Suite 101' }]);
-    });
-
-    it('should clear units and reset unitId without calling the use-case when propertyId is empty', async () => {
-      const { component } = await setup();
-      component.reservationForm.unitId = 'previous-unit';
-
-      component.onPropertySelect('');
-
-      expect(mockGetUnitsUseCase.execute).not.toHaveBeenCalled();
-      expect(component.units()).toEqual([]);
-      expect(component.reservationForm.unitId).toBe('');
-    });
-  });
-
-  describe('step navigation', () => {
-    it('should not advance currentStep past 3', async () => {
-      const { component } = await setup();
-      component.currentStep.set(3);
-
-      component.nextStep();
-
-      expect(component.currentStep()).toBe(3);
-    });
-
-    it('should not go below step 1', async () => {
-      const { component } = await setup();
-
-      component.prevStep();
-
-      expect(component.currentStep()).toBe(1);
-    });
-  });
-
-  describe('lookupGuest() — auto-detect by ID number (LYMON-1110)', () => {
-    it('should reject an invalid ID format without calling the lookup use-case', async () => {
-      const { component } = await setup();
-      component.guestIdNumber.set('ab');
-
-      component.lookupGuest();
-
-      expect(mockFindTenantGuestByIdNumberUseCase.execute).not.toHaveBeenCalled();
-      expect(component.idNumberFormatError()).toBeTruthy();
-      expect(component.currentStep()).toBe(1);
-    });
-
-    it('should skip registration and jump to step 3 when the guest is found', async () => {
-      mockFindTenantGuestByIdNumberUseCase.execute.mockReturnValue(
-        of({ id: 'g1', fullName: 'Carlos Ruiz', primaryEmail: 'carlos@test.com' }),
-      );
-      const { component } = await setup();
-      component.guestIdNumber.set('1020304050');
-
-      component.lookupGuest();
-
-      expect(mockFindTenantGuestByIdNumberUseCase.execute).toHaveBeenCalledWith('1020304050');
-      expect(component.guestExists()).toBe(true);
-      expect(component.reservationForm.guestId).toBe('g1');
-      expect(component.guestForm.fullName).toBe('Carlos Ruiz');
-      expect(component.currentStep()).toBe(3);
-    });
-
-    it('should go to the registration form with the ID prefilled when the guest is not found', async () => {
-      mockFindTenantGuestByIdNumberUseCase.execute.mockReturnValue(of(null));
-      const { component } = await setup();
-      component.guestIdNumber.set('1020304050');
-
-      component.lookupGuest();
-
-      expect(component.guestExists()).toBe(false);
-      expect(component.guestForm.idNumber).toBe('1020304050');
-      expect(component.currentStep()).toBe(2);
-    });
-
-    it('should set an error state and stay on step 1 when the lookup call fails', async () => {
-      mockFindTenantGuestByIdNumberUseCase.execute.mockReturnValue(throwError(() => new Error('network down')));
-      const { component } = await setup();
-      component.guestIdNumber.set('1020304050');
-
-      component.lookupGuest();
-
-      expect(component.lookupState()).toBe('error');
-      expect(component.lookupErrorMessage()).toBe('network down');
-      expect(component.currentStep()).toBe(1);
-    });
-
-    it('should set loading state while the lookup is in flight', async () => {
-      const { component } = await setup();
-      mockFindTenantGuestByIdNumberUseCase.execute.mockReturnValue({
-        subscribe: () => {
-          // intentionally left pending to keep lookup in loading state
-        },
-      });
-      component.guestIdNumber.set('1020304050');
-
-      component.lookupGuest();
-
-      expect(component.lookupState()).toBe('loading');
-    });
-  });
-
-  describe('registerAndNext()', () => {
-    it('should not submit when fullName or primaryEmail are missing', async () => {
-      const { component } = await setup();
-      component.guestForm.fullName = '';
-      component.guestForm.primaryEmail = 'a@test.com';
-
-      component.registerAndNext();
-
-      expect(mockCreateTenantGuestUseCase.execute).not.toHaveBeenCalled();
-    });
-
-    it('should not submit when primaryEmail is missing', async () => {
-      const { component } = await setup();
-      component.guestForm.fullName = 'Jane Doe';
-      component.guestForm.primaryEmail = '';
-
-      component.registerAndNext();
-
-      expect(mockCreateTenantGuestUseCase.execute).not.toHaveBeenCalled();
-    });
-
-    it('should call createTenantGuestUseCase with the guest form data', async () => {
-      const { component } = await setup();
-      component.guestForm.fullName = 'Jane Doe';
-      component.guestForm.primaryEmail = 'jane@example.com';
-
-      component.registerAndNext();
-
-      expect(mockCreateTenantGuestUseCase.execute).toHaveBeenCalledWith({
-        idNumber: '',
-        fullName: 'Jane Doe',
-        primaryEmail: 'jane@example.com',
-      });
-    });
-
-    it('should create the guest, prefill guestId, and advance to the next step', async () => {
-      const { component } = await setup();
-      component.guestForm.fullName = 'New Guest';
-      component.guestForm.primaryEmail = 'new@test.com';
-
-      component.registerAndNext();
-
-      expect(component.reservationForm.guestId).toBe('guest-new');
-      expect(component.isCreatingGuest()).toBe(false);
-      // registerAndNext() only calls nextStep() — it does not set guestExists(),
-      // so from step 1 (default) it advances by one, not straight to the confirmation step.
-      expect(component.currentStep()).toBe(2);
-    });
-
-    it('should forward the looked-up idNumber to the create-guest use case', async () => {
-      const { component } = await setup();
-      component.guestForm.idNumber = '1020304050';
-      component.guestForm.fullName = 'New Guest';
-      component.guestForm.primaryEmail = 'new@test.com';
-
-      component.registerAndNext();
-
-      expect(mockCreateTenantGuestUseCase.execute).toHaveBeenCalledWith(
-        expect.objectContaining({ idNumber: '1020304050' }),
-      );
-    });
-
-    it('should navigate through the entire manual guest registration flow from step 1 to step 3', async () => {
-      mockFindTenantGuestByIdNumberUseCase.execute.mockReturnValue(of(null));
-      const { component } = await setup();
-
-      // Step 1: the manager looks the guest up by ID number and finds no match
-      expect(component.currentStep()).toBe(1);
-      component.guestIdNumber.set('1020304050');
-      component.lookupGuest();
-      expect(component.guestExists()).toBe(false);
-      expect(component.currentStep()).toBe(2);
-
-      // Step 2: the manager registers the guest
-      component.guestForm.fullName = 'New Guest';
-      component.guestForm.primaryEmail = 'new@test.com';
-      component.registerAndNext();
-
-      // Step 3: guest created, id preselected, wizard moves to reservation details
-      expect(mockCreateTenantGuestUseCase.execute).toHaveBeenCalledWith({
-        idNumber: '1020304050',
-        fullName: 'New Guest',
-        primaryEmail: 'new@test.com',
-      });
-      expect(component.reservationForm.guestId).toBe('guest-new');
-      expect(component.currentStep()).toBe(3);
-    });
-
-    it('should set an error message when guest creation fails', async () => {
-      mockCreateTenantGuestUseCase.execute.mockReturnValue(throwError(() => new Error('duplicate email')));
-      const { component } = await setup();
-      component.guestForm.fullName = 'New Guest';
-      component.guestForm.primaryEmail = 'new@test.com';
-
-      component.registerAndNext();
-
-      expect(component.isCreatingGuest()).toBe(false);
-      expect(component.errorMessage()).toBe('Error al registrar el huésped. Por favor intenta de nuevo.');
-    });
-  });
-
-  describe('onClose()', () => {
-    it('should emit closeWizard', async () => {
-      const { component } = await setup();
-      const closeWizardSpy = vi.fn();
-      component.closeWizard.subscribe(closeWizardSpy);
-
-      component.onClose();
-
-      expect(closeWizardSpy).toHaveBeenCalled();
-    });
-  });
-
-  describe('today getter', () => {
-    it('should return a YYYY-MM-DD formatted string', async () => {
-      const { component } = await setup();
-
-      expect(component.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  describe('closing', () => {
+    it('should emit closeWizard when closed', async () => {
+      const { component, c } = await setup();
+      const closed = vi.fn();
+      component.closeWizard.subscribe(closed);
+
+      c.onClose();
+
+      expect(closed).toHaveBeenCalledTimes(1);
     });
   });
 });

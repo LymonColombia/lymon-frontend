@@ -1,0 +1,37 @@
+<section class="card composer" aria-labelledby="note-composer-title">
+  <div class="card-h">
+    <h2 class="card-t" id="note-composer-title">Nueva nota</h2>
+  </div>
+  <label for="note-text" class="sr-only">Texto de la nota</label>
+  <textarea
+    #composer
+    id="note-text"
+    class="ta"
+    rows="3"
+    [attr.maxlength]="maxLength"
+    [placeholder]="placeholder()"
+    [value]="draft()"
+    (input)="onDraft(composer.value)"
+  ></textarea>
+  <div class="ta-meta">
+    @if (saveError()) {
+      <p class="feedback err" role="alert">{{ saveError() }}</p>
+    }
+    <span class="arr-meta count">{{ draft().length }}/{{ maxLength }}</span>
+  </div>
+  <div class="note-foot">
+    <fieldset class="chips">
+      <legend class="sr-only">Tipo de nota</legend>
+      @for (c of categories; track c.id) {
+        <label class="catpick {{ c.cls }}" [class.on]="draftCategory() === c.id">
+          <input class="radio-hidden" type="radio" name="note-category" [value]="c.id" [checked]="draftCategory() === c.id" (change)="draftCategory.set(c.id)" />
+          {{ c.label }}
+        </label>
+      }
+    </fieldset>
+    <div class="push acts">
+      <app-button variant="secondary" size="medium" [disabled]="isSaving()" (clicked)="dismiss.emit()">Cancelar</app-button>
+      <app-button variant="primary" size="medium" [loading]="isSaving()" [disabled]="!state.guestId()" (clicked)="save()">Guardar nota</app-button>
+    </div>
+  </div>
+</section>

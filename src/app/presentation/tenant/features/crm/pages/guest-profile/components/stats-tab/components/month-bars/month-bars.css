@@ -1,0 +1,197 @@
+/* Hallmark · redesign: full · scope: app · shape: app screen · theme: brand · part of the guest profile, stamped in full in guest-profile.css */
+/* Hallmark · dismissed 34 · overflow-x: clip on html and body lives in src/styles.css; a component stylesheet cannot reach them */
+
+:host {
+  display: block;
+  font-family: var(--font-sans);
+}
+
+/* Axis ticks on the left, the plot beside them; month names under the plot, in the same columns */
+.chart {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+}
+
+.axis,
+.plot {
+  position: relative;
+  height: 168px;
+}
+
+/* room above the top gridline for the cap labels and the tooltip */
+.plot {
+  margin-top: 24px;
+}
+
+.axis {
+  margin-top: 24px;
+  min-width: 24px;
+}
+
+.tick {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--at) * 1%);
+  transform: translateY(50%);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* hairline gridlines, one step off the surface; the baseline a step stronger */
+.grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--at) * 1%);
+  height: 1px;
+  background: var(--line);
+}
+
+.grid.base {
+  background: var(--line-strong);
+}
+
+.cols,
+.months {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cols {
+  position: absolute;
+  inset: 0;
+}
+
+.col {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+  cursor: default;
+}
+
+@keyframes rise {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+/* the column: at most 24px, a 4px rounded data end, square on the baseline */
+.bar {
+  position: relative;
+  width: min(24px, 60%);
+  height: calc(var(--h) * 1%);
+  border-radius: 4px 4px 0 0;
+  background: var(--primary-text);
+  transform-origin: bottom;
+  animation: rise 0.6s var(--ease-out) both 0.2s;
+  transition: background-color 0.15s;
+}
+
+.col:hover .bar {
+  background: var(--primary);
+}
+
+.cap {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  font: 600 13px/16px var(--font-sans);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* the exact figure, over the column under the pointer */
+.tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--surface-raised);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity 0.12s, transform 0.12s var(--ease-out);
+}
+
+.tip b {
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.col:hover .tip {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* the reference: dashed, in the secondary ink, ended by its name and number */
+.ref {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--at) * 1%);
+  border-top: 1.5px dashed var(--ink-muted);
+  pointer-events: none;
+}
+
+.ref-key {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-muted);
+}
+
+/* the line's own dash, 6 on and 4 off */
+.ref-dash {
+  width: 20px;
+  border-top: 1.5px dashed var(--ink-muted);
+}
+
+.ref-key b {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.months li {
+  padding-top: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    animation: none;
+    transition: none;
+  }
+
+  .tip {
+    transition: none;
+  }
+}

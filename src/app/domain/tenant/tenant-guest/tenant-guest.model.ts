@@ -1,4 +1,5 @@
 export interface CreateTenantGuestIdentity {
+  documentType?: string;
   documentNumber: string;
 }
 
@@ -6,6 +7,7 @@ export interface CreateTenantGuestRequest {
   fullName: string;
   primaryEmail: string;
   identity: CreateTenantGuestIdentity | null;
+  phone?: string;
   firstName: string;
   lastName: string;
   tags: never[];
@@ -25,6 +27,7 @@ export interface TenantGuest {
   primaryEmail?: string;
   email?: string;
   idNumber?: string;
+  phone?: string;
 }
 
 export interface GetTenantGuestsResponse {

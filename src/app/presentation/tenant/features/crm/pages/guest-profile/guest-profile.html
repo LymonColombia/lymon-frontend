@@ -1,7 +1,6 @@
-<!-- the profile card heads the page (name, status, actions); the layout titles only the pages without one -->
-<app-tenant-page-layout
-  [title]="state.guestError() || state.notFound() ? 'Perfil del huésped' : ''"
-  backLink="/admin/crm/guests" backLabel="Huéspedes" [backQueryParams]="listQuery">
+<!-- the guest's column heads the page (their name is the h1); the layout titles only the pages without one.
+     The way back is the header's trail (Operación / Huéspedes / the guest), which keeps the list's filters. -->
+<app-tenant-page-layout [title]="state.guestError() || state.notFound() ? 'Perfil del huésped' : ''">
   @if (state.guestError()) {
     <p class="banner" role="alert">{{ state.guestError() }}</p>
   } @else if (state.notFound()) {
@@ -10,72 +9,73 @@
       <span>Puede que lo hayan eliminado o que el enlace esté mal.</span>
     </div>
   } @else {
-    <!-- while the guest loads, the card and the open tab show placeholders in their own shape -->
+    <!-- one column on narrow screens; from 60rem the guest's card stays put beside the work area -->
     <div class="profile">
-      <app-profile-header class="cardin">
+      <app-profile-header class="cardin d1" [style.--side-top.px]="sideTop()">
         <div appProfileActions class="gp-acts">
           @if (whatsappUrl(); as url) {
-            <a class="wa-link" [href]="url" target="_blank" rel="noopener noreferrer">
+            <a class="iconbtn" [href]="url" target="_blank" rel="noopener noreferrer" aria-label="Escribir por WhatsApp" title="WhatsApp">
               <ng-icon name="bootstrapWhatsapp" size="16px" aria-hidden="true"></ng-icon>
-              WhatsApp
             </a>
           }
-          <app-button variant="secondary" size="medium" (clicked)="compose('messages')">
+          <button type="button" class="iconbtn" aria-label="Enviar correo" title="Correo" (click)="compose('email')">
             <ng-icon name="bootstrapEnvelope" size="16px" aria-hidden="true"></ng-icon>
-            Correo
-          </app-button>
-          <app-button variant="primary" size="medium" (clicked)="compose('notes')">
-            <ng-icon name="bootstrapPlusLg" size="16px" aria-hidden="true"></ng-icon>
-            Nueva nota
-          </app-button>
+          </button>
+          <button type="button" class="iconbtn" aria-label="Nueva nota" title="Nueva nota" (click)="compose('note')">
+            <ng-icon name="bootstrapJournalPlus" size="16px" aria-hidden="true"></ng-icon>
+          </button>
         </div>
       </app-profile-header>
 
-      <div class="gtabs cardin d1" role="tablist" aria-label="Perfil del huésped">
-        @for (t of tabs(); track t.id) {
-          <button
-            type="button"
-            role="tab"
-            class="gtab"
-            [class.on]="tab() === t.id"
-            [attr.aria-selected]="tab() === t.id"
-            [attr.aria-controls]="'panel-' + t.id"
-            [id]="'tab-' + t.id"
-            (click)="selectTab(t.id)"
-          >
-            {{ t.label }}
-            @if (t.count !== null) {
-              <span class="chip-n">{{ t.count }}</span>
-            }
-          </button>
-        }
-      </div>
+      <div class="work">
+        <div class="gtabs cardin d2" role="tablist" aria-label="Perfil del huésped">
+          @for (t of tabs(); track t.id) {
+            <button
+              type="button"
+              role="tab"
+              class="gtab"
+              [class.on]="tab() === t.id"
+              [attr.aria-selected]="tab() === t.id"
+              [attr.aria-controls]="'panel-' + t.id"
+              [id]="'tab-' + t.id"
+              (click)="selectTab(t.id)"
+            >
+              {{ t.label }}
+              @if (t.count !== null) {
+                <span class="chip-n">{{ t.count }}</span>
+              }
+            </button>
+          }
+        </div>
 
-      <div role="tabpanel" [id]="'panel-' + tab()" [attr.aria-labelledby]="'tab-' + tab()">
-        @switch (tab()) {
-          @case ('summary') {
-            <app-summary-tab (showNotes)="selectTab('notes')" />
+        <div role="tabpanel" [id]="'panel-' + tab()" [attr.aria-labelledby]="'tab-' + tab()">
+          @switch (tab()) {
+            @case ('summary') {
+              <app-summary-tab
+                (showStays)="selectTab('stays')"
+                (showActivity)="selectTab('activity')"
+                (addNote)="compose('note')"
+              />
+            }
+            @case ('stays') {
+              <app-stays-tab />
+            }
+            @case ('activity') {
+              <app-activity-tab
+                [filter]="activityFilter()"
+                [composer]="composer()"
+                (filterChange)="filterActivity($event)"
+                (composerChange)="composer.set($event)"
+              />
+            }
+            @case ('stats') {
+              <app-stats-tab />
+            }
+            @case ('documents') {
+              <app-documents-tab />
+            }
           }
-          @case ('stats') {
-            <app-stats-tab />
-          }
-          @case ('stays') {
-            <app-stays-tab />
-          }
-          @case ('notes') {
-            <app-notes-tab [autofocus]="focusTarget() === 'notes'" />
-          }
-          @case ('messages') {
-            <app-messages-tab [autofocus]="focusTarget() === 'messages'" />
-          }
-          @case ('documents') {
-            <section class="soon cardin d1">
-              <ng-icon name="bootstrapFileEarmark" size="24px" aria-hidden="true"></ng-icon>
-              <b>Sin documentos</b>
-              <span>Pronto podrás subir aquí el documento de identidad y la tarjeta de registro del huésped.</span>
-            </section>
-          }
-        }
+        </div>
       </div>
     </div>
   }

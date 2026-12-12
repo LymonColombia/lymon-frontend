@@ -1,0 +1,36 @@
+/* Hallmark · redesign: full · scope: app · shape: app screen · theme: brand · part of the guest profile, stamped in full in guest-profile.css */
+/* Hallmark · dismissed 26a · focus rings for .chip, .linkbtn, .iconbtn and the inputs live in crm-ui.css, which Angular adds through styleUrls */
+/* Hallmark · dismissed 34 · overflow-x: clip on html and body lives in src/styles.css; a component stylesheet cannot reach them */
+/* Hallmark · waive 26b · no disabled attribute on any own control in this folder · the guest profile's shared controls take their pressed and disabled looks from crm-ui.css and app-button */
+
+:host {
+  display: block;
+}
+
+.composer {
+  border-color: var(--primary-soft);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.send-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.push {
+  margin-left: auto;
+}
+
+.acts {
+  display: flex;
+  gap: 8px;
+}

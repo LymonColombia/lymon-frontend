@@ -34,6 +34,7 @@ export class CrmRepositoryImpl extends CrmRepository {
     return this.getAllPages<CrmGuestDto>(`${BASE_URL}${environment.crm.guestsEndpoint}`, {
       ...(params?.sortBy && { sortBy: params.sortBy }),
       ...(params?.sortDirection && { sortDirection: params.sortDirection }),
+      ...(params?.propertyId && { propertyId: params.propertyId }),
     }).pipe(map((items) => ({ data: CrmMapper.toGuests(items) })));
   }
 
