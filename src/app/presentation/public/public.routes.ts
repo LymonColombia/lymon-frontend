@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { LyhostPageComponent } from '@/presentation/public/features/landing/pages/lyhost-page/lyhost-page';
 import { provideTranslocoScope } from '@jsverse/transloco';
+import { adminPublicGuard } from '@/infrastructure/tenant/guards/admin-public.guard';
 import {
   LANDING_SCOPE,
   LYHOST_LANG,
@@ -21,7 +22,8 @@ export const publicRoutes: Routes = [
   ...LYHOST_LANGS.map((lang) => ({
     path: `lyhost/${lang}`,
     component: LyhostPageComponent,
-    canActivate: [loadLanding(lang)],
+    // Signed-in tenants skip the landing; listed first so its redirect wins.
+    canActivate: [adminPublicGuard, loadLanding(lang)],
     providers: [{ provide: LYHOST_LANG, useValue: lang }, provideTranslocoScope(LANDING_SCOPE)],
   })),
   { path: 'lyhost/:lang', redirectTo: lyhostLandingPath },
