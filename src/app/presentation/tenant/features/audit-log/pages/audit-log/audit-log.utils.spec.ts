@@ -116,6 +116,13 @@ describe('audit-log detail', () => {
     expect(formatValue('isActive', false)).toBe('No');
     expect(formatValue('note', null)).toBe('Sin valor');
     expect(formatValue('tags', ['vip', 'familia'])).toBe('vip, familia');
+  });
+
+  it('formats dates, keeping a bare day on the day it names', () => {
+    expect(formatValue('checkOut', '2026-12-20')).toBe('20 de dic de 2026');
+    expect(formatValue('updatedAt', '2026-12-20T15:00:00.000Z')).toMatch(/dic.* 2026/);
+    expect(formatValue('note', '2026-12-20 llamar al huésped')).toBe('2026-12-20 llamar al huésped');
+    expect(formatValue('checkIn', '2026-13-45')).toBe('2026-13-45');
     expect(fieldLabel('checkInTime')).toBe('Check in time');
   });
 });

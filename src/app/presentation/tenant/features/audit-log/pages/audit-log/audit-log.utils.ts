@@ -265,7 +265,9 @@ const FIELD_LABELS: Record<string, string> = {
 /** Keys the sentence already says, or that only repeat an id. */
 const SKIPPED_KEYS = new Set(['unitId', 'invitedEmail']);
 const MONEY_KEY = /price|amount|total/i;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
+/** Looks like a date or a timestamp; Date.parse then decides whether it really is one. */
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T|$)/;
+const isIsoDate = (value: string): boolean => ISO_DATE.test(value) && !Number.isNaN(Date.parse(value));
 const NUMBER = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
 const EMPTY = 'Sin valor';
 
@@ -279,7 +281,7 @@ export function formatValue(key: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return EMPTY;
   if (typeof value === 'boolean') return value ? 'Sí' : 'No';
   if (typeof value === 'number') return MONEY_KEY.test(key) ? money(value) : NUMBER.format(value);
-  if (typeof value === 'string') return ISO_DATE.test(value) ? shortDate(value) : value;
+  if (typeof value === 'string') return isIsoDate(value) ? shortDate(value) : value;
   if (Array.isArray(value)) return value.length ? value.map((v) => formatValue(key, v)).join(', ') : EMPTY;
   return Object.entries(value as Record<string, unknown>)
     .map(([k, v]) => `${fieldLabel(k)}: ${formatValue(k, v)}`)
@@ -335,7 +337,8 @@ const FULL = new Intl.DateTimeFormat('es-CO', { dateStyle: 'full', timeStyle: 'm
 
 export const timeOf = (iso: string): string => TIME.format(new Date(iso));
 export const fullDate = (iso: string): string => capitalize(FULL.format(new Date(iso)));
-const shortDate = (iso: string): string => SHORT_DATE.format(new Date(iso));
+// a bare day is the hotel's day, read locally; new Date would take it as UTC and show the day before
+const shortDate = (iso: string): string => SHORT_DATE.format(parseDay(iso) ?? new Date(iso));
 
 const dayKey = (d: Date): string => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
