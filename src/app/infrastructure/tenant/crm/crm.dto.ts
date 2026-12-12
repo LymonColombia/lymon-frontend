@@ -18,6 +18,7 @@ export interface CrmGuestDto {
   status: string;
   tags: string[];
   lifecycleStatus: string;
+  bookings?: CrmGuestBookingDto[];
 }
 
 export interface CrmGuestBookingDto {

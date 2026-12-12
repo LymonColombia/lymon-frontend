@@ -5,6 +5,8 @@ export type CrmGuestSortDirection = 'asc' | 'desc';
 export interface GetCrmGuestsParams {
   sortBy?: CrmGuestSortBy;
   sortDirection?: CrmGuestSortDirection;
+  /** Only guests who stayed at this property. */
+  propertyId?: string;
 }
 export type CrmGuestBookingStatus =
   | 'PENDING'
@@ -24,6 +26,8 @@ export interface CrmGuest {
   phone: string;
   status: CrmGuestStatus;
   tags?: string[];
+  /** The bookings they stayed in, when the list sends them along; absent on an API without them. */
+  bookings?: CrmGuestBooking[];
 }
 
 export interface GetCrmGuestsResponse {

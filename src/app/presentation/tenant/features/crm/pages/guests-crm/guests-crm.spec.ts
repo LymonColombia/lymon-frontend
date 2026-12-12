@@ -211,6 +211,22 @@ describe('GuestsCrmComponent', () => {
     BOOKINGS['g2'] = [stay('c1', -40, -37), stay('c2', -10, -8)];
   });
 
+  it('takes the bookings the list sends along and asks for none per guest', () => {
+    getGuests.execute.mockReturnValue(of(GUESTS.map((g) => ({ ...g, bookings: BOOKINGS[g.id!] ?? [] }))));
+    const c = create();
+    expect(getBookings.execute).not.toHaveBeenCalled();
+    expect(c.rows().find((r) => r.id === 'g1')?.status.label).toBe('Hospedado');
+  });
+
+  it('asks the API for the guests of the chosen property and reloads when it changes', () => {
+    create();
+    expect(getGuests.execute).toHaveBeenLastCalledWith({ propertyId: undefined });
+    scope.select('p1');
+    TestBed.tick();
+    expect(getGuests.execute).toHaveBeenLastCalledWith({ propertyId: 'p1' });
+    expect(getGuests.execute).toHaveBeenCalledTimes(2);
+  });
+
   it('retries a failed load', () => {
     getGuests.execute.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
     const c = create();
