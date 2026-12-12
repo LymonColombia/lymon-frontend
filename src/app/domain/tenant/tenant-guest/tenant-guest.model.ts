@@ -27,6 +27,7 @@ export interface TenantGuest {
   primaryEmail?: string;
   email?: string;
   idNumber?: string;
+  phone?: string;
 }
 
 export interface GetTenantGuestsResponse {

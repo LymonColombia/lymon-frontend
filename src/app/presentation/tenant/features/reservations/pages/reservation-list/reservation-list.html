@@ -139,255 +139,118 @@
   </section>
   }
 
-  @if (selectedReservation(); as res) {
-  <div class="modal-overlay-wrapper">
-    <button type="button" class="modal-overlay-backdrop" (click)="closeDetails()" aria-label="Cerrar detalles"></button>
-    <div class="modal-container">
-      <header class="modal-header">
-        <div class="modal-title-group">
-          <ng-icon name="bootstrapCalendarEvent" class="modal-icon"></ng-icon>
-          <h2 class="modal-title">Detalle de Reserva {{ res.reservationNumber }}</h2>
-        </div>
-        <button type="button" class="icon-btn" (click)="closeDetails()" aria-label="Cerrar modal">
-          <ng-icon name="bootstrapX"></ng-icon>
-        </button>
-      </header>
-      <div class="modal-content-scroll">
-        <div class="details-grid">
-          <section class="detail-group">
-            <h3 class="group-title">Información del Huésped</h3>
-            <div class="group-content">
-              <div class="detail-item">
-                <span class="detail-label">Nombre</span>
-                <span class="detail-value">{{ res.guestName }}</span>
-              </div>
-              <div class="detail-item">
-                <span class="detail-label">Correo</span>
-                <span class="detail-value">{{ res.guestEmail }}</span>
-              </div>
-              <div class="detail-item">
-                <span class="detail-label">Teléfono</span>
-                <span class="detail-value">{{ res.guestPhone }}</span>
-              </div>
+  <!-- Reservation detail: opens from a bar in the calendar or a row in the list -->
+  <app-ui-drawer
+    [open]="!!selectedReservation()"
+    (openChange)="$event || closeDetails()"
+    [heading]="selectedReservation()?.guestName ?? ''"
+    [subtitle]="detail()?.sub ?? ''"
+  >
+    @if (selectedReservation(); as res) {
+      @if (detail(); as d) {
+        <div class="pane">
+          <span [class]="d.statusCls">{{ res.status }}</span>
+          <div class="rd-dates">
+            <div>
+              <span>Llegada</span>
+              <b>{{ d.checkIn }}</b>
             </div>
-          </section>
-          <section class="detail-group">
-            <h3 class="group-title">Alojamiento</h3>
-            <div class="group-content">
-              <div class="detail-item">
-                <span class="detail-label">Propiedad</span>
-                <span class="detail-value">{{ res.propertyName }}</span>
-              </div>
-              <div class="detail-item">
-                <span class="detail-label">Habitación</span>
-                <span class="detail-value">{{ res.unitName }}</span>
-              </div>
+            <div class="rd-n">{{ d.nights }}</div>
+            <div class="end">
+              <span>Salida</span>
+              <b>{{ d.checkOut }}</b>
             </div>
-          </section>
-          <section class="detail-group highlight-group">
-            <h3 class="group-title">Datos de Estancia</h3>
-            <div class="group-content">
-              <div class="detail-item">
-                <span class="detail-label">Fecha Check-in</span>
-                <span class="detail-value">{{ res.checkIn }}</span>
+          </div>
+          <dl class="rd-list">
+            @for (r of d.rows; track r.k) {
+              <div class="rd-row">
+                <dt>{{ r.k }}</dt>
+                <dd>{{ r.v }}</dd>
               </div>
-              <div class="detail-item">
-                <span class="detail-label">Fecha Check-out</span>
-                <span class="detail-value">{{ res.checkOut }}</span>
-              </div>
-              <div class="detail-item">
-                <span class="detail-label">Estado</span>
-                <span class="detail-value status-pill status-{{res.status | lowercase}}">{{ res.status }}</span>
-              </div>
-              <div class="detail-item total-item">
-                <span class="detail-label">Monto Total</span>
-                <span class="detail-value text-xl">${{ res.totalAmount | number:'1.2-2' }}</span>
-              </div>
-            </div>
-          </section>
-        </div>
-
-        @if (statusActionError()) {
-        <div class="confirm-error">
-          <ng-icon name="bootstrapInfoCircle"></ng-icon>
-          {{ statusActionError() }}
-        </div>
-        }
-        <div class="modal-actions-bar">
-          <div class="secondary-actions">
-            @if (canEditReservation(res.status)) {
-            <app-button variant="secondary" size="small" [disabled]="isProcessingStatus()" (clicked)="openEditModal()">
-              <ng-icon name="bootstrapPencil"></ng-icon> Editar
-            </app-button>
             }
-            @if (canCancelReservation(res.status)) {
-            <app-button variant="secondary" size="small" [disabled]="isProcessingStatus()"
-              (clicked)="openCancelConfirm()">
-              Cancelar Reserva
-            </app-button>
-            }
-          </div>
-          <div class="primary-actions">
-            @if (canConfirmReservation(res.status)) {
-            <app-button variant="primary" size="small" [loading]="isProcessingStatus()"
-              [disabled]="isProcessingStatus()" (clicked)="confirmReservation()">
-              <ng-icon name="bootstrapCheck"></ng-icon>
-              {{ isProcessingStatus() ? 'Procesando...' : 'Confirmar Reserva' }}
-            </app-button>
-            }
-        @if (canCheckInReservation(res.status)) {
-        <div (click.capture)="onCheckInAttempt($event)" [class.check-in-blocked]="!isCheckInDateReached(res.checkIn)">
-          <app-button variant="primary" size="small"
-              [loading]="isProcessingStatus()"
-              [disabled]="isProcessingStatus()"
-              (clicked)="onCheckInButtonClicked(res)">
-              Check-in
-          </app-button>
-        </div>
-        }
-            @if (canCheckOutReservation(res.status)) {
-            <app-button variant="primary" size="small" [loading]="isProcessingStatus()"
-              [disabled]="isProcessingStatus()" (clicked)="checkOutReservation()">
-              Check-out
-            </app-button>
-            }
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-  }
-
-  @if (showCancelConfirm()) {
-  <div class="modal-overlay-wrapper">
-    <button type="button" class="modal-overlay-backdrop" (click)="closeCancelConfirm()"
-      aria-label="Cerrar confirmación"></button>
-    <div class="modal-container confirm-modal">
-      <header class="modal-header">
-        <div class="modal-title-group">
-          <ng-icon name="bootstrapX" class="modal-icon text-danger"></ng-icon>
-          <h2 class="modal-title">Confirmar Cancelación</h2>
-        </div>
-        <button type="button" class="icon-btn" (click)="closeCancelConfirm()" aria-label="Cerrar modal">
-          <ng-icon name="bootstrapX"></ng-icon>
-        </button>
-      </header>
-      <div class="modal-content-scroll">
-        <p class="confirm-message">¿Estás seguro de que deseas cancelar esta reserva? Esta acción no se puede deshacer.
-        </p>
-        @if (cancelError()) {
-        <div class="confirm-error">
-          <ng-icon name="bootstrapInfoCircle"></ng-icon>
-          {{ cancelError() }}
-        </div>
-        }
-        <div class="modal-actions-bar">
-          <div class="secondary-actions">
-            <app-button variant="secondary" size="small" [disabled]="isCancelling()" (clicked)="closeCancelConfirm()">
-              Volver
-            </app-button>
-          </div>
-          <div class="primary-actions">
-            <app-button variant="danger" size="small" [loading]="isCancelling()" [disabled]="isCancelling()"
-              (clicked)="cancelReservation()">
-              {{ isCancelling() ? 'Cancelando...' : 'Sí, Cancelar Reserva' }}
-            </app-button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-  }
-
-  @if (showEditModal()) {
-  <div class="modal-overlay-wrapper">
-    <button type="button" class="modal-overlay-backdrop" (click)="closeEditModal()"
-      aria-label="Cerrar edición"></button>
-    <div class="modal-container">
-      <header class="modal-header">
-        <div class="modal-title-group">
-          <ng-icon name="bootstrapPencil" class="modal-icon"></ng-icon>
-          <h2 class="modal-title">Editar Reserva</h2>
-        </div>
-        <button type="button" class="icon-btn" (click)="closeEditModal()" aria-label="Cerrar modal">
-          <ng-icon name="bootstrapX"></ng-icon>
-        </button>
-      </header>
-      <div class="modal-content-scroll">
-        <form class="wizard-form grid-2-cols">
-          @if (updateError()) {
-          <div class="error-message">
-            <ng-icon name="bootstrapInfoCircle"></ng-icon>
-            {{ updateError() }}
-          </div>
+          </dl>
+          <p class="note">{{ d.note }}</p>
+          @if (statusActionError()) {
+            <p class="err" role="alert">{{ statusActionError() }}</p>
           }
-          <div class="form-group">
-            <label for="editCheckIn">Fecha de Entrada</label>
-            <app-shift-date-picker id="editCheckIn" name="editCheckIn" [value]="editForm.checkIn" [minDate]="today"
-              [maxDate]="editForm.checkOut" [rangeAnchor]="editForm.checkOut" (dateChange)="editForm.checkIn = $event">
-            </app-shift-date-picker>
-          </div>
-          <div class="form-group">
-            <label for="editCheckOut">Fecha de Salida</label>
-            <app-shift-date-picker id="editCheckOut" name="editCheckOut" [value]="editForm.checkOut"
-              [minDate]="editForm.checkIn || today" [rangeAnchor]="editForm.checkIn"
-              (dateChange)="editForm.checkOut = $event">
-            </app-shift-date-picker>
-          </div>
-          <div class="form-group full-width">
-            <label for="editNotes">Notas</label>
-            <textarea id="editNotes" [(ngModel)]="editForm.notes" name="editNotes" rows="3"
-              placeholder="Notas adicionales..."></textarea>
-          </div>
-        </form>
-        <div class="modal-actions-bar">
-          <div class="secondary-actions">
-            <app-button variant="secondary" size="small" [disabled]="isUpdating()" (clicked)="closeEditModal()">
-              Cancelar
-            </app-button>
-          </div>
-          <div class="primary-actions">
-            <app-button variant="primary" size="small" [loading]="isUpdating()" [disabled]="isUpdating()"
-              (clicked)="updateReservation()">
-              {{ isUpdating() ? 'Guardando...' : 'Guardar Cambios' }}
-            </app-button>
-          </div>
         </div>
-      </div>
-    </div>
-  </div>
-  }
+      }
+    }
 
-  @if (showCheckInInfoModal()) {
-  <div class="modal-overlay-wrapper">
-    <button type="button" class="modal-overlay-backdrop" (click)="closeCheckInInfoModal()"
-      aria-label="Cerrar información"></button>
-    <div class="modal-container confirm-modal">
-      <header class="modal-header">
-        <div class="modal-title-group">
-          <ng-icon name="bootstrapInfoCircle" class="modal-icon text-danger"></ng-icon>
-          <h2 class="modal-title">Check-in no disponible</h2>
-        </div>
-        <button type="button" class="icon-btn" (click)="closeCheckInInfoModal()" aria-label="Cerrar modal">
-          <ng-icon name="bootstrapX"></ng-icon>
-        </button>
-      </header>
-      <div class="modal-content-scroll">
-        <p class="confirm-message">No se puede hacer check-in antes de la fecha programada.</p>
-        @if (selectedReservation(); as res) {
-        <p class="confirm-message"><strong>Fecha de check-in:</strong> {{ res.checkIn }}</p>
-        }
-        <div class="modal-actions-bar">
-          <div class="primary-actions">
-            <app-button variant="primary" size="small" (clicked)="closeCheckInInfoModal()">
-              Entendido
-            </app-button>
-          </div>
-        </div>
+    <!-- One element per block, so each button lands in the drawer footer -->
+    @if (canCancelReservation(selectedReservation()?.status ?? '')) {
+      <app-ui-button drawerActions variant="secondary" [disabled]="isProcessingStatus()" (click)="openCancelConfirm()">
+        Cancelar reserva
+      </app-ui-button>
+    }
+    @if (canEditReservation(selectedReservation()?.status ?? '')) {
+      <app-ui-button drawerActions variant="ghost" [disabled]="isProcessingStatus()" (click)="openEditModal()">
+        Editar
+      </app-ui-button>
+    }
+    @switch (primaryAction()) {
+      @case ('confirm') {
+        <app-ui-button drawerActions class="push" [disabled]="isProcessingStatus()" (click)="confirmReservation()">
+          {{ isProcessingStatus() ? 'Confirmando…' : 'Confirmar reserva' }}
+        </app-ui-button>
+      }
+      @case ('check-in') {
+        <app-ui-button drawerActions class="push" [disabled]="isProcessingStatus()" (click)="onCheckInButtonClicked(selectedReservation()!)">
+          {{ isProcessingStatus() ? 'Haciendo check-in…' : 'Hacer check-in' }}
+        </app-ui-button>
+      }
+      @case ('check-out') {
+        <app-ui-button drawerActions class="push" [disabled]="isProcessingStatus()" (click)="checkOutReservation()">
+          {{ isProcessingStatus() ? 'Haciendo check-out…' : 'Hacer check-out' }}
+        </app-ui-button>
+      }
+      @default {
+        <app-ui-button drawerActions class="push" variant="secondary" (click)="closeDetails()">Cerrar</app-ui-button>
+      }
+    }
+  </app-ui-drawer>
+
+  <app-ui-dialog heading="¿Cancelar esta reserva?" [open]="showCancelConfirm()" (openChange)="$event || closeCancelConfirm()">
+    <p class="muted">Se liberan las fechas de la unidad. No se puede deshacer.</p>
+    @if (cancelError()) {
+      <p class="err" role="alert">{{ cancelError() }}</p>
+    }
+    <app-ui-button dialogActions variant="ghost" [disabled]="isCancelling()" (click)="closeCancelConfirm()">Volver</app-ui-button>
+    <app-ui-button dialogActions variant="danger" [disabled]="isCancelling()" (click)="cancelReservation()">
+      {{ isCancelling() ? 'Cancelando…' : 'Confirmar cancelación' }}
+    </app-ui-button>
+  </app-ui-dialog>
+
+  <app-ui-dialog heading="Editar reserva" [open]="showEditModal()" (openChange)="$event || closeEditModal()">
+    <div class="pane">
+      <div class="two">
+        <label class="fld">
+          <span class="fld-l">Check-in</span>
+          <input class="sel" type="date" name="editCheckIn" [min]="today" [(ngModel)]="editForm.checkIn" />
+        </label>
+        <label class="fld">
+          <span class="fld-l">Check-out</span>
+          <input class="sel" type="date" name="editCheckOut" [min]="editForm.checkIn || today" [(ngModel)]="editForm.checkOut" />
+        </label>
       </div>
+      <label class="fld">
+        <span class="fld-l">Notas (opcional)</span>
+        <textarea class="area" name="editNotes" rows="3" placeholder="Llega tarde, pidió cuna…" [(ngModel)]="editForm.notes"></textarea>
+      </label>
+      @if (updateError()) {
+        <p class="err" role="alert">{{ updateError() }}</p>
+      }
     </div>
-  </div>
-  }
+    <app-ui-button dialogActions variant="ghost" [disabled]="isUpdating()" (click)="closeEditModal()">Cancelar</app-ui-button>
+    <app-ui-button dialogActions [disabled]="isUpdating()" (click)="updateReservation()">
+      {{ isUpdating() ? 'Guardando…' : 'Guardar cambios' }}
+    </app-ui-button>
+  </app-ui-dialog>
+
+  <app-ui-dialog heading="Aún no es día de llegada" [open]="showCheckInInfoModal()" (openChange)="$event || closeCheckInInfoModal()">
+    <p class="muted">El check-in se hace desde el {{ detail()?.checkIn }}.</p>
+    <app-ui-button dialogActions (click)="closeCheckInInfoModal()">Entendido</app-ui-button>
+  </app-ui-dialog>
 
   @if (showWizard()) {
   <app-create-reservation-wizard (closeWizard)="closeWizard()"

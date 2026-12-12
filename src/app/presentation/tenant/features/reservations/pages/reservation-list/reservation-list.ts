@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NgIconComponent, provideIcons } from '@ng-icons/core';
-import { bootstrapPeople, bootstrapSearch, bootstrapCalendarEvent, bootstrapPlusCircle, bootstrapX, bootstrapCheck, bootstrapPencil, bootstrapInfoCircle } from '@ng-icons/bootstrap-icons';
+import { bootstrapPeople, bootstrapSearch, bootstrapCalendarEvent, bootstrapPlusCircle } from '@ng-icons/bootstrap-icons';
 import { forkJoin } from 'rxjs';
 import { CreateReservationWizardComponent } from './components/create-reservation-wizard/create-reservation-wizard';
 import { GetReservationsUseCase } from '@/domain/shared/reservation/use-cases/get-reservations.use-case';
@@ -17,18 +17,24 @@ import { GetUnitsUseCase } from '@/domain/shared/property/use-cases/get-units.us
 import { GetTenantGuestsUseCase } from '@/domain/tenant/tenant-guest/use-cases/get-tenant-guests.use-case';
 import { Reservation as DomainReservation } from '@/domain/shared/reservation/reservation.model';
 import { ROOM_MESSAGES } from '@/domain/shared/property/room.constants';
-import { ButtonComponent } from '@/presentation/shared/components/button/button';
-import { ShiftDatePickerComponent } from '@/presentation/tenant/components/shift-date-picker/shift-date-picker';
 import { SelectComponent, SelectOption } from '@/presentation/shared/components/select/select';
 import { UiButtonComponent } from '@/presentation/shared/ui/ui-button/ui-button';
 import { UiIconComponent } from '@/presentation/shared/ui/ui-icon/ui-icon';
+import { UiDrawerComponent } from '@/presentation/shared/ui/ui-drawer/ui-drawer';
+import { UiDialogComponent } from '@/presentation/shared/ui/ui-dialog/ui-dialog';
+import {
+  dayLong,
+  money,
+  nightsBetween,
+  plural,
+} from './components/create-reservation-wizard/create-reservation-wizard.utils';
 import {
   BookingState,
   CalendarBooking,
   CalendarGroup,
   ReservationCalendarComponent,
 } from '@/presentation/tenant/features/reservations/components/reservation-calendar/reservation-calendar';
-import { channelOf } from '@/presentation/tenant/features/reservations/components/reservation-calendar/calendar.utils';
+import { Channel, channelOf } from '@/presentation/tenant/features/reservations/components/reservation-calendar/calendar.utils';
 
 export interface ReservationViewModel {
   id: string;
@@ -46,7 +52,19 @@ export interface ReservationViewModel {
   propertyId?: string;
   unitId?: string;
   source?: string;
+  guestsCount: number;
+  notes: string;
 }
+
+/** Status label → dot colour of the LyHost status pattern. */
+const STATUS_DOT: Record<string, string> = {
+  pendiente: 'wait',
+  confirmada: 'ok',
+  'check-in': 'info',
+  cancelada: 'bad',
+};
+
+const CHANNEL_LABEL: Record<Channel, string> = { ly: 'LyHost · reserva directa', bk: 'Booking.com', ab: 'Airbnb', ot: 'otro canal' };
 
 type StatusFilter = 'active' | 'pending' | 'confirmed' | 'checked-in' | 'finished' | 'cancelled' | 'all';
 
@@ -62,23 +80,15 @@ const STATUS_FILTER_OPTIONS: SelectOption[] = [
 
 @Component({
   selector: 'app-tenant-reservations',
-  host: {
-    '(document:keydown.escape)': 'onEscapeKey()',
-  },
-  standalone: true,
-  imports: [CommonModule, FormsModule, NgIconComponent, CreateReservationWizardComponent, ButtonComponent, ShiftDatePickerComponent, SelectComponent, UiButtonComponent, UiIconComponent, ReservationCalendarComponent],
+  imports: [CommonModule, FormsModule, NgIconComponent, CreateReservationWizardComponent, SelectComponent, UiButtonComponent, UiIconComponent, UiDrawerComponent, UiDialogComponent, ReservationCalendarComponent],
   templateUrl: './reservation-list.html',
-  styleUrls: ['./reservation-list.css'],
+  styleUrls: ['../../styles/reservation-panel.css', './reservation-list.css'],
   viewProviders: [
     provideIcons({
       bootstrapPeople,
       bootstrapSearch,
       bootstrapCalendarEvent,
-      bootstrapPlusCircle,
-      bootstrapX,
-      bootstrapCheck,
-      bootstrapPencil,
-      bootstrapInfoCircle
+      bootstrapPlusCircle
     })
   ]
 })
@@ -134,6 +144,7 @@ export class TenantReservations implements OnInit {
   unitsMap = signal<Record<string, string>>({});
   guestsMap = signal<Record<string, string>>({});
   guestEmailsMap = signal<Record<string, string>>({});
+  guestPhonesMap = signal<Record<string, string>>({});
 
   readonly statusFilterOptions: SelectOption[] = STATUS_FILTER_OPTIONS;
   statusFilter = signal<StatusFilter>('active');
@@ -255,6 +266,13 @@ export class TenantReservations implements OnInit {
           }, {})
         );
 
+        this.guestPhonesMap.set(
+          guests.reduce<Record<string, string>>((acc, g) => {
+            acc[g.id] = g.phone || '';
+            return acc;
+          }, {})
+        );
+
         const namedProperties = properties.filter(p => p.id);
         const propertyIds = namedProperties.map(p => p.id);
         if (propertyIds.length === 0) {
@@ -359,13 +377,44 @@ export class TenantReservations implements OnInit {
     this.selectedReservation.set(reservation);
   }
 
-  // Modals stack (cancel/edit open over details), so Escape closes the topmost one
-  onEscapeKey(): void {
-    if (this.showCheckInInfoModal()) this.closeCheckInInfoModal();
-    else if (this.showEditModal()) this.closeEditModal();
-    else if (this.showCancelConfirm()) this.closeCancelConfirm();
-    else if (this.selectedReservation()) this.closeDetails();
-  }
+  /** The one main button of the detail panel: the next step of the stay, or just closing it. */
+  readonly primaryAction = computed<'confirm' | 'check-in' | 'check-out' | 'close'>(() => {
+    const status = this.selectedReservation()?.status ?? '';
+    if (this.canConfirmReservation(status)) return 'confirm';
+    if (this.canCheckInReservation(status)) return 'check-in';
+    if (this.canCheckOutReservation(status)) return 'check-out';
+    return 'close';
+  });
+
+  /** What the detail panel shows for the selected reservation (LyHost design: Reservas › detalle). */
+  readonly detail = computed(() => {
+    const r = this.selectedReservation();
+    if (!r) return null;
+    const channel = channelOf(r.source);
+    const nights = nightsBetween(r.checkIn, r.checkOut);
+    const code = r.reservationNumber ? `RSV-${String(r.reservationNumber).padStart(5, '0')}` : '';
+    const rows = [
+      { k: 'Unidad', v: `${r.unitName} · ${r.propertyName}` },
+      { k: 'Huéspedes', v: plural(r.guestsCount, 'huésped', 'huéspedes') },
+      { k: 'Contacto', v: [r.guestPhone, r.guestEmail].filter(Boolean).join(' · ') || '—' },
+      { k: 'Canal', v: CHANNEL_LABEL[channel] },
+      { k: 'Total', v: money(r.totalAmount) },
+    ];
+    if (r.notes) rows.push({ k: 'Notas', v: r.notes });
+    return {
+      title: `Reserva de ${r.guestName}`,
+      sub: [code, `${r.unitName}, ${r.propertyName}`].filter(Boolean).join(' · '),
+      statusCls: `st ${STATUS_DOT[this.normalizeStatus(r.status)] ?? ''}`,
+      checkIn: dayLong(r.checkIn),
+      checkOut: dayLong(r.checkOut),
+      nights: nights >= 1 ? plural(nights, 'noche', 'noches') : '',
+      rows,
+      note:
+        channel === 'ly'
+          ? 'Reserva directa: la gestionas por completo desde LyHost, incluidos los cambios de fechas.'
+          : `Llegó por ${CHANNEL_LABEL[channel]}. Los cambios de fechas o cancelaciones se hacen en ${CHANNEL_LABEL[channel]}.`,
+    };
+  });
 
   closeDetails() {
     this.selectedReservation.set(null);
@@ -499,7 +548,7 @@ export class TenantReservations implements OnInit {
     this.editForm = {
       checkIn: this.toDateInputValue(reservation.checkIn),
       checkOut: this.toDateInputValue(reservation.checkOut),
-      notes: ''
+      notes: reservation.notes
     };
     this.updateError.set(null);
     this.showEditModal.set(true);
@@ -566,16 +615,6 @@ export class TenantReservations implements OnInit {
     this.showCheckInInfoModal.set(false);
   }
 
-  onCheckInAttempt(event: Event): void {
-    const reservation = this.selectedReservation();
-    if (!reservation) return;
-    if (!this.isCheckInDateReached(reservation.checkIn)) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.openCheckInInfoModal();
-    }
-  }
-
   onCheckInButtonClicked(res: ReservationViewModel): void {
     if (this.isProcessingStatus()) return;
     if (!this.isCheckInDateReached(res.checkIn)) {
@@ -621,7 +660,7 @@ export class TenantReservations implements OnInit {
       reservationNumber: res.reservationNumber ?? 0,
       guestName,
       guestEmail: this.guestEmailsMap()[res.guestId] || '',
-      guestPhone: '',
+      guestPhone: this.guestPhonesMap()[res.guestId] || '',
       propertyName,
       unitName,
       checkIn: this.formatDate(res.checkIn),
@@ -631,7 +670,9 @@ export class TenantReservations implements OnInit {
       createdAt: res.createdAt,
       propertyId: res.propertyId,
       unitId: res.unitId,
-      source: res.source
+      source: res.source,
+      guestsCount: res.guestsCount ?? 1,
+      notes: res.notes ?? ''
     };
   }
 

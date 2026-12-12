@@ -41,7 +41,7 @@ const MAX_PAX = 12;
   imports: [UiButtonComponent, UiDrawerComponent, UiIconComponent, UiTextFieldComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './create-reservation-wizard.html',
-  styleUrl: './create-reservation-wizard.css',
+  styleUrls: ['../../../../styles/reservation-panel.css', './create-reservation-wizard.css'],
 })
 export class CreateReservationWizardComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
