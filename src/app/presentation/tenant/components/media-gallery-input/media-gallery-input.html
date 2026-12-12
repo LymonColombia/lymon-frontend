@@ -1,35 +1,175 @@
-<div class="gallery">
-  <app-button class="drop-file">
-    <ng-icon name="bootstrapCloudUpload" size="16px"></ng-icon>
-    <span class="drop-label"> Subir fotos</span>
+<div class="gallery" appFileDrop (filesDropped)="onGalleryDrop($event)">
+  <ul class="grid" [attr.aria-label]="label()">
+    @for (tile of tiles(); track tile.id; let i = $index) {
+      <li
+        class="tile"
+        [class]="'tile--' + tile.status"
+        [class.tile--fresh]="tile.fresh"
+        [class.tile--lifted]="draggingId() === tile.id"
+        [attr.data-tile]="tile.id"
+        draggable="true"
+        animate.enter="tile-in"
+        animate.leave="tile-out"
+        (dragstart)="onTileDragStart($event, tile.id)"
+        (dragenter)="onTileDragEnter(tile.id)"
+        (dragover)="onTileDragOver($event)"
+        (drop)="$event.preventDefault()"
+        (dragend)="onTileDragEnd()"
+      >
+        <img class="tile-img" [src]="tile.url" alt="" draggable="false" loading="lazy" />
+
+        <button
+          type="button"
+          class="tile-order"
+          [attr.aria-label]="tileLabel(tile, i)"
+          (keydown)="onOrderKey($event, tile.id, i)"
+        >
+          {{ i + 1 }}
+        </button>
+
+        @switch (tile.status) {
+          @case ('queued') {
+            <span class="tile-veil" animate.enter="veil-in" animate.leave="veil-out">
+              <span class="ring ring--idle" aria-hidden="true">
+                <svg viewBox="0 0 36 36"><circle class="ring-track" cx="18" cy="18" r="15.5" /></svg>
+              </span>
+              <span class="tile-note">En cola</span>
+            </span>
+          }
+          @case ('uploading') {
+            <span class="tile-veil" animate.enter="veil-in" animate.leave="veil-out">
+              <span class="ring" [class.ring--wait]="tile.progress === 0">
+                <progress class="sr-only" [max]="percent" [value]="percentOf(tile)" [attr.aria-label]="'Subiendo ' + tile.name">
+                  {{ percentOf(tile) }}%
+                </progress>
+                <svg viewBox="0 0 36 36" aria-hidden="true">
+                  <circle class="ring-track" cx="18" cy="18" r="15.5" />
+                  <circle
+                    class="ring-bar"
+                    cx="18"
+                    cy="18"
+                    r="15.5"
+                    pathLength="100"
+                    [attr.stroke-dashoffset]="percent - percentOf(tile)"
+                  />
+                </svg>
+                <span class="ring-pct" aria-hidden="true">{{ percentOf(tile) }}</span>
+              </span>
+            </span>
+          }
+          @case ('error') {
+            <span class="tile-veil tile-veil--err" animate.enter="veil-in" animate.leave="veil-out">
+              <button type="button" class="tile-retry" (click)="retry(tile.id)">
+                <app-ui-icon name="retry" [size]="16" [strokeWidth]="2" />
+                Reintentar
+              </button>
+              <span class="tile-note">No se subió</span>
+            </span>
+          }
+          @case ('done') {
+            @if (tile.fresh) {
+              <span class="tile-check" aria-hidden="true" (animationend)="settle(tile.id)">
+                <app-ui-icon name="check" [size]="18" [strokeWidth]="2.4" />
+              </span>
+            }
+          }
+        }
+
+        <button
+          type="button"
+          class="tile-x"
+          [attr.aria-label]="discardLabel(tile)"
+          (click)="discard(tile.id)"
+        >
+          <app-ui-icon name="close" [size]="12" [strokeWidth]="2.4" />
+        </button>
+      </li>
+    }
+
+    @if (room() > 0) {
+      <li class="add-slot">
+        <button type="button" class="add" (click)="openPicker()">
+          <span class="add-icon"><app-ui-icon name="imagePlus" [size]="22" /></span>
+          <span class="add-t">Agregar fotos</span>
+        </button>
+      </li>
+    }
+  </ul>
+
+  <p class="status">
+    @if (failedCount()) {
+      <span class="status-err">
+        <b>{{ failedCount() }}</b> {{ failedCount() === 1 ? 'foto no se subió' : 'fotos no se subieron' }}.
+        {{ failedCount() === 1 ? 'Reinténtala o descártala' : 'Reinténtalas o descártalas' }} para poder guardar.
+      </span>
+    } @else if (uploadingCount()) {
+      <span>Subiendo <b>{{ uploadingCount() }}</b> {{ uploadingCount() === 1 ? 'foto' : 'fotos' }}</span>
+    } @else {
+      <span><b>{{ storedCount() }}</b> de {{ max() }} fotos</span>
+      @if (storedCount() > 1) {
+        <span class="status-hint">Arrastra para cambiar el orden</span>
+      }
+    }
+  </p>
+  <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
+</div>
+
+<app-ui-dialog [open]="pickerOpen()" (openChange)="$event || closePicker()" heading="Subir fotos">
+  <div class="picker">
+    <button
+      type="button"
+      class="zone"
+      appFileDrop
+      [class.zone--dropped]="justDropped()"
+      (filesDropped)="onZoneDrop($event)"
+      (animationend)="justDropped.set(false)"
+      (click)="fileInput.click()"
+    >
+      <span class="zone-icon" aria-hidden="true">
+        <app-ui-icon name="image" [size]="22" />
+        <span class="zone-badge"><app-ui-icon name="arrowUp" [size]="11" [strokeWidth]="2.6" /></span>
+      </span>
+      <span class="zone-t">Arrastra tus fotos aquí</span>
+      <span class="zone-h">o haz clic para elegirlas</span>
+      <span class="zone-h">JPG, PNG o WebP, hasta {{ maxSize }} cada una</span>
+    </button>
+    <label class="sr-only" [for]="inputId">Elegir fotos</label>
     <input
       #fileInput
       type="file"
+      [id]="inputId"
       multiple
-      accept="image/jpeg,image/png,image/webp,image/gif"
-      class="file-input"
-      [attr.aria-label]="label()"
-      (change)="onFilesSelected($event)"
+      hidden
+      [accept]="accept"
+      (change)="onFilesPicked($event)"
     />
-  </app-button>
 
-  @if (keptItems().length || newEntries().length) {
-  <div class="gallery-grid">
-    @for (item of keptItems(); track item.key) {
-    <div class="gallery-thumb">
-      <img [src]="item.url" loading="lazy" alt="Foto" />
-      <button type="button" class="thumb-remove" (click)="removeExisting($index)" aria-label="Quitar foto">
-        <ng-icon name="bootstrapTrash" size="14px"></ng-icon>
-      </button>
-    </div>
-    } @for (entry of newEntries(); track entry.previewUrl) {
-    <div class="gallery-thumb">
-      <img [src]="entry.previewUrl" loading="lazy" alt="Foto nueva" />
-      <button type="button" class="thumb-remove" (click)="removeNew($index)" aria-label="Quitar foto">
-        <ng-icon name="bootstrapTrash" size="14px"></ng-icon>
-      </button>
-    </div>
+    @if (stagedView().length) {
+      <ul class="staged" aria-label="Fotos elegidas">
+        @for (s of stagedView(); track s.id) {
+          <li class="row" [class.row--bad]="s.problem" animate.enter="row-in" animate.leave="row-out">
+            <span class="row-thumb">
+              @if (s.previewUrl) {
+                <img [src]="s.previewUrl" alt="" />
+              } @else {
+                <app-ui-icon name="image" [size]="16" />
+              }
+            </span>
+            <span class="row-text">
+              <span class="row-name">{{ s.file.name }}</span>
+              <span class="row-meta">{{ s.problem ? problemText(s.problem, s.file) : formatBytes(s.file.size) }}</span>
+            </span>
+            <app-ui-icon-button size="sm" [label]="'Quitar ' + s.file.name" (click)="unstage(s.id)">
+              <app-ui-icon name="close" [size]="14" [strokeWidth]="2" />
+            </app-ui-icon-button>
+          </li>
+        }
+      </ul>
     }
   </div>
-  }
-</div>
+
+  <app-ui-button dialogActions variant="secondary" (click)="closePicker()">Cancelar</app-ui-button>
+  <app-ui-button dialogActions [disabled]="!acceptedCount()" (click)="uploadStaged()">
+    {{ uploadLabel(acceptedCount()) }}
+  </app-ui-button>
+</app-ui-dialog>

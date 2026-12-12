@@ -3,7 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { provideIcons } from '@ng-icons/core';
 import { bootstrapStars } from '@ng-icons/bootstrap-icons';
-import { of, switchMap, map, forkJoin } from 'rxjs';
+import { of, switchMap, map } from 'rxjs';
 
 import { CreateExperienceDto, Experience, UpdateExperienceDto } from '@/domain/tenant/experience/experience.model';
 import { CreateExperienceUseCase } from '@/domain/tenant/experience/use-cases/create-experience.use-case';
@@ -126,24 +126,19 @@ export class TenantExperienceFormPageComponent implements OnInit {
   onSubmitExperience(payload: ExperienceFormSubmitPayload): void {
     this.startSaving();
 
-    // Upload media first, keeping the returned keys (not URLs). The cover is
-    // re-uploaded only when the user picked a new file; otherwise its existing key is reused.
+    // The gallery uploads as photos are added; only the cover is uploaded here, and only
+    // when the user picked a new file; otherwise its existing key is reused.
     const coverKey$ = payload.coverImageFile
       ? this.uploadExperienceMedia(payload.coverImageFile)
       : of<string | undefined>(payload.existingCoverKey ?? undefined);
 
-    const newMediaKeys$ = payload.newMediaFiles.length
-      ? forkJoin(payload.newMediaFiles.map((file) => this.uploadExperienceMedia(file)))
-      : of<string[]>([]);
-
-    forkJoin({ coverKey: coverKey$, newMediaKeys: newMediaKeys$ })
+    coverKey$
       .pipe(
-        switchMap(({ coverKey, newMediaKeys }) => {
-          // Cover is mediaKeys[0]; then the kept gallery keys, then the freshly uploaded ones.
+        switchMap((coverKey) => {
+          // Cover is mediaKeys[0]; then the gallery in its order.
           const mediaKeys = [
             ...(coverKey ? [coverKey] : []),
             ...payload.keptMediaItems.map((item) => item.key),
-            ...newMediaKeys,
           ];
           const editingId = this.editingExperienceId();
 

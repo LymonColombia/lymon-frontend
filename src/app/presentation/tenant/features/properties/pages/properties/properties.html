@@ -59,11 +59,16 @@
     [heading]="editingProperty() ? 'Editar propiedad' : 'Nueva propiedad'"
   >
     <form [formGroup]="form" (ngSubmit)="onSubmit()">
-      <app-property-form [form]="form" [creating]="!editingProperty()" />
+      <app-property-form
+        [form]="form"
+        [creating]="!editingProperty()"
+        [galleryItems]="galleryItems()"
+        (galleryChange)="gallery.set($event)"
+      />
     </form>
     <app-ui-button drawerActions variant="secondary" (click)="cancelForm()">Cancelar</app-ui-button>
-    <app-ui-button drawerActions class="push" [disabled]="isSaving()" (click)="onSubmit()">
-      {{ isSaving() ? 'Guardando…' : editingProperty() ? 'Guardar cambios' : 'Crear propiedad' }}
+    <app-ui-button drawerActions class="push" [disabled]="isSaving() || gallery().busy" (click)="onSubmit()">
+      {{ isSaving() ? 'Guardando…' : gallery().busy ? 'Fotos pendientes' : editingProperty() ? 'Guardar cambios' : 'Crear propiedad' }}
     </app-ui-button>
   </app-ui-drawer>
 
