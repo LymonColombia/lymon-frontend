@@ -3,6 +3,8 @@ import { of, throwError } from 'rxjs';
 import { NotificationPollingService } from './notification-polling.service';
 import { GetReservationsUseCase } from '@/domain/shared/reservation/use-cases/get-reservations.use-case';
 import { GetIncidentReportsUseCase } from '@/domain/tenant/incident-report/use-cases/get-incident-reports.use-case';
+import { GetTenantGuestsUseCase } from '@/domain/tenant/tenant-guest/use-cases/get-tenant-guests.use-case';
+import { GetUnitUseCase } from '@/domain/shared/property/use-cases/get-unit.use-case';
 import { UserSessionService } from './user-session.service';
 import { Reservation } from '@/domain/shared/reservation/reservation.model';
 import { IncidentReport } from '@/domain/tenant/incident-report/incident-report.model';
@@ -10,6 +12,8 @@ import type { PaginatedReservations } from '@/domain/shared/reservation/reservat
 
 const mockGetReservationsUseCase = { execute: vi.fn() };
 const mockGetIncidentReportsUseCase = { execute: vi.fn() };
+const mockGetTenantGuestsUseCase = { execute: vi.fn() };
+const mockGetUnitUseCase = { execute: vi.fn() };
 const mockUserSessionService = { tenantId: 'tenant-1' as string | null };
 
 const BASE_RESERVATION: Reservation = {
@@ -39,6 +43,8 @@ function setup(): NotificationPollingService {
     providers: [
       { provide: GetReservationsUseCase, useValue: mockGetReservationsUseCase },
       { provide: GetIncidentReportsUseCase, useValue: mockGetIncidentReportsUseCase },
+      { provide: GetTenantGuestsUseCase, useValue: mockGetTenantGuestsUseCase },
+      { provide: GetUnitUseCase, useValue: mockGetUnitUseCase },
       { provide: UserSessionService, useValue: mockUserSessionService },
     ],
   });
@@ -53,6 +59,8 @@ describe('NotificationPollingService', () => {
     mockUserSessionService.tenantId = 'tenant-1';
     mockGetReservationsUseCase.execute.mockReturnValue(of(paginated([])));
     mockGetIncidentReportsUseCase.execute.mockReturnValue(of([]));
+    mockGetTenantGuestsUseCase.execute.mockReturnValue(of([]));
+    mockGetUnitUseCase.execute.mockReturnValue(of({ id: 'unit-1', name: '' }));
   });
 
   afterEach(() => {
@@ -72,21 +80,52 @@ describe('NotificationPollingService', () => {
 
       const notifications = service.notifications();
       expect(notifications).toHaveLength(1);
-      expect(notifications[0].message).toBe('Nueva reserva de Ana Perez — Habitación Suite 5, 1 de jul de 2026');
+      expect(notifications[0].message).toBe('Nueva reserva de Ana Perez — Suite 5, 1 de jul de 2026');
       expect(notifications[0].message).not.toContain('30 de jun');
     });
 
-    it('should fall back to guestId and unitId when guestName and room are blank', () => {
+    it('should look up the guest and room names when the reservation only has ids', () => {
       mockGetReservationsUseCase.execute.mockReturnValue(
         of(paginated([{ ...BASE_RESERVATION, guestName: '   ', room: '' }])),
       );
+      mockGetTenantGuestsUseCase.execute.mockReturnValue(of([{ id: 'guest-1', fullName: 'Ana Prueba' }]));
+      mockGetUnitUseCase.execute.mockReturnValue(of({ id: 'unit-1', name: 'Habitación doble 201' }));
+
+      const service = setup();
+      service.startPolling();
+
+      expect(mockGetUnitUseCase.execute).toHaveBeenCalledWith('unit-1');
+      expect(service.notifications()[0].message).toBe(
+        'Nueva reserva de Ana Prueba — Habitación doble 201, 1 de jul de 2026',
+      );
+    });
+
+    it('should never print ids when the names cannot be found', () => {
+      mockGetReservationsUseCase.execute.mockReturnValue(of(paginated([BASE_RESERVATION])));
+      mockGetTenantGuestsUseCase.execute.mockReturnValue(throwError(() => new Error('down')));
+      mockGetUnitUseCase.execute.mockReturnValue(throwError(() => new Error('down')));
 
       const service = setup();
       service.startPolling();
 
       const message = service.notifications()[0].message;
-      expect(message).toContain('guest-1');
-      expect(message).toContain('unit-1');
+      expect(message).toBe('Nueva reserva, 1 de jul de 2026');
+      expect(message).not.toContain('guest-1');
+      expect(message).not.toContain('unit-1');
+    });
+
+    it('should not look names up again when nothing new arrived', () => {
+      vi.useFakeTimers();
+      mockGetReservationsUseCase.execute.mockReturnValue(of(paginated([BASE_RESERVATION])));
+
+      const service = setup();
+      service.startPolling();
+      vi.advanceTimersByTime(15_000);
+      service.stopPolling();
+
+      expect(mockGetReservationsUseCase.execute).toHaveBeenCalledTimes(2);
+      expect(mockGetTenantGuestsUseCase.execute).toHaveBeenCalledTimes(1);
+      expect(mockGetUnitUseCase.execute).toHaveBeenCalledTimes(1);
     });
 
     it('should use "Fecha por definir" when checkIn is missing', () => {
