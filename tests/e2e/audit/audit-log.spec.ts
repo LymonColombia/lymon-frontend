@@ -30,10 +30,9 @@ test.describe('Feature: Audit Log', () => {
     await manager.openAuditLogPage();
 
     // Then
-    await expect(page.getByRole('heading')).toContainText('Registros de Auditoría');
-    await expect(page.locator('div').filter({ hasText: 'Todos los' }).nth(3)).toBeVisible();
-    await expect(page.locator('tbody tr').first().locator('td.cell-date')).toContainText(
-      /\d{1,2} de [a-záéíóú]+ de \d{4}, \d{1,2}:\d{2} [ap]\.\s*m\./i,
-    );
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Registros de Auditoría');
+    await expect(page.getByRole('searchbox', { name: 'Buscar en el registro' })).toBeVisible();
+    // the log is grouped by day; each entry opens with the time it happened
+    await expect(page.locator('.ev time').first()).toContainText(/\d{1,2}:\d{2}\s*[ap]\.\s*m\./i);
   });
 });
