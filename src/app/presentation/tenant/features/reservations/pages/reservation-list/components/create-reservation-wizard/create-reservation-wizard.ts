@@ -104,7 +104,8 @@ export class CreateReservationWizardComponent implements OnInit {
 
   protected readonly paxLine = computed(() => {
     const max = this.unit()?.maxGuests;
-    return `${plural(this.pax(), 'persona', 'personas')} en total${max ? ` · máx. ${max}` : ''}`;
+    const total = `${plural(this.pax(), 'persona', 'personas')} en total`;
+    return max ? `${total} · máx. ${max}` : total;
   });
 
   /** Errors only show for a step the person already tried to leave. */
@@ -127,7 +128,9 @@ export class CreateReservationWizardComponent implements OnInit {
       },
       {
         k: 'Personas',
-        v: `${plural(this.pax(), 'persona', 'personas')}${minors ? ` · ${plural(minors, 'menor', 'menores')}` : ''}`,
+        v: [plural(this.pax(), 'persona', 'personas'), minors ? plural(minors, 'menor', 'menores') : '']
+          .filter(Boolean)
+          .join(' · '),
       },
     ];
     if (f.companions.length)

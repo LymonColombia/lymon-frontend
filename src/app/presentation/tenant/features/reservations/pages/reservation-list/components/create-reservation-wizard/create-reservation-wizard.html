@@ -38,24 +38,24 @@
         }
 
         @if (found()) {
-          <div class="gfound" role="status">
+          <output class="gfound">
             <span class="face" aria-hidden="true">{{ guestInitials() }}</span>
-            <div class="grow">
+            <span class="grow">
               <b>{{ form().guest || 'Sin nombre' }}</b>
               <span>{{ guestDoc() }}</span>
               @if (form().email) {
                 <span>{{ form().email }}</span>
               }
-            </div>
+            </span>
             <span class="st ok">Registrado</span>
-          </div>
+          </output>
         }
 
         @if (isNew()) {
-          <div class="gnew" role="status">
+          <output class="gnew">
             <b>Huésped nuevo</b>
             <span>No hay nadie con este documento. Regístralo con estos datos.</span>
-          </div>
+          </output>
           <app-ui-text-field
             (keydown.enter)="onEnter($event)"
             label="Nombre completo"

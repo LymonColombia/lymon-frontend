@@ -57,14 +57,25 @@ export const EMPTY_FORM: ReservationForm = {
 export type ReservationErrors = Partial<Record<'doc' | 'guest' | 'email' | 'date' | 'unit' | 'pax', string>> &
   Record<`comp_${number}`, string>;
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** One `@`, something before it, and a dot inside the domain; no spaces. */
+export function isEmail(value: string): boolean {
+  const [user, domain, extra] = value.split('@');
+  if (extra !== undefined || !user || !domain || /\s/.test(value)) return false;
+  const dot = domain.lastIndexOf('.');
+  return dot > 0 && dot < domain.length - 1;
+}
 
 /** Document number without dots, spaces or dashes, as people type it. */
 export const docKey = (doc: string) => doc.replace(/[\s.-]/g, '');
 
 /** `1020448315` → `1.020.448.315`; passports stay as typed. */
-export const fmtDoc = (type: DocType, doc: string) =>
-  type === 'PA' ? doc.trim() : docKey(doc).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+export function fmtDoc(type: DocType, doc: string): string {
+  if (type === 'PA') return doc.trim();
+  const key = docKey(doc);
+  const groups: string[] = [];
+  for (let end = key.length; end > 0; end -= 3) groups.unshift(key.slice(Math.max(0, end - 3), end));
+  return groups.join('.');
+}
 
 /** Whole nights between two `YYYY-MM-DD` dates (0 when either is missing). */
 export function nightsBetween(checkIn: string, checkOut: string): number {
@@ -96,27 +107,48 @@ export const money = (n: number) =>
 
 /** Errors of one step; `today` and `maxGuests` come from the caller so this stays pure. */
 export function validateStep(step: number, f: ReservationForm, today: string, maxGuests: number | null): ReservationErrors {
+  if (step === 0) return validateGuest(f);
+  if (step === 1) return validateStay(f, today, maxGuests);
+  return {};
+}
+
+function docError(doc: string): string | undefined {
+  const key = docKey(doc);
+  if (key.length < 5) return doc.trim() ? 'Revisa el número: está incompleto.' : 'Escribe el número de documento.';
+  if (!/^[A-Za-z0-9]{5,15}$/.test(key)) return 'Usa solo letras y números, hasta 15.';
+  return undefined;
+}
+
+function validateGuest(f: ReservationForm): ReservationErrors {
   const e: ReservationErrors = {};
-  if (step === 0) {
-    const key = docKey(f.doc);
-    if (key.length < 5) e.doc = f.doc.trim() ? 'Revisa el número: está incompleto.' : 'Escribe el número de documento.';
-    else if (!/^[A-Za-z0-9]{5,15}$/.test(key)) e.doc = 'Usa solo letras y números, hasta 15.';
-    else if (f.looked && !f.guestId) {
-      if (f.guest.trim().split(/\s+/).length < 2) e.guest = 'Escribe nombre y apellido.';
-      if (!f.email.trim()) e.email = 'Escribe el correo: ahí le llega la confirmación.';
-      else if (!EMAIL.test(f.email.trim())) e.email = 'Revisa el correo.';
-    }
+  const doc = docError(f.doc);
+  if (doc) e.doc = doc;
+  if (doc || !f.looked || f.guestId) return e;
+
+  if (f.guest.trim().split(/\s+/).length < 2) e.guest = 'Escribe nombre y apellido.';
+  const email = f.email.trim();
+  if (!email) e.email = 'Escribe el correo: ahí le llega la confirmación.';
+  else if (!isEmail(email)) e.email = 'Revisa el correo.';
+  return e;
+}
+
+function dateError(f: ReservationForm, today: string): string | undefined {
+  if (!f.checkIn) return 'Elige la fecha de check-in.';
+  if (f.checkIn < today) return 'El check-in no puede ser antes de hoy.';
+  if (nightsBetween(f.checkIn, f.checkOut) < 1) return 'El check-out debe ser al menos un día después del check-in.';
+  return undefined;
+}
+
+function validateStay(f: ReservationForm, today: string, maxGuests: number | null): ReservationErrors {
+  const e: ReservationErrors = {};
+  const date = dateError(f, today);
+  if (date) e.date = date;
+  if (!f.unitId) e.unit = 'Elige una habitación.';
+  if (maxGuests && 1 + f.companions.length > maxGuests) {
+    const cap = plural(maxGuests, 'persona', 'personas');
+    e.pax = `Esta habitación recibe hasta ${cap}. Quita acompañantes o elige otra.`;
   }
-  if (step === 1) {
-    if (!f.checkIn) e.date = 'Elige la fecha de check-in.';
-    else if (f.checkIn < today) e.date = 'El check-in no puede ser antes de hoy.';
-    else if (nightsBetween(f.checkIn, f.checkOut) < 1) e.date = 'El check-out debe ser al menos un día después del check-in.';
-    if (!f.unitId) e.unit = 'Elige una habitación.';
-    const pax = 1 + f.companions.length;
-    if (maxGuests && pax > maxGuests)
-      e.pax = `Esta habitación recibe hasta ${plural(maxGuests, 'persona', 'personas')}. Quita acompañantes o elige otra.`;
-    for (const c of f.companions) if (!c.name.trim()) e[`comp_${c.id}`] = 'Escribe el nombre del acompañante.';
-  }
+  for (const c of f.companions) if (!c.name.trim()) e[`comp_${c.id}`] = 'Escribe el nombre del acompañante.';
   return e;
 }
 
