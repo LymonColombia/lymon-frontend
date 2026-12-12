@@ -13,8 +13,8 @@ interface Row {
 
 /** Protected members reached through a cast: the template is overridden away. */
 interface Internals {
-  rows: { (): Row[] };
-  tried: { (): boolean };
+  rows: () => Row[];
+  tried: () => boolean;
   set(i: number, patch: Partial<Row>): void;
   submit(): void;
 }
