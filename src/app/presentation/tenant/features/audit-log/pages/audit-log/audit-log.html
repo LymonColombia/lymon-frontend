@@ -1,187 +1,292 @@
 <app-tenant-page-layout
   title="Registros de Auditoría"
   subtitle="Historial de acciones realizadas en tu organización."
-  iconName="bootstrapInfoCircle"
 >
-
-    <!-- Forbidden -->
+  <div class="log">
     @if (forbiddenError()) {
-      <div class="alert alert-forbidden">
-        <ng-icon name="bootstrapInfoCircle" class="icon-forbidden" size="20px"></ng-icon>
-        No tienes permiso para ver los registros de auditoría. Se requiere el permiso
-        <strong>AUDIT_VIEW</strong>.
+      <div class="soon cardin" role="alert">
+        <b class="soon-t">No tienes permiso para ver los registros de auditoría</b>
+        <span
+          >Se requiere el permiso <strong>AUDIT_VIEW</strong>. Pídeselo a quien administra la
+          cuenta.</span
+        >
       </div>
-    }
-
-    <!-- Error -->
-    @if (errorMessage()) {
-      <div class="alert alert-error">{{ errorMessage() }}</div>
-    }
-
-    @if (!forbiddenError()) {
-      <!-- Filter bar -->
-      <div class="filter-bar" [formGroup]="filters">
-        <div class="filter-fields">
-          <select formControlName="entityType" class="filter-select">
-            <option value="">Todos los tipos</option>
-            @for (type of ENTITY_TYPES; track type) {
-              <option [value]="type">{{ type }}</option>
-            }
-          </select>
-
-          <select formControlName="action" class="filter-select">
-            <option value="">Todas las acciones</option>
-            @for (action of AUDIT_ACTIONS; track action) {
-              <option [value]="action">{{ formatAction(action) }}</option>
-            }
-          </select>
-
-          <input
-            type="datetime-local"
-            formControlName="dateFrom"
-            class="filter-input"
-            title="Desde"
-            placeholder="Desde"
-          />
-
-          <input
-            type="datetime-local"
-            formControlName="dateTo"
-            class="filter-input"
-            title="Hasta"
-            placeholder="Hasta"
-          />
-
-          <input
-            type="text"
-            formControlName="userId"
-            class="filter-input"
-            placeholder="ID de usuario"
-          />
-        </div>
-
-        <div class="filter-actions">
-          <button class="btn-search" (click)="applyFilters()">
-            <ng-icon name="bootstrapSearch" size="14px"></ng-icon>
-            Buscar
-          </button>
-          @if (hasFilters()) {
-            <button class="btn-clear" (click)="clearFilters()">Limpiar filtros</button>
+    } @else {
+      <div class="tools cardin">
+        <div class="search" [class.has-value]="query()">
+          <label class="search-field">
+            <ng-icon name="bootstrapSearch" size="16px" aria-hidden="true"></ng-icon>
+            <span class="sr">Buscar en el registro</span>
+            <input
+              #searchInput
+              type="search"
+              placeholder="Buscar por persona, propiedad, habitación o huésped"
+              [value]="query()"
+              (input)="onQuery(searchInput.value)"
+            />
+          </label>
+          @if (query()) {
+            <button type="button" class="search-clear" aria-label="Borrar búsqueda" (click)="clearQuery(searchInput)">
+              <ng-icon name="bootstrapXLg" size="12px" aria-hidden="true"></ng-icon>
+            </button>
           }
         </div>
+
+        <fieldset class="chips">
+          <legend class="sr">Período</legend>
+          @for (p of periods; track p.key) {
+            <button
+              type="button"
+              class="chip"
+              [class.on]="period() === p.key"
+              [attr.aria-pressed]="period() === p.key"
+              (click)="setPeriod(p.key)"
+            >
+              {{ p.label }}
+            </button>
+          }
+        </fieldset>
       </div>
 
-      <!-- Loading -->
-      @if (isLoading()) {
-        <div class="loading-state">
-          <div class="spinner"></div>
-          <p>Cargando registros…</p>
+      @if (period() === 'fechas') {
+        <div class="range cardin">
+          <label class="date">
+            <span class="k-label">Desde</span>
+            <input
+              #fromInput
+              type="date"
+              name="dateFrom"
+              [value]="dateFrom()"
+              [max]="dateTo() || null"
+              (change)="setDateFrom(fromInput.value)"
+            />
+          </label>
+          <label class="date">
+            <span class="k-label">Hasta</span>
+            <input
+              #toInput
+              type="date"
+              name="dateTo"
+              [value]="dateTo()"
+              [min]="dateFrom() || null"
+              (change)="setDateTo(toInput.value)"
+            />
+          </label>
         </div>
-      } @else {
-        <!-- Count -->
-        @if (total() > 0) {
-          <p class="results-count">
-            Mostrando <strong>{{ showingFrom() }}–{{ showingTo() }}</strong> de
-            <strong>{{ total() }}</strong> registros
-          </p>
-        }
-
-        <!-- Table -->
-        @if (items().length === 0) {
-          <div class="empty-state">
-            <ng-icon
-              name="bootstrapFileEarmarkText"
-              size="48px"
-              class="icon-empty"
-              style="color: #ccc"
-            ></ng-icon>
-            <p>No se encontraron registros con los filtros aplicados.</p>
-          </div>
-        } @else {
-          <div class="table-wrapper">
-            <table class="audit-table">
-              <thead>
-                <tr>
-                  <th>Fecha y hora</th>
-                  <th>Usuario</th>
-                  <th>Acción</th>
-                  <th>Entidad</th>
-                  <th>ID Entidad</th>
-                  <th>Detalles</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (entry of items(); track entry.id) {
-                  <tr>
-                    <td class="cell-date">{{ formatDate(entry.createdAt) }}</td>
-                    <td class="cell-email">
-                      <button
-                        class="email-link"
-                        (click)="filters.patchValue({ userId: entry.userId }); applyFilters()"
-                        title="Filtrar por este usuario"
-                      >
-                        {{ entry.userEmail }}
-                      </button>
-                    </td>
-                    <td>
-                      <span [class]="actionBadgeClass(entry.action)">
-                        {{ formatAction(entry.action) }}
-                      </span>
-                    </td>
-                    <td>
-                      <span class="entity-chip">{{ entry.entityType }}</span>
-                    </td>
-                    <td class="cell-id">{{ entry.entityId ?? '—' }}</td>
-                    <td class="cell-meta">{{ formatMetadata(entry.metadata) }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Pagination -->
-          @if (totalPages() > 1) {
-            <div class="pagination">
-              <button
-                class="page-btn"
-                [disabled]="currentPage() === 1"
-                (click)="goToPage(currentPage() - 1)"
-              >
-                ‹
-              </button>
-
-              @if (pageNumbers()[0] > 1) {
-                <button class="page-btn" (click)="goToPage(1)">1</button>
-                @if (pageNumbers()[0] > 2) {
-                  <span class="page-ellipsis">…</span>
-                }
-              }
-
-              @for (p of pageNumbers(); track p) {
-                <button class="page-btn" [class.active]="p === currentPage()" (click)="goToPage(p)">
-                  {{ p }}
-                </button>
-              }
-
-              @if (pageNumbers()[pageNumbers().length - 1] < totalPages()) {
-                @if (pageNumbers()[pageNumbers().length - 1] < totalPages() - 1) {
-                  <span class="page-ellipsis">…</span>
-                }
-                <button class="page-btn" (click)="goToPage(totalPages())">
-                  {{ totalPages() }}
-                </button>
-              }
-
-              <button
-                class="page-btn"
-                [disabled]="currentPage() === totalPages()"
-                (click)="goToPage(currentPage() + 1)"
-              >
-                ›
-              </button>
-            </div>
-          }
-        }
       }
+
+      <div class="filters cardin d1">
+        <fieldset class="chips">
+          <legend class="sr">Área</legend>
+          <button
+            type="button"
+            class="chip"
+            [class.on]="area() === null"
+            [attr.aria-pressed]="area() === null"
+            (click)="setArea(null)"
+          >
+            Todo
+          </button>
+          @for (a of areas; track a.key) {
+            <button
+              type="button"
+              class="chip"
+              [class.on]="area() === a.key"
+              [attr.aria-pressed]="area() === a.key"
+              (click)="setArea(a.key)"
+            >
+              <ng-icon [name]="a.icon" size="13px" aria-hidden="true"></ng-icon>
+              {{ a.label }}
+            </button>
+          }
+        </fieldset>
+
+        @if (person(); as p) {
+          <button type="button" class="person" (click)="clearPerson()">
+            <span>Solo {{ p.name ?? 'una persona' }}</span>
+            <ng-icon name="bootstrapXLg" size="12px" aria-hidden="true"></ng-icon>
+            <span class="sr">, quitar filtro</span>
+          </button>
+        }
+      </div>
+
+      @if (errorMessage()) {
+        <div class="banner cardin" role="alert">
+          <span>{{ errorMessage() }}</span>
+          <app-ui-button variant="secondary" size="sm" (click)="retry()">Reintentar</app-ui-button>
+        </div>
+      }
+
+      <section
+        class="tl cardin d2"
+        [class.refreshing]="refreshing()"
+        [attr.aria-busy]="isLoading() || refreshing()"
+        aria-label="Actividad"
+      >
+        @if (isLoading()) {
+          <output class="sr">Cargando registros</output>
+          <div aria-hidden="true">
+            @for (day of skeletonDays; track day.i) {
+              <div class="day">
+                <span class="skel line w-120"></span>
+                <div class="evs">
+                  @for (r of day.rows; track r) {
+                    <div class="sk-ev">
+                      <span class="skel node"></span>
+                      <span class="sk-bubble">
+                        <span class="skel line" [class.w-240]="r % 2 === 0" [class.w-200]="r % 2 === 1"></span>
+                        <span class="skel line sm w-60"></span>
+                      </span>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        } @else if (days().length) {
+          @for (day of days(); track day.key) {
+            <section class="day">
+              <h2 class="day-h">{{ day.label }}</h2>
+              <ol class="evs">
+                @for (v of day.items; track v.id) {
+                  <li class="ev" [class.open]="isOpen(v.id)">
+                    <span class="node" aria-hidden="true">
+                      <ng-icon [name]="v.areaIcon" size="14px"></ng-icon>
+                    </span>
+
+                    <div class="bubble">
+                      <button
+                        type="button"
+                        class="ev-row"
+                        [attr.aria-expanded]="isOpen(v.id)"
+                        [attr.aria-controls]="'ev-' + v.id"
+                        (click)="toggle(v.id)"
+                      >
+                        <span class="ev-line">
+                          <b class="who">{{ v.sentence.actor }}</b>&ngsp;
+                          <span
+                            class="tag"
+                            [class.danger]="v.sentence.tone === 'danger'"
+                            [class.done]="v.sentence.tone === 'done'"
+                          >
+                            @if (v.sentence.tone === 'danger') {
+                              <ng-icon name="bootstrapXCircle" size="12px" aria-hidden="true"></ng-icon>
+                            } @else if (v.sentence.tone === 'done') {
+                              <ng-icon name="bootstrapCheckCircle" size="12px" aria-hidden="true"></ng-icon>
+                            }
+                            {{ v.sentence.verb }}
+                          </span>
+                          @if (v.sentence.link) {
+                            &ngsp;<span class="link">{{ v.sentence.link }}</span>
+                          }
+                          @if (v.sentence.name) {
+                            &ngsp;<b class="obj">{{ v.sentence.name }}</b>
+                          }
+                        </span>
+                        <span class="ev-meta">
+                          <time class="num" [attr.datetime]="v.createdAt">{{ v.time }}</time>
+                          <span class="sr">, {{ v.area }}</span>
+                          <ng-icon
+                            class="ev-chev"
+                            name="bootstrapChevronDown"
+                            size="12px"
+                            aria-hidden="true"
+                          ></ng-icon>
+                        </span>
+                      </button>
+
+                      <div class="ev-detail" [id]="'ev-' + v.id">
+                        <div class="ev-detail-in">
+                          <div class="ev-body">
+                            <dl class="facts">
+                              @for (row of v.rows; track $index) {
+                                <div class="fact">
+                                  <dt>{{ row.label }}</dt>
+                                  @if (row.value !== undefined) {
+                                    <dd>{{ row.value }}</dd>
+                                  } @else {
+                                    <dd class="change">
+                                      <span class="was">{{ row.before }}</span>
+                                      <ng-icon
+                                        name="bootstrapArrowRight"
+                                        size="12px"
+                                        aria-hidden="true"
+                                      ></ng-icon>
+                                      <span class="sr">pasó a</span>
+                                      <span class="now">{{ row.after }}</span>
+                                    </dd>
+                                  }
+                                </div>
+                              }
+                              <div class="fact">
+                                <dt>Fecha</dt>
+                                <dd>{{ v.full }}</dd>
+                              </div>
+                              <div class="fact">
+                                <dt>Área</dt>
+                                <dd>{{ v.area }}</dd>
+                              </div>
+                              @if (v.entry.entityId) {
+                                <div class="fact">
+                                  <dt>Referencia</dt>
+                                  <dd class="ref">{{ v.entry.entityId }}</dd>
+                                </div>
+                              }
+                            </dl>
+                            @if (!isPersonFiltered(v)) {
+                              <app-ui-button
+                                variant="secondary"
+                                size="sm"
+                                (click)="filterByPerson(v)"
+                              >
+                                <span class="wide">Ver solo la actividad de {{ v.sentence.actor }}</span
+                                ><span class="narrow">Ver solo su actividad</span>
+                              </app-ui-button>
+                            }
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                }
+              </ol>
+            </section>
+          }
+
+          <div class="foot">
+            <p class="count muted">
+              <b class="fig num">{{ items().length }}</b> de
+              <b class="fig num">{{ total() }}</b> acciones
+            </p>
+            @if (remaining() > 0) {
+              <app-ui-button
+                variant="secondary"
+                size="sm"
+                [disabled]="loadingMore()"
+                (click)="loadMore()"
+              >
+                {{ loadingMore() ? 'Cargando…' : 'Ver ' + nextCount() + ' más' }}
+              </app-ui-button>
+            }
+          </div>
+        } @else if (hasFilters()) {
+          <div class="empty">
+            <b class="soon-t">Nada coincide con estos filtros</b>
+            <span>Prueba con otra búsqueda, otra área u otro período.</span>
+            <app-ui-button variant="secondary" size="sm" (click)="clearFilters()"
+              >Limpiar filtros</app-ui-button
+            >
+          </div>
+        } @else if (!errorMessage()) {
+          <div class="empty">
+            <b class="soon-t">Todavía no hay actividad</b>
+            <span
+              >Aquí verás cada cambio en reservas, propiedades y equipo en cuanto alguien lo
+              haga.</span
+            >
+          </div>
+        }
+      </section>
     }
+  </div>
 </app-tenant-page-layout>
