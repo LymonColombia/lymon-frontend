@@ -57,20 +57,46 @@ describe('GuestProfileComponent', () => {
   });
 
   it('opens the tab named in the URL and ignores unknown ones', () => {
-    expect(create('g1', null, { tab: 'notes' }).component.tab()).toBe('notes');
+    expect(create('g1', null, { tab: 'stats' }).component.tab()).toBe('stats');
     TestBed.resetTestingModule();
     expect(create('g1', null, { tab: 'nope' }).component.tab()).toBe('summary');
   });
 
-  it('opens the notes tab with its composer focused from "Nueva nota", and writes it to the URL', () => {
+  it('reads the activity filter from the URL', () => {
+    const { component } = create('g1', null, { tab: 'activity', tipo: 'correos' });
+    expect(component.tab()).toBe('activity');
+    expect(component.activityFilter()).toBe('correos');
+  });
+
+  it('sends old notes and messages links to the activity timeline, filtered to their kind', () => {
+    const notes = create('g1', null, { tab: 'notes' }).component;
+    expect(notes.tab()).toBe('activity');
+    expect(notes.activityFilter()).toBe('notas');
+    TestBed.resetTestingModule();
+    expect(create('g1', null, { tab: 'messages' }).component.activityFilter()).toBe('correos');
+  });
+
+  it('opens the activity tab with the note composer from "Nueva nota", and writes it to the URL', () => {
     const { component } = create('g1');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    component.compose('notes');
-    expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { tab: 'notes' }, replaceUrl: true }));
-    expect(component.tab()).toBe('notes');
-    expect(component.focusTarget()).toBe('notes');
+    component.compose('note');
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { tab: 'activity', tipo: null }, replaceUrl: true }),
+    );
+    expect(component.tab()).toBe('activity');
+    expect(component.composer()).toBe('note');
     component.selectTab('stays');
-    expect(component.focusTarget()).toBeNull();
+    expect(component.composer()).toBeNull();
+  });
+
+  it('keeps the activity filter in the URL only while the activity tab is open', () => {
+    const { component } = create('g1');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    component.filterActivity('reservas');
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { tab: 'activity', tipo: 'reservas' } }));
+    component.selectTab('summary');
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { tab: null, tipo: null } }));
   });
 
   it('links WhatsApp to the phone digits, and hides it without a phone', () => {

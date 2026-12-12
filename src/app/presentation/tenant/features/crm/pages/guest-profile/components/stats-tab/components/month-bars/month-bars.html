@@ -1,0 +1,63 @@
+<!-- the drawing is for the eye; the table below says the same for assistive tech -->
+<div class="chart" aria-hidden="true">
+  <div class="axis">
+    @for (t of ticks(); track $index) {
+      <span class="tick" [style.--at]="t.pct">{{ t.text }}</span>
+    }
+  </div>
+
+  <div class="plot">
+    @for (t of ticks(); track $index) {
+      <span class="grid" [class.base]="t.pct === 0" [style.--at]="t.pct"></span>
+    }
+
+    <ol class="cols">
+      @for (c of columns(); track c.name) {
+        <li class="col">
+          @if (c.value > 0) {
+            <span class="bar" [style.--h]="c.pct">
+              @if (labelled()) {
+                <span class="cap">{{ c.cap }}</span>
+              }
+            </span>
+          }
+          <span class="tip">
+            <span>{{ c.name }}</span>
+            <b>{{ c.text }}</b>
+          </span>
+        </li>
+      }
+    </ol>
+
+    @if (reference()) {
+      <span class="ref" [style.--at]="referencePct()"></span>
+    }
+  </div>
+
+  <span></span>
+  <ol class="months">
+    @for (c of columns(); track c.name) {
+      <li>{{ c.label }}</li>
+    }
+  </ol>
+</div>
+
+<!-- the reference is named under the plot: drawn at the line's end, the tallest month covered it -->
+@if (reference(); as ref) {
+  <p class="ref-key"><span class="ref-dash" aria-hidden="true"></span>{{ ref.name }} <b>{{ ref.text }}</b></p>
+}
+
+<table class="sr-only">
+  <caption>{{ measure() }} por mes</caption>
+  <thead>
+    <tr><th scope="col">Mes</th><th scope="col">{{ measure() }}</th></tr>
+  </thead>
+  <tbody>
+    @for (c of columns(); track c.name) {
+      <tr><th scope="row">{{ c.name }}</th><td>{{ c.text }}</td></tr>
+    }
+    @if (reference(); as ref) {
+      <tr><th scope="row">{{ ref.name }}</th><td>{{ ref.text }}</td></tr>
+    }
+  </tbody>
+</table>

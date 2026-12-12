@@ -1,0 +1,31 @@
+<section class="card cardin d1" aria-labelledby="docs-title" aria-describedby="docs-soon">
+  <div class="card-h">
+    <div>
+      <h2 class="card-t" id="docs-title">Documentos del huésped</h2>
+      <p class="muted lead">Identificación, registros y archivos adjuntos.</p>
+    </div>
+    <app-button variant="primary" size="small" [disabled]="true">
+      <ng-icon name="bootstrapUpload" size="14px" aria-hidden="true"></ng-icon>
+      Subir documento
+    </app-button>
+  </div>
+
+  <ul class="docs">
+    @for (d of documents; track d.id) {
+      <li>
+        <ng-icon class="doc-ic" [name]="d.icon" size="18px" aria-hidden="true"></ng-icon>
+        <span class="doc-txt">
+          <b>{{ d.label }}</b>
+          <span class="muted">No registrado</span>
+        </span>
+        <span class="st off">Pendiente</span>
+      </li>
+    }
+  </ul>
+
+  <div class="drop" aria-disabled="true">
+    <ng-icon name="bootstrapFileEarmarkArrowUp" size="22px" aria-hidden="true"></ng-icon>
+    <b>Arrastra tus archivos aquí</b>
+    <span id="docs-soon">Pronto podrás subir aquí el documento de identidad y la tarjeta de registro.</span>
+  </div>
+</section>

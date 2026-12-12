@@ -1,0 +1,72 @@
+/* Hallmark · redesign: full · scope: app · shape: app screen · theme: brand · part of the guest profile, stamped in full in guest-profile.css */
+/* Hallmark · dismissed 26a · focus rings for .chip, .linkbtn, .iconbtn and the inputs live in crm-ui.css, which Angular adds through styleUrls */
+/* Hallmark · dismissed 34 · overflow-x: clip on html and body lives in src/styles.css; a component stylesheet cannot reach them */
+
+:host {
+  display: block;
+}
+
+.lead {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.docs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.docs li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.doc-ic {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.doc-txt {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.doc-txt b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* the drop zone is drawn but switched off until the API can keep files */
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 32px 24px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 18px;
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.drop[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.drop b {
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 15px;
+}

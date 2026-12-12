@@ -1,96 +1,56 @@
-<div class="stack">
-  <section class="card cardin d1">
-    <div class="card-h">
-      <h2 class="card-t">Nuevo correo</h2>
-      <span class="arr-meta">Para: {{ state.guest()?.email || 'sin correo registrado' }}</span>
+<section class="card composer" aria-labelledby="email-composer-title">
+  <div class="card-h">
+    <h2 class="card-t" id="email-composer-title">Nuevo correo</h2>
+    <span class="arr-meta">Para: {{ state.guest()?.email || 'sin correo registrado' }}</span>
+  </div>
+
+  <div class="fields">
+    <div>
+      <label for="msg-subject" class="fld-l">Asunto</label>
+      <input
+        #subjectInput
+        id="msg-subject"
+        class="field-input"
+        type="text"
+        placeholder="Asunto del correo"
+        [value]="subject()"
+        (input)="onSubject(subjectInput.value)"
+      />
     </div>
 
-    <div class="fields">
-      <div>
-        <label for="msg-subject" class="fld-l">Asunto</label>
-        <input
-          #subjectInput
-          id="msg-subject"
-          class="field-input"
-          type="text"
-          placeholder="Asunto del correo"
-          [value]="subject()"
-          (input)="onSubject(subjectInput.value)"
-        />
-      </div>
-
-      <fieldset class="chips">
-        <legend class="k-label">Plantilla</legend>
-        @for (t of templates; track t.id) {
-          <label class="chip sm" [class.on]="templateId() === t.id">
-            <input class="radio-hidden" type="radio" name="msg-template" [value]="t.id" [checked]="templateId() === t.id" (change)="templateId.set(t.id)" />
-            {{ t.label }}
-          </label>
-        }
-      </fieldset>
-
-      <div>
-        <label for="msg-body" class="sr-only">Mensaje</label>
-        <textarea
-          #bodyBox
-          id="msg-body"
-          class="ta tall"
-          rows="5"
-          placeholder="Escribe el mensaje"
-          [value]="body()"
-          (input)="onBody(bodyBox.value)"
-        ></textarea>
-      </div>
-    </div>
-
-    <div class="send-row">
-      @if (error()) {
-        <p class="feedback err" role="alert">{{ error() }}</p>
-      } @else if (sent()) {
-        <output class="feedback ok">Correo enviado.</output>
+    <fieldset class="chips">
+      <legend class="k-label">Plantilla</legend>
+      @for (t of templates; track t.id) {
+        <label class="chip sm" [class.on]="templateId() === t.id">
+          <input class="radio-hidden" type="radio" name="msg-template" [value]="t.id" [checked]="templateId() === t.id" (change)="templateId.set(t.id)" />
+          {{ t.label }}
+        </label>
       }
-      <app-button class="push" variant="primary" size="medium" [loading]="isSending()" [disabled]="!canSend()" (clicked)="send()">
+    </fieldset>
+
+    <div>
+      <label for="msg-body" class="sr-only">Mensaje</label>
+      <textarea
+        #bodyBox
+        id="msg-body"
+        class="ta tall"
+        rows="5"
+        placeholder="Escribe el mensaje"
+        [value]="body()"
+        (input)="onBody(bodyBox.value)"
+      ></textarea>
+    </div>
+  </div>
+
+  <div class="send-row">
+    @if (error()) {
+      <p class="feedback err" role="alert">{{ error() }}</p>
+    }
+    <div class="push acts">
+      <app-button variant="secondary" size="medium" [disabled]="isSending()" (clicked)="dismiss.emit()">Cancelar</app-button>
+      <app-button variant="primary" size="medium" [loading]="isSending()" [disabled]="!canSend()" (clicked)="send()">
         Enviar
       </app-button>
     </div>
-  </section>
-
-  <section class="card cardin d2">
-    <div class="card-h"><h2 class="card-t">Correos enviados</h2></div>
-    @if (state.isEmailsLoading() && state.emails().length === 0) {
-      <p class="sr-only">Cargando correos</p>
-      <div class="thread" aria-hidden="true">
-        @for (i of skeletonEmails; track i) {
-          <div class="msg sk-msg">
-            <span class="skel line w-full"></span>
-            <div class="msg-meta">
-              <span class="skel line sm w-120"></span>
-              <span class="skel line w-60"></span>
-            </div>
-          </div>
-        }
-      </div>
-    } @else if (state.emailsError()) {
-      <p class="feedback err">{{ state.emailsError() }}</p>
-    } @else if (state.emails().length === 0) {
-      <p class="feedback">Aún no hay correos con este huésped.</p>
-    } @else {
-      <div class="thread">
-        @for (email of shownEmails(); track email.id) {
-          <div class="msg">
-            <p>{{ email.subject }}</p>
-            <div class="msg-meta">
-              <span class="arr-meta">{{ emailDate(email) }}</span>
-              <span class="st {{ emailStatus(email).tone }}">{{ emailStatus(email).label }}</span>
-            </div>
-          </div>
-        }
-      </div>
-      @if (hiddenCount() > 0) {
-        <button type="button" class="linkbtn" (click)="isExpanded.set(!isExpanded())">
-          {{ isExpanded() ? 'Ver menos' : 'Ver ' + hiddenCount() + ' más' }}
-        </button>
-      }
-    }
-  </section>
-</div>
+  </div>
+</section>

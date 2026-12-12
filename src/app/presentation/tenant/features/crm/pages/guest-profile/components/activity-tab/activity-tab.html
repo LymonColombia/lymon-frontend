@@ -1,0 +1,190 @@
+<div class="stack">
+  @switch (composer()) {
+    @case ('note') {
+      <app-note-composer (saved)="onNoteSaved($event)" (dismiss)="composerChange.emit(null)" />
+    }
+    @case ('email') {
+      <app-email-composer (sent)="composerChange.emit(null)" (dismiss)="composerChange.emit(null)" />
+    }
+  }
+
+  <section class="card cardin d1" aria-labelledby="activity-title">
+    <div class="card-h">
+      <h2 class="card-t" id="activity-title">Actividad</h2>
+      <div class="acts">
+        <app-button variant="secondary" size="small" (clicked)="composerChange.emit('email')">
+          <ng-icon name="bootstrapEnvelope" size="14px" aria-hidden="true"></ng-icon>
+          Correo
+        </app-button>
+        <app-button variant="primary" size="small" (clicked)="composerChange.emit('note')">
+          <ng-icon name="bootstrapPlusLg" size="14px" aria-hidden="true"></ng-icon>
+          Nueva nota
+        </app-button>
+      </div>
+    </div>
+
+    <fieldset class="chips filters">
+      <legend class="sr-only">Mostrar</legend>
+      @for (c of chips(); track c.id) {
+        <label class="chip sm" [class.on]="filter() === c.id">
+          <input class="radio-hidden" type="radio" name="activity-filter" [value]="c.id" [checked]="filter() === c.id" (change)="setFilter(c.id)" />
+          {{ c.label }}
+          @if (!state.isActivityLoading()) {
+            <span class="chip-n">{{ c.count }}</span>
+          }
+        </label>
+      }
+    </fieldset>
+
+    @for (err of errors(); track err) {
+      <p class="feedback err">{{ err }}</p>
+    }
+
+    @if (state.isActivityLoading() && filtered().length === 0) {
+      <p class="sr-only">Cargando actividad</p>
+      <ol class="rail" aria-hidden="true">
+        @for (i of skeletonEvents; track i) {
+          <li class="ev">
+            <span class="skel sk-node"></span>
+            <div class="ev-main">
+              <span class="skel line w-160"></span>
+              <span class="skel line sm w-240"></span>
+            </div>
+          </li>
+        }
+      </ol>
+    } @else if (filtered().length === 0) {
+      <p class="feedback">{{ emptyText() }}</p>
+    } @else {
+      @for (day of days(); track day.key) {
+        <h3 class="day">{{ day.heading }}</h3>
+        <ol class="rail">
+          @for (e of day.events; track e.id) {
+            <li class="ev" [class.fresh]="e.note && e.note.id === freshId()">
+              <app-activity-node [icon]="e.icon" />
+              <div class="ev-main">
+                <div class="ev-top">
+                  <span class="ev-t">{{ e.title }}</span>
+                  @if (e.note?.status === 'pinned') {
+                    <span class="pinned">
+                      <ng-icon name="bootstrapPinAngleFill" size="12px" aria-hidden="true"></ng-icon>
+                      Fijada
+                    </span>
+                  }
+                  @if (when(e)) {
+                    <time class="ev-when">{{ when(e) }}</time>
+                  }
+                </div>
+
+                @if (e.note; as note) {
+                  <span class="ev-meta">{{ author(e) }}</span>
+                  <p class="ev-body">{{ note.note }}</p>
+                  <div class="note-acts">
+                    <button
+                      type="button"
+                      class="iconbtn sm"
+                      [class.on]="note.status === 'pinned'"
+                      [attr.aria-pressed]="note.status === 'pinned'"
+                      [attr.aria-label]="note.status === 'pinned' ? 'Desfijar nota' : 'Fijar nota'"
+                      [title]="note.status === 'pinned' ? 'Desfijar' : 'Fijar'"
+                      (click)="state.togglePin(note)"
+                    >
+                      <ng-icon [name]="note.status === 'pinned' ? 'bootstrapPinAngleFill' : 'bootstrapPinAngle'" size="14px" aria-hidden="true"></ng-icon>
+                    </button>
+                    <button type="button" class="iconbtn sm" aria-label="Editar nota" title="Editar" (click)="openEdit(note)">
+                      <ng-icon name="bootstrapPencil" size="14px" aria-hidden="true"></ng-icon>
+                    </button>
+                    <button type="button" class="iconbtn sm danger" aria-label="Eliminar nota" title="Eliminar" (click)="openDelete(note)">
+                      <ng-icon name="bootstrapTrash" size="14px" aria-hidden="true"></ng-icon>
+                    </button>
+                  </div>
+                } @else if (e.email; as email) {
+                  <span class="ev-meta">
+                    Correo
+                    <span class="st {{ emailStatus(email).tone }}">{{ emailStatus(email).label }}</span>
+                  </span>
+                } @else if (e.rating; as rating) {
+                  <span class="stars" [attr.aria-label]="rating.rate + ' de 5'">
+                    @for (on of stars(rating.rate); track $index) {
+                      <ng-icon [name]="on ? 'bootstrapStarFill' : 'bootstrapStar'" size="12px" [class.on]="on" aria-hidden="true"></ng-icon>
+                    }
+                  </span>
+                  @if (rating.message) {
+                    <p class="ev-body">{{ rating.message }}</p>
+                  }
+                } @else {
+                  <span class="ev-meta">
+                    {{ place(e) }}
+                    @if (bookingWord(e); as word) {
+                      <span class="st {{ word.tone }}">{{ word.label }}</span>
+                    }
+                  </span>
+                }
+              </div>
+            </li>
+          }
+        </ol>
+      }
+
+      @if (hiddenCount() > 0) {
+        <button type="button" class="linkbtn more" (click)="isExpanded.set(!isExpanded())">
+          {{ isExpanded() ? 'Ver menos' : 'Ver ' + hiddenCount() + ' más' }}
+        </button>
+      }
+      @if (state.hasMoreRatings() && filter() === 'resenas') {
+        <app-button class="more" variant="secondary" size="small" [loading]="state.isLoadingMoreRatings()" (clicked)="state.loadMoreRatings()">
+          Ver más reseñas
+        </app-button>
+      }
+    }
+  </section>
+</div>
+
+<!-- native <dialog>: the browser traps focus, makes the page behind inert and closes on Escape -->
+<app-ui-dialog heading="Editar nota" [open]="editing() !== null" (openChange)="$event || closeEdit()">
+  <div class="modal-body">
+    <fieldset class="chips">
+      <legend class="sr-only">Tipo de nota</legend>
+      @for (c of categories; track c.id) {
+        <label class="catpick {{ c.cls }}" [class.on]="editCategory() === c.id">
+          <input class="radio-hidden" type="radio" name="note-category-edit" [value]="c.id" [checked]="editCategory() === c.id" (change)="editCategory.set(c.id)" />
+          {{ c.label }}
+        </label>
+      }
+    </fieldset>
+    <label for="note-edit" class="sr-only">Texto de la nota</label>
+    <textarea
+      #editBox
+      id="note-edit"
+      class="ta tall"
+      rows="5"
+      [attr.maxlength]="maxLength"
+      [value]="editText()"
+      (input)="onEditText(editBox.value)"
+    ></textarea>
+    <div class="ta-meta">
+      @if (editError()) {
+        <p class="feedback err" role="alert">{{ editError() }}</p>
+      }
+      <span class="arr-meta count">{{ editText().length }}/{{ maxLength }}</span>
+    </div>
+  </div>
+  <div dialogActions class="modal-foot">
+    <app-button variant="secondary" size="medium" (clicked)="closeEdit()">Cancelar</app-button>
+    <app-button variant="primary" size="medium" [loading]="isUpdating()" (clicked)="saveEdit()">Guardar</app-button>
+  </div>
+</app-ui-dialog>
+
+<app-ui-dialog heading="Eliminar nota" [open]="deleting() !== null" (openChange)="$event || closeDelete()">
+  <div class="modal-body">
+    <p class="preview">{{ deletePreview() }}</p>
+    <p class="feedback">Esta acción no se puede deshacer.</p>
+    @if (deleteError()) {
+      <p class="feedback err" role="alert">{{ deleteError() }}</p>
+    }
+  </div>
+  <div dialogActions class="modal-foot">
+    <app-button variant="secondary" size="medium" [disabled]="isDeleting()" (clicked)="closeDelete()">Cancelar</app-button>
+    <app-button variant="danger" size="medium" [loading]="isDeleting()" (clicked)="confirmDelete()">Eliminar</app-button>
+  </div>
+</app-ui-dialog>
