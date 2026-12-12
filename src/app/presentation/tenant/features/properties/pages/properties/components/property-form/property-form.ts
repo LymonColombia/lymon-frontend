@@ -3,6 +3,7 @@ import { PropertyType, RentalMode, getRentalMode } from '@/domain/shared/propert
 import { PROPERTY_TYPES, PROPERTY_TYPE_LABELS } from '@/domain/shared/property/property.constants';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { InputComponent } from '@/presentation/shared/components/input/input';
+import { UiSwitchComponent } from '@/presentation/shared/ui/ui-switch/ui-switch';
 import { TimePickerComponent } from '@/presentation/tenant/features/properties/pages/properties/components/time-picker/time-picker';
 import {
   AddressMapPickerComponent,
@@ -17,6 +18,7 @@ import {
     InputComponent,
     AddressMapPickerComponent,
     TimePickerComponent,
+    UiSwitchComponent,
   ],
   templateUrl: './property-form.html',
   styleUrl: './property-form.css',

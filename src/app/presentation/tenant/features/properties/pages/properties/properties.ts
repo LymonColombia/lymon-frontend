@@ -98,12 +98,28 @@ export class PropertiesComponent implements OnInit {
     state: ['', Validators.required],
     country: ['', Validators.required],
     zipCode: ['', Validators.required],
+    /** On = the property has no check-in/check-out hours (24/7 reception). */
+    noFixedHours: [false],
     checkInTime: ['', Validators.required],
     checkOutTime: ['', Validators.required],
     cancellationPolicy: [PropertiesComponent.DEFAULT_CANCELLATION_POLICY, Validators.required],
     hostPhone: ['', Validators.required],
     hostEmail: ['', [Validators.required, Validators.email]],
   });
+
+  constructor() {
+    // Disabled controls skip `required`, so the hours are only demanded when the property has them.
+    this.form.controls.noFixedHours.valueChanges.pipe(takeUntilDestroyed()).subscribe((noFixedHours) => {
+      for (const control of [this.form.controls.checkInTime, this.form.controls.checkOutTime]) {
+        if (noFixedHours) {
+          control.reset('');
+          control.disable();
+        } else {
+          control.enable();
+        }
+      }
+    });
+  }
 
   ngOnInit(): void {
     this.loadProperties();
@@ -190,8 +206,9 @@ export class PropertiesComponent implements OnInit {
             state: detail.state,
             country: detail.country,
             zipCode: detail.zipCode,
-            checkInTime: detail.checkInTime,
-            checkOutTime: detail.checkOutTime,
+            checkInTime: detail.checkInTime ?? '',
+            checkOutTime: detail.checkOutTime ?? '',
+            noFixedHours: detail.checkInTime === null,
             cancellationPolicy: detail.cancellationPolicy,
             hostPhone: detail.hostPhone,
             hostEmail: detail.hostEmail,
@@ -297,8 +314,8 @@ export class PropertiesComponent implements OnInit {
       country: raw.country!,
       zipCode: raw.zipCode!,
       location: { lat: addressLocation.lat, lng: addressLocation.lng },
-      checkInTime: raw.checkInTime!,
-      checkOutTime: raw.checkOutTime!,
+      checkInTime: raw.noFixedHours ? null : raw.checkInTime!,
+      checkOutTime: raw.noFixedHours ? null : raw.checkOutTime!,
       cancellationPolicy: raw.cancellationPolicy!,
       hostPhone: raw.hostPhone!,
       hostEmail: raw.hostEmail!,
@@ -307,6 +324,7 @@ export class PropertiesComponent implements OnInit {
 
   private resetFormDefaults(): void {
     this.form.reset({
+      noFixedHours: false,
       addressLocation: { address: '', lat: null, lng: null },
       propertyType: PropertiesComponent.DEFAULT_PROPERTY_TYPE,
       cancellationPolicy: PropertiesComponent.DEFAULT_CANCELLATION_POLICY,
