@@ -1,283 +1,343 @@
-import { Component, ChangeDetectionStrategy, signal, output, inject, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { NgIconComponent, provideIcons } from '@ng-icons/core';
-import { ShiftDatePickerComponent } from '@/presentation/tenant/components/shift-date-picker/shift-date-picker';
-import {
-  bootstrapCheck,
-  bootstrapPersonCheck,
-  bootstrapCalendarPlus,
-  bootstrapX,
-  bootstrapArrowLeft,
-  bootstrapArrowRight,
-  bootstrapInfoCircle,
-  bootstrapSearch,
-  bootstrapArrowRepeat
-} from '@ng-icons/bootstrap-icons';
-import { CreateTenantGuestUseCase } from '@/domain/tenant/tenant-guest/use-cases/create-tenant-guest.use-case';
-import { CreateReservationUseCase } from '@/domain/shared/reservation/use-cases/create-reservation.use-case';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, output, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Observable, map, of, switchMap } from 'rxjs';
+
+import { Unit } from '@/domain/shared/property/property.model';
+import { ROOM_MESSAGES } from '@/domain/shared/property/room.constants';
 import { GetPropertiesUseCase } from '@/domain/shared/property/use-cases/get-properties.use-case';
 import { GetUnitsUseCase } from '@/domain/shared/property/use-cases/get-units.use-case';
+import { CreateReservationUseCase } from '@/domain/shared/reservation/use-cases/create-reservation.use-case';
+import { CreateTenantGuestUseCase } from '@/domain/tenant/tenant-guest/use-cases/create-tenant-guest.use-case';
 import { FindTenantGuestByIdNumberUseCase } from '@/domain/tenant/tenant-guest/use-cases/find-tenant-guest-by-id-number.use-case';
-import { ROOM_MESSAGES } from '@/domain/shared/property/room.constants';
+import { UiButtonComponent } from '@/presentation/shared/ui/ui-button/ui-button';
+import { UiDrawerComponent } from '@/presentation/shared/ui/ui-drawer/ui-drawer';
+import { UiIconComponent } from '@/presentation/shared/ui/ui-icon/ui-icon';
+import { UiTextFieldComponent } from '@/presentation/shared/ui/ui-text-field/ui-text-field';
+import {
+  Companion,
+  DOC_TYPES,
+  DocType,
+  EMPTY_FORM,
+  ReservationErrors,
+  ReservationForm,
+  STEPS,
+  buildNotes,
+  dayLong,
+  docKey,
+  docTypeOf,
+  fmtDoc,
+  initials,
+  money,
+  nightsBetween,
+  plural,
+  validateStep,
+} from './create-reservation-wizard.utils';
 
-const ID_NUMBER_PATTERN = /^[A-Za-z0-9-]{5,15}$/;
+const MAX_PAX = 12;
 
+/** "Nueva reserva" side panel: guest by document, stay, then a summary. */
 @Component({
   selector: 'app-create-reservation-wizard',
-  host: {
-    '(document:keydown.escape)': 'onClose()',
-  },
-  standalone: true,
-  imports: [CommonModule, FormsModule, NgIconComponent, ShiftDatePickerComponent],
-  templateUrl: './create-reservation-wizard.html',
-  styleUrls: ['./create-reservation-wizard.css'],
+  imports: [UiButtonComponent, UiDrawerComponent, UiIconComponent, UiTextFieldComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  viewProviders: [
-    provideIcons({
-      bootstrapCheck,
-      bootstrapPersonCheck,
-      bootstrapCalendarPlus,
-      bootstrapX,
-      bootstrapArrowLeft,
-      bootstrapArrowRight,
-      bootstrapInfoCircle,
-      bootstrapSearch,
-      bootstrapArrowRepeat
-    })
-  ]
+  templateUrl: './create-reservation-wizard.html',
+  styleUrl: './create-reservation-wizard.css',
 })
 export class CreateReservationWizardComponent implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly createTenantGuestUseCase = inject(CreateTenantGuestUseCase);
   private readonly createReservationUseCase = inject(CreateReservationUseCase);
   private readonly getPropertiesUseCase = inject(GetPropertiesUseCase);
   private readonly getUnitsUseCase = inject(GetUnitsUseCase);
   private readonly findTenantGuestByIdNumberUseCase = inject(FindTenantGuestByIdNumberUseCase);
 
-  currentStep = signal(1);
-  closeWizard = output<void>();
-  reservationCreated = output<void>();
+  readonly closeWizard = output<void>();
+  readonly reservationCreated = output<void>();
 
-  guestExists = signal<boolean | null>(null);
+  protected readonly docTypes = DOC_TYPES;
+  protected readonly step = signal(0);
+  protected readonly form = signal<ReservationForm>({ ...EMPTY_FORM });
+  protected readonly tried = signal<ReadonlySet<number>>(new Set());
+  protected readonly looking = signal(false);
+  protected readonly lookupError = signal('');
+  protected readonly saving = signal(false);
+  protected readonly saveError = signal('');
 
-  guestIdNumber = signal('');
-  idNumberFormatError = signal<string | null>(null);
-  lookupState = signal<'idle' | 'loading' | 'error'>('idle');
-  lookupErrorMessage = signal<string | null>(null);
+  protected readonly properties = signal<{ id: string; name: string }[]>([]);
+  protected readonly units = signal<Unit[]>([]);
+  protected readonly unitsLoading = signal(false);
 
-  isSubmitting = signal(false);
-  isCreatingGuest = signal(false);
-  errorMessage = signal<string | null>(null);
+  protected readonly today = new Date().toLocaleDateString('en-CA');
+  private nextCompId = 1;
 
-  guestForm = {
-    idNumber: '',
-    fullName: '',
-    primaryEmail: ''
-  };
+  protected readonly lastStep = computed(() => this.step() === STEPS.length - 1);
+  protected readonly progress = computed(() => (this.step() + 1) / STEPS.length);
+  protected readonly subtitle = computed(() => `Paso ${this.step() + 1} de ${STEPS.length} · ${STEPS[this.step()]}`);
 
-  reservationForm = {
-    guestId: '',
-    propertyId: '',
-    unitId: '',
-    guestsCount: 1,
-    checkIn: '',
-    checkOut: '',
-    source: 'MANUAL',
-    notes: ''
-  };
+  protected readonly docType = computed(() => docTypeOf(this.form().docType));
+  protected readonly found = computed(() => this.form().looked && !!this.form().guestId);
+  protected readonly isNew = computed(() => this.form().looked && !this.form().guestId);
+  protected readonly guestInitials = computed(() => initials(this.form().guest));
+  protected readonly guestDoc = computed(() => `${this.docType().label} ${fmtDoc(this.form().docType, this.form().doc)}`);
 
-  properties = signal<{ id: string; name: string }[]>([]);
-  units = signal<{ id: string; name: string }[]>([]);
+  protected readonly unit = computed(() => this.units().find((u) => u.id === this.form().unitId) ?? null);
+  protected readonly property = computed(() => this.properties().find((p) => p.id === this.form().propertyId) ?? null);
+  protected readonly nights = computed(() => nightsBetween(this.form().checkIn, this.form().checkOut));
+  protected readonly pax = computed(() => 1 + this.form().companions.length);
+
+  protected readonly unitOptions = computed(() =>
+    this.units().map((u) => ({
+      id: u.id,
+      label: u.name || ROOM_MESSAGES.unnamedRoom,
+      meta: [
+        u.maxGuests ? `Hasta ${plural(u.maxGuests, 'persona', 'personas')}` : '',
+        u.pricePerNight ? `${money(u.pricePerNight)} por noche` : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    })),
+  );
+
+  protected readonly stayLine = computed(() =>
+    this.nights() >= 1 ? plural(this.nights(), 'noche', 'noches') : 'Elige las fechas de check-in y check-out.',
+  );
+
+  protected readonly paxLine = computed(() => {
+    const max = this.unit()?.maxGuests;
+    return `${plural(this.pax(), 'persona', 'personas')} en total${max ? ` · máx. ${max}` : ''}`;
+  });
+
+  /** Errors only show for a step the person already tried to leave. */
+  protected readonly errors = computed<ReservationErrors>(() => {
+    const shown: ReservationErrors = {};
+    for (const s of this.tried())
+      Object.assign(shown, validateStep(s, this.form(), this.today, this.unit()?.maxGuests ?? null));
+    return shown;
+  });
+
+  protected readonly rows = computed(() => {
+    const f = this.form();
+    const minors = f.companions.filter((c) => c.minor).length;
+    const rows = [
+      { k: 'Huésped', v: `${f.guest.trim() || '—'}${f.guestId ? '' : ' · nuevo'}` },
+      { k: 'Documento', v: this.guestDoc() },
+      {
+        k: 'Habitación',
+        v: [this.unit()?.name, this.properties().length > 1 ? this.property()?.name : ''].filter(Boolean).join(' · ') || '—',
+      },
+      {
+        k: 'Personas',
+        v: `${plural(this.pax(), 'persona', 'personas')}${minors ? ` · ${plural(minors, 'menor', 'menores')}` : ''}`,
+      },
+    ];
+    if (f.companions.length)
+      rows.push({ k: 'Acompañantes', v: f.companions.map((c) => c.name.trim() || 'Sin nombre').join(', ') });
+    rows.push(
+      { k: 'Contacto', v: [f.email.trim(), f.phone.trim()].filter(Boolean).join(' · ') || '—' },
+      { k: 'Canal', v: 'LyHost · reserva directa' },
+    );
+    const rate = this.unit()?.pricePerNight;
+    if (rate) rows.push({ k: 'Total', v: `${money(rate * this.nights())} · ${plural(this.nights(), 'noche', 'noches')}` });
+    return rows;
+  });
+
+  protected readonly dayLong = dayLong;
 
   ngOnInit(): void {
-    this.getPropertiesUseCase.execute().subscribe({
-      next: (props) => {
-        this.properties.set(props.map(p => ({ id: p.id || '', name: p.name || 'Propiedad sin nombre' })));
-      },
-      error: (err) => console.error('Error fetching properties', err)
-    });
-
+    this.getPropertiesUseCase
+      .execute()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (props) => {
+          this.properties.set(props.map((p) => ({ id: p.id || '', name: p.name || 'Propiedad sin nombre' })));
+          if (props.length === 1) this.pickProperty(props[0].id);
+        },
+        error: () => this.saveError.set('No pudimos cargar tus propiedades. Cierra y vuelve a intentarlo.'),
+      });
   }
 
-  onPropertySelect(propertyId: string) {
-    this.reservationForm.unitId = '';
-    this.units.set([]);
+  protected set<K extends keyof ReservationForm>(key: K, value: ReservationForm[K]): void {
+    this.form.update((f) => ({ ...f, [key]: value }));
+  }
 
+  /** Changing the document forgets the previous lookup. */
+  protected setDoc(patch: { doc?: string; docType?: DocType }): void {
+    this.lookupError.set('');
+    this.form.update((f) => ({ ...f, ...patch, looked: false, guestId: '', guest: '', email: '', phone: '' }));
+  }
+
+  protected lookup(): void {
+    this.tried.update((t) => new Set(t).add(0));
+    const f = this.form();
+    if (validateStep(0, { ...f, looked: false }, this.today, null).doc || this.looking()) return;
+
+    this.looking.set(true);
+    this.lookupError.set('');
+    this.findTenantGuestByIdNumberUseCase
+      .execute(docKey(f.doc))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (guest) => {
+          this.looking.set(false);
+          this.form.update((cur) => ({
+            ...cur,
+            looked: true,
+            guestId: guest?.id ?? '',
+            guest: guest ? guest.fullName || guest.name || '' : '',
+            email: guest ? guest.primaryEmail || guest.email || '' : '',
+          }));
+          // Found: go on to the stay right away; new: stay here to register them,
+          // with the fresh name and e-mail fields quiet until the next Continuar.
+          if (guest) this.step.set(1);
+          else this.tried.set(new Set());
+        },
+        error: () => {
+          this.looking.set(false);
+          this.lookupError.set('No pudimos buscar el documento. Revisa tu conexión y vuelve a intentarlo.');
+        },
+      });
+  }
+
+  protected changeGuest(): void {
+    this.step.set(0);
+  }
+
+  protected pickProperty(propertyId: string): void {
+    this.form.update((f) => ({ ...f, propertyId, unitId: '' }));
+    this.units.set([]);
     if (!propertyId) return;
 
-    this.getUnitsUseCase.execute(propertyId).subscribe({
-      next: (unitList) => {
-        this.units.set(unitList.map(u => ({ id: u.id || '', name: u.name || ROOM_MESSAGES.unnamedRoom })));
-      },
-      error: (err) => console.error('Error fetching units', err)
-    });
+    this.unitsLoading.set(true);
+    this.getUnitsUseCase
+      .execute(propertyId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (list) => {
+          this.unitsLoading.set(false);
+          this.units.set(list);
+          if (list.length === 1) this.set('unitId', list[0].id);
+        },
+        error: () => this.unitsLoading.set(false),
+      });
   }
 
-  nextStep() {
-    this.currentStep.update(s => Math.min(s + 1, 3));
+  protected pickCheckIn(checkIn: string): void {
+    this.form.update((f) => ({ ...f, checkIn, checkOut: f.checkOut && f.checkOut <= checkIn ? '' : f.checkOut }));
   }
 
-  prevStep() {
-    if (this.currentStep() === 3 && this.guestExists() === true) {
-      this.currentStep.set(1);
-    } else {
-      this.currentStep.update(s => Math.max(s - 1, 1));
-    }
-
-    if (this.currentStep() === 1) {
-      this.resetLookup();
-    }
+  protected addCompanion(): void {
+    if (this.pax() >= MAX_PAX) return;
+    const c: Companion = { id: this.nextCompId++, name: '', docType: 'CC', doc: '', minor: false };
+    this.set('companions', [...this.form().companions, c]);
   }
 
-  onIdNumberInput(value: string) {
-    this.guestIdNumber.set(value);
-    this.idNumberFormatError.set(null);
+  protected setCompanion(id: number, patch: Partial<Companion>): void {
+    this.set(
+      'companions',
+      this.form().companions.map((c) => {
+        if (c.id !== id) return c;
+        const next = { ...c, ...patch };
+        // A minor's document is usually a tarjeta de identidad.
+        if (patch.minor && c.docType === 'CC') next.docType = 'TI';
+        return next;
+      }),
+    );
   }
 
-  lookupGuest() {
-    const idNumber = this.guestIdNumber().trim();
+  protected removeCompanion(id: number): void {
+    this.set('companions', this.form().companions.filter((c) => c.id !== id));
+  }
 
-    if (!ID_NUMBER_PATTERN.test(idNumber)) {
-      this.idNumberFormatError.set('Ingresa un número de identificación válido (5 a 15 caracteres alfanuméricos).');
+  protected compDocType = (c: Companion) => docTypeOf(c.docType);
+  protected compError = (id: number) => this.errors()[`comp_${id}`] ?? '';
+
+  protected readonly maxPax = MAX_PAX;
+
+  protected back(): void {
+    if (this.step() > 0) this.step.update((s) => s - 1);
+  }
+
+  protected next(): void {
+    const step = this.step();
+    const f = this.form();
+    // The first Continuar on the guest step looks the document up, as in the design.
+    if (step === 0 && !f.looked) {
+      this.lookup();
       return;
     }
+    this.tried.update((t) => new Set(t).add(step));
+    if (Object.keys(validateStep(step, f, this.today, this.unit()?.maxGuests ?? null)).length) return;
 
-    this.idNumberFormatError.set(null);
-    this.lookupState.set('loading');
-    this.lookupErrorMessage.set(null);
-
-    this.findTenantGuestByIdNumberUseCase.execute(idNumber).subscribe({
-      next: (guest) => {
-        this.lookupState.set('idle');
-
-        if (guest) {
-          this.guestExists.set(true);
-          this.reservationForm.guestId = guest.id;
-          this.guestForm.idNumber = idNumber;
-          this.guestForm.fullName = guest.fullName || guest.name || '';
-          this.guestForm.primaryEmail = guest.primaryEmail || guest.email || '';
-          this.currentStep.set(3);
-        } else {
-          this.guestExists.set(false);
-          this.guestForm.idNumber = idNumber;
-          this.currentStep.set(2);
-        }
-      },
-      error: (err) => {
-        this.lookupState.set('error');
-        this.lookupErrorMessage.set(this.extractErrorMessage(err, 'No se pudo verificar el número de identificación. Por favor intenta de nuevo.'));
-        console.error('Error looking up guest by id number:', err);
-      }
-    });
+    if (this.lastStep()) this.submit();
+    else this.step.update((s) => s + 1);
   }
 
-  private resetLookup() {
-    this.guestExists.set(null);
-    this.lookupState.set('idle');
-    this.lookupErrorMessage.set(null);
-    this.idNumberFormatError.set(null);
+  /** Enter in a text field moves on, like the button. */
+  protected onEnter(event: Event): void {
+    event.preventDefault();
+    this.next();
   }
 
-  registerAndNext() {
-    if (!this.guestForm.fullName || !this.guestForm.primaryEmail) {
-      return;
-    }
-
-    this.isCreatingGuest.set(true);
-    this.errorMessage.set(null);
-
-    this.createTenantGuestUseCase.execute(this.guestForm).subscribe({
-      next: (res) => {
-        this.reservationForm.guestId = res.guestId;
-
-        this.isCreatingGuest.set(false);
-        this.nextStep();
-      },
-      error: (err) => {
-        this.isCreatingGuest.set(false);
-        this.errorMessage.set('Error al registrar el huésped. Por favor intenta de nuevo.');
-        console.error('Error creating guest:', err);
-      }
-    });
-  }
-
-  onClose() {
+  protected onClose(): void {
     this.closeWizard.emit();
   }
 
-  onSubmit() {
-    this.errorMessage.set(null);
+  /** New guests are registered only now, so closing the panel early leaves no stray guest. */
+  private submit(): void {
+    if (this.saving()) return;
+    this.saving.set(true);
+    this.saveError.set('');
+    const f = this.form();
 
-    const validationError = this.validateReservation();
-    if (validationError) {
-      this.errorMessage.set(validationError);
-      return;
-    }
+    const guestId$: Observable<string> = f.guestId
+      ? of(f.guestId)
+      : this.createTenantGuestUseCase
+          .execute({
+            fullName: f.guest.trim(),
+            primaryEmail: f.email.trim(),
+            idNumber: docKey(f.doc),
+            documentType: f.docType,
+            phone: f.phone,
+          })
+          .pipe(
+            map((res) => {
+              // Keep it: if the reservation fails, a retry must not register them twice.
+              this.set('guestId', res.guestId);
+              return res.guestId;
+            }),
+          );
 
-    this.isSubmitting.set(true);
-
-    this.createReservationUseCase.execute({
-      propertyId: this.reservationForm.propertyId,
-      unitId: this.reservationForm.unitId,
-      guestId: this.reservationForm.guestId,
-      checkIn: this.reservationForm.checkIn,
-      checkOut: this.reservationForm.checkOut,
-      guestsCount: Number(this.reservationForm.guestsCount),
-      source: this.reservationForm.source,
-      notes: this.reservationForm.notes || undefined
-    }).subscribe({
-      next: () => {
-        this.isSubmitting.set(false);
-        this.reservationCreated.emit();
-        this.onClose();
-      },
-      error: (err) => {
-        this.isSubmitting.set(false);
-        this.errorMessage.set(this.extractErrorMessage(err));
-        console.error('Error creating reservation:', err);
-      }
-    });
+    guestId$
+      .pipe(
+        switchMap((guestId) =>
+          this.createReservationUseCase.execute({
+            propertyId: f.propertyId,
+            unitId: f.unitId,
+            guestId,
+            checkIn: f.checkIn,
+            checkOut: f.checkOut,
+            guestsCount: this.pax(),
+            source: 'MANUAL',
+            notes: buildNotes(f),
+          }),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.reservationCreated.emit();
+        },
+        error: (err: unknown) => {
+          this.saving.set(false);
+          this.saveError.set(this.messageOf(err));
+        },
+      });
   }
 
-  get today(): string {
-    const date = new Date();
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+  private messageOf(err: unknown): string {
+    const e = err as { error?: { message?: string | string[] }; message?: string } | null;
+    const msg = e?.error?.message;
+    return (Array.isArray(msg) ? msg[0] : msg) || 'No pudimos crear la reserva. Revisa los datos y vuelve a intentarlo.';
   }
-
-  private validateReservation(): string | null {
-    const { guestId, propertyId, unitId, checkIn, checkOut, guestsCount } = this.reservationForm;
-
-    if (!guestId) return 'Debes seleccionar un huésped.';
-    if (!propertyId) return 'Debes seleccionar una propiedad.';
-    if (!unitId) return 'Debes seleccionar una habitación.';
-    if (!checkIn) return 'Debes seleccionar la fecha de entrada.';
-    if (!checkOut) return 'Debes seleccionar la fecha de salida.';
-
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(checkIn) || !/^\d{4}-\d{2}-\d{2}$/.test(checkOut)) {
-      return 'Las fechas seleccionadas no son válidas.';
-    }
-
-    if (checkOut <= checkIn) {
-      return 'La fecha de salida debe ser posterior a la fecha de entrada.';
-    }
-
-    if (!guestsCount || guestsCount < 1) {
-      return 'La cantidad de huéspedes debe ser al menos 1.';
-    }
-
-    return null;
-  }
-
-  private extractErrorMessage(err: unknown, fallback = 'Error al crear la reserva. Por favor intenta de nuevo.'): string {
-    if (typeof err === 'object' && err !== null) {
-      const error = err as { message?: string; error?: { message?: string }; msg?: string };
-      return error.message || error.error?.message || error.msg || fallback;
-    }
-
-    return fallback;
-  }
-
 }

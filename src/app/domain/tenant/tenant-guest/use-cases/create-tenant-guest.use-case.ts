@@ -7,6 +7,9 @@ export interface CreateTenantGuestInput {
   fullName: string;
   primaryEmail: string;
   idNumber?: string;
+  /** CC, CE, PA or TI. Only sent along with a document number. */
+  documentType?: string;
+  phone?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -15,11 +18,16 @@ export class CreateTenantGuestUseCase {
 
   execute(input: CreateTenantGuestInput): Observable<CreateTenantGuestResponse> {
     const documentNumber = input.idNumber?.trim();
+    const documentType = input.documentType?.trim();
+    const phone = input.phone?.trim();
 
     return this.tenantGuestRepository.createGuest({
       fullName: input.fullName,
       primaryEmail: input.primaryEmail,
-      identity: documentNumber ? { documentNumber } : null,
+      identity: documentNumber
+        ? { ...(documentType ? { documentType } : {}), documentNumber }
+        : null,
+      ...(phone ? { phone } : {}),
       firstName: '',
       lastName: '',
       tags: [],
