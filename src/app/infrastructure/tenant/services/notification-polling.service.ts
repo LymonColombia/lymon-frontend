@@ -182,7 +182,7 @@ export class NotificationPollingService {
       type: 'reservation',
       // Never an id: a name that could not be found is left out. Room names already say
       // what they are ("Habitación doble 201", "Suite 5"), so no "Habitación" prefix.
-      message: `${guest ? `Nueva reserva de ${guest}` : 'Nueva reserva'}${room ? ` — ${room}` : ''}, ${checkIn}`,
+      message: [guest ? 'Nueva reserva de ' + guest : 'Nueva reserva', room].filter(Boolean).join(' — ') + ', ' + checkIn,
       detectedAt: new Date(),
       read: false,
     };
