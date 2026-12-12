@@ -17,15 +17,25 @@ import { Reservation } from '@/domain/shared/reservation/reservation.model';
 import { IncidentReport } from '@/domain/tenant/incident-report/incident-report.model';
 import { GetReservationsUseCase } from '@/domain/shared/reservation/use-cases/get-reservations.use-case';
 import { GetIncidentReportsUseCase } from '@/domain/tenant/incident-report/use-cases/get-incident-reports.use-case';
+import { GetTenantGuestsUseCase } from '@/domain/tenant/tenant-guest/use-cases/get-tenant-guests.use-case';
+import { GetUnitUseCase } from '@/domain/shared/property/use-cases/get-unit.use-case';
 import { UserSessionService } from './user-session.service';
 
 const POLL_INTERVAL_MS = 15_000;
+
+/** Guest and room names for the reservations being announced, by id. */
+interface Names {
+  guests: Record<string, string>;
+  units: Record<string, string>;
+}
 
 @Injectable({ providedIn: 'root' })
 export class NotificationPollingService {
   private readonly getReservationsUseCase = inject(GetReservationsUseCase);
   private readonly getIncidentReportsUseCase = inject(GetIncidentReportsUseCase);
   private readonly userSessionService = inject(UserSessionService);
+  private readonly getTenantGuestsUseCase = inject(GetTenantGuestsUseCase);
+  private readonly getUnitUseCase = inject(GetUnitUseCase);
 
   private readonly _notifications = signal<Notification[]>([]);
   readonly notifications = this._notifications.asReadonly();
@@ -69,8 +79,41 @@ export class NotificationPollingService {
       reservations: this.fetchPendingReservations(tenantId),
       incidents: this.fetchIncidentReports(tenantId),
     }).pipe(
-      tap(({ reservations, incidents }) => this.processNewItems(reservations, incidents)),
+      switchMap(({ reservations, incidents }) => {
+        const fresh = reservations.filter((r) => !this.seenReservationIds.has(r.id));
+        return this.namesFor(fresh).pipe(
+          tap((names) => this.processNewItems(fresh, incidents, names)),
+        );
+      }),
       map(() => undefined),
+    );
+  }
+
+  /**
+   * The API lists reservations with ids only, so names are looked up just for the new ones:
+   * one guest list call and one call per room. A failed lookup leaves that name out.
+   */
+  private namesFor(reservations: Reservation[]): Observable<Names> {
+    if (reservations.length === 0) return of({ guests: {}, units: {} });
+
+    const unitIds = [...new Set(reservations.map((r) => r.unitId).filter(Boolean))];
+    const units$ = unitIds.length
+      ? forkJoin(
+          unitIds.map((id) =>
+            this.getUnitUseCase.execute(id).pipe(
+              map((unit) => unit?.name ?? ''),
+              catchError(() => of('')),
+            ),
+          ),
+        )
+      : of<string[]>([]);
+    const guests$ = this.getTenantGuestsUseCase.execute().pipe(catchError(() => of([])));
+
+    return forkJoin({ guests: guests$, units: units$ }).pipe(
+      map(({ guests, units }) => ({
+        guests: Object.fromEntries(guests.map((g) => [g.id, g.fullName || g.name || ''])),
+        units: Object.fromEntries(unitIds.map((id, i) => [id, units[i]])),
+      })),
     );
   }
 
@@ -95,13 +138,13 @@ export class NotificationPollingService {
     );
   }
 
-  private processNewItems(reservations: Reservation[], incidents: IncidentReport[]): void {
+  private processNewItems(reservations: Reservation[], incidents: IncidentReport[], names: Names): void {
     const newNotifications: Notification[] = [];
 
     for (const reservation of reservations) {
       if (!this.seenReservationIds.has(reservation.id)) {
         this.seenReservationIds.add(reservation.id);
-        newNotifications.push(this.buildReservationNotification(reservation));
+        newNotifications.push(this.buildReservationNotification(reservation, names));
       }
     }
 
@@ -122,9 +165,9 @@ export class NotificationPollingService {
     });
   }
 
-  private buildReservationNotification(reservation: Reservation): Notification {
-    const guest = reservation.guestName?.trim() || reservation.guestId;
-    const room = reservation.room?.trim() || reservation.unitId;
+  private buildReservationNotification(reservation: Reservation, names: Names): Notification {
+    const guest = reservation.guestName?.trim() || names.guests[reservation.guestId]?.trim();
+    const room = reservation.room?.trim() || names.units[reservation.unitId]?.trim();
     const checkIn = reservation.checkIn
       ? new Date(reservation.checkIn).toLocaleDateString('es-CO', {
           year: 'numeric',
@@ -137,7 +180,9 @@ export class NotificationPollingService {
     return {
       id: `reservation-${reservation.id}`,
       type: 'reservation',
-      message: `Nueva reserva de ${guest} — Habitación ${room}, ${checkIn}`,
+      // Never an id: a name that could not be found is left out. Room names already say
+      // what they are ("Habitación doble 201", "Suite 5"), so no "Habitación" prefix.
+      message: [guest ? 'Nueva reserva de ' + guest : 'Nueva reserva', room].filter(Boolean).join(' — ') + ', ' + checkIn,
       detectedAt: new Date(),
       read: false,
     };
