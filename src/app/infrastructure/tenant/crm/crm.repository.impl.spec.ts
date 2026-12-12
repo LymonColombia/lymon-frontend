@@ -4,6 +4,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { CrmRepositoryImpl } from './crm.repository.impl';
 import { CrmGuestDto } from './crm.dto';
+import { environment } from '@env';
+import type { GuestCategory } from '@/domain/tenant/crm/crm-guest.model';
 
 const guest = (n: number): CrmGuestDto => ({
   guestId: `g${n}`,
@@ -50,5 +52,84 @@ describe('CrmRepositoryImpl paging', () => {
     repo.getGuests().subscribe((res) => (count = res.data.length));
     http.expectOne((req) => req.params.get('page') === '1').flush(page([guest(1), guest(2)], 1, 1));
     expect(count).toBe(2);
+  });
+});
+
+describe('CrmRepositoryImpl guest categories', () => {
+  const CRM_URL = `${environment.apiUrl}/crm`;
+  const GUEST_ID = 'g1';
+  const VIP: GuestCategory = { id: 'c1', name: 'VIP', discountPercent: 15 };
+  let repo: CrmRepositoryImpl;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), CrmRepositoryImpl] });
+    repo = TestBed.inject(CrmRepositoryImpl);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('should GET the tenant categories and unwrap data when no guest is given', () => {
+    let result: GuestCategory[] = [];
+    repo.getGuestCategories().subscribe((r) => (result = r));
+
+    const req = http.expectOne(`${CRM_URL}/guest-categories`);
+    expect(req.request.method).toBe('GET');
+    req.flush({ data: [VIP] });
+    expect(result).toEqual([VIP]);
+  });
+
+  it('should GET the guest categories and unwrap data when a guest id is given', () => {
+    let result: GuestCategory[] = [];
+    repo.getGuestCategories(GUEST_ID).subscribe((r) => (result = r));
+
+    const req = http.expectOne(`${CRM_URL}/guests/${GUEST_ID}/categories`);
+    expect(req.request.method).toBe('GET');
+    req.flush({ data: [VIP] });
+    expect(result).toEqual([VIP]);
+  });
+
+  it('should POST a new category and unwrap data when no id is given', () => {
+    let result: GuestCategory | undefined;
+    repo.saveGuestCategory({ name: 'VIP', discountPercent: 15 }).subscribe((r) => (result = r));
+
+    const req = http.expectOne(`${CRM_URL}/guest-categories`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ name: 'VIP', discountPercent: 15 });
+    req.flush({ data: VIP });
+    expect(result).toEqual(VIP);
+  });
+
+  it('should PATCH the category and unwrap data when an id is given', () => {
+    let result: GuestCategory | undefined;
+    repo.saveGuestCategory({ name: 'VIP', discountPercent: 20 }, VIP.id).subscribe((r) => (result = r));
+
+    const req = http.expectOne(`${CRM_URL}/guest-categories/${VIP.id}`);
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ name: 'VIP', discountPercent: 20 });
+    req.flush({ data: { ...VIP, discountPercent: 20 } });
+    expect(result?.discountPercent).toBe(20);
+  });
+
+  it('should DELETE the category by id', () => {
+    let done = false;
+    repo.deleteGuestCategory(VIP.id).subscribe(() => (done = true));
+
+    const req = http.expectOne(`${CRM_URL}/guest-categories/${VIP.id}`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
+    expect(done).toBe(true);
+  });
+
+  it('should PUT the category ids for the guest and unwrap data', () => {
+    let result: GuestCategory[] = [];
+    repo.setGuestCategories(GUEST_ID, [VIP.id]).subscribe((r) => (result = r));
+
+    const req = http.expectOne(`${CRM_URL}/guests/${GUEST_ID}/categories`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ categoryIds: [VIP.id] });
+    req.flush({ data: [VIP] });
+    expect(result).toEqual([VIP]);
   });
 });

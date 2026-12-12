@@ -159,3 +159,16 @@ export interface CrmGuestStats {
 export interface GetCrmGuestStatsResponse {
   data: CrmGuestStats;
 }
+
+/** A type of guest the tenant defines; the biggest discount among a guest's categories applies to new reservations. */
+export interface GuestCategory {
+  id: string;
+  name: string;
+  /** Whole percent, 1-100. */
+  discountPercent: number;
+}
+
+export interface SaveGuestCategoryRequest {
+  name: string;
+  discountPercent: number;
+}

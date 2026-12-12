@@ -28,6 +28,7 @@ import {
   today,
 } from '@/presentation/tenant/features/crm/guest-stays';
 import { StayStatusComponent } from '@/presentation/tenant/features/crm/components/stay-status/stay-status';
+import { GuestCategoriesComponent } from '@/presentation/tenant/features/crm/pages/guest-profile/components/guest-categories/guest-categories';
 import { GUEST_TAGS, tagLabel } from '@/presentation/tenant/features/crm/guest-tags';
 import { GuestProfileStateService } from '@/presentation/tenant/features/crm/pages/guest-profile/guest-profile-state.service';
 
@@ -55,7 +56,7 @@ function mostFrequent<T extends string>(values: readonly T[]): T | null {
 @Component({
   selector: 'app-profile-header',
   standalone: true,
-  imports: [NgIcon, NgTemplateOutlet, StayStatusComponent],
+  imports: [NgIcon, NgTemplateOutlet, StayStatusComponent, GuestCategoriesComponent],
   providers: [
     provideIcons({ bootstrapCheck2, bootstrapPlusLg, bootstrapSearch, bootstrapX }),
   ],

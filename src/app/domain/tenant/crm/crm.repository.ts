@@ -9,6 +9,8 @@ import {
   GetCrmGuestsParams,
   GetCrmGuestsResponse,
   GetCrmGuestStatsResponse,
+  GuestCategory,
+  SaveGuestCategoryRequest,
   SendCrmGuestMessageRequest,
   UpdateCrmGuestNoteRequest,
   UpdateCrmGuestTagsRequest,
@@ -27,4 +29,11 @@ export abstract class CrmRepository {
   abstract updateGuestTags(guestId: string, data: UpdateCrmGuestTagsRequest): Observable<void>;
   abstract getGuestRatings(guestId: string, params?: GetCrmGuestRatingsParams): Observable<GetCrmGuestRatingsResponse>;
   abstract getGuestStats(guestId: string): Observable<GetCrmGuestStatsResponse>;
+  /** The tenant's categories, or only the guest's when guestId is given. */
+  abstract getGuestCategories(guestId?: string): Observable<GuestCategory[]>;
+  /** Creates the category, or edits it when an id is given. */
+  abstract saveGuestCategory(data: SaveGuestCategoryRequest, id?: string): Observable<GuestCategory>;
+  abstract deleteGuestCategory(id: string): Observable<void>;
+  /** Replaces the guest's categories; returns the ones now assigned. */
+  abstract setGuestCategories(guestId: string, categoryIds: string[]): Observable<GuestCategory[]>;
 }
