@@ -20,7 +20,10 @@ interface TravelerRow {
   minor: boolean;
 }
 
-const FOREIGN: readonly DocType[] = ['CE', 'PA'];
+const FOREIGN: ReadonlySet<DocType> = new Set(['CE', 'PA']);
+
+const docError = (minor: boolean) =>
+  minor ? 'Tarjeta de identidad o registro civil.' : 'Escribe el número de documento.';
 
 /**
  * Check-in of a reservation with companions: the document of each person staying.
@@ -59,7 +62,7 @@ export class CheckInDialogComponent implements OnInit {
   protected readonly errors = computed(() =>
     this.rows().map((r) => ({
       name: r.name.trim() ? '' : 'Escribe el nombre.',
-      doc: docKey(r.doc).length >= 4 ? '' : r.minor ? 'Tarjeta de identidad o registro civil.' : 'Escribe el número de documento.',
+      doc: docKey(r.doc).length >= 4 ? '' : docError(r.minor),
       country: !this.isForeign(r) || /^[A-Za-z]{2}$/.test(r.country.trim()) ? '' : 'Código de 2 letras, como US.',
     })),
   );
@@ -69,7 +72,7 @@ export class CheckInDialogComponent implements OnInit {
   }
 
   protected isForeign(r: TravelerRow): boolean {
-    return FOREIGN.includes(r.docType);
+    return FOREIGN.has(r.docType);
   }
 
   protected set(i: number, patch: Partial<TravelerRow>): void {
