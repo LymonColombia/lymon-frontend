@@ -12,46 +12,52 @@ import { NgTemplateOutlet } from '@angular/common';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   bootstrapCheck2,
-  bootstrapEnvelope,
   bootstrapPlusLg,
   bootstrapSearch,
-  bootstrapTelephone,
   bootstrapX,
 } from '@ng-icons/bootstrap-icons';
 
 import {
+  SOURCE_META,
   dayOf,
   formatMoney,
   formatPhone,
-  formatShortDate,
   initials,
-  lastStartedStay,
   nightsOf,
+  range,
   today,
 } from '@/presentation/tenant/features/crm/guest-stays';
 import { StayStatusComponent } from '@/presentation/tenant/features/crm/components/stay-status/stay-status';
 import { GUEST_TAGS, tagLabel } from '@/presentation/tenant/features/crm/guest-tags';
 import { GuestProfileStateService } from '@/presentation/tenant/features/crm/pages/guest-profile/guest-profile-state.service';
 
-/** One placeholder per key stat while the stays load. */
-const SKELETON_STATS = [0, 1, 2, 3];
+/** One placeholder per history row while the stays load. */
+const SKELETON_ROWS = range(4);
+const SINCE = new Intl.DateTimeFormat('es-CO', { month: 'short', year: 'numeric' });
 
-interface KeyStat {
+interface HistoryRow {
   label: string;
   value: string;
-  sub: string;
+}
+
+function mostFrequent<T extends string>(values: readonly T[]): T | null {
+  const counts = new Map<T, number>();
+  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+  let best: T | null = null;
+  for (const [value, count] of counts) if (best === null || count > (counts.get(best) ?? 0)) best = value;
+  return best;
 }
 
 /**
- * The guest's card: who they are (the page's h1), where they stand today, contact, tags and the four
- * numbers staff look for first. The page projects its actions in through [appProfileActions].
+ * The profile's persistent column: who the guest is (the page's h1), where they stand today, contact,
+ * tags and their history in four or five figures. The page projects its actions in through [appProfileActions].
  */
 @Component({
   selector: 'app-profile-header',
   standalone: true,
   imports: [NgIcon, NgTemplateOutlet, StayStatusComponent],
   providers: [
-    provideIcons({ bootstrapCheck2, bootstrapEnvelope, bootstrapPlusLg, bootstrapSearch, bootstrapTelephone, bootstrapX }),
+    provideIcons({ bootstrapCheck2, bootstrapPlusLg, bootstrapSearch, bootstrapX }),
   ],
   templateUrl: './profile-header.html',
   styleUrls: ['../../../../styles/crm-ui.css', './profile-header.css'],
@@ -69,7 +75,7 @@ export class ProfileHeaderComponent {
 
   readonly tagLabel = tagLabel;
   readonly allTags = GUEST_TAGS;
-  readonly skeletonStats = SKELETON_STATS;
+  readonly skeletonRows = SKELETON_ROWS;
   readonly isTagsOpen = signal(false);
   readonly tagQuery = signal('');
 
@@ -78,7 +84,7 @@ export class ProfileHeaderComponent {
   readonly since = computed(() => {
     const first = this.state.stays().at(-1);
     // with no stays the summary already says so; the contact line stays about contact
-    return first ? `Cliente desde ${formatShortDate(first.checkIn)}` : '';
+    return first ? `Cliente desde ${SINCE.format(dayOf(first.checkIn)).replace('.', '')}` : '';
   });
 
   readonly shownTags = computed(() => {
@@ -86,31 +92,24 @@ export class ProfileHeaderComponent {
     return q ? GUEST_TAGS.filter((t) => tagLabel(t).toLowerCase().includes(q)) : GUEST_TAGS;
   });
 
-  readonly keyStats = computed<KeyStat[]>(() => {
+  /** Stays and nights count every real stay; spend only the finished ones, which are paid. */
+  readonly history = computed<HistoryRow[]>(() => {
     const stays = this.state.stays();
     const on = today();
-    const done = stays.filter((s) => dayOf(s.checkOut) <= on);
+    const paid = stays.filter((s) => dayOf(s.checkOut) <= on).reduce((sum, s) => sum + s.totalAmount, 0);
     const nights = stays.reduce((sum, s) => sum + nightsOf(s), 0);
-    const paid = done.reduce((sum, s) => sum + s.totalAmount, 0);
-    const last = lastStartedStay(stays, on);
-    return [
-      {
-        label: 'Estadías',
-        value: String(stays.length),
-        sub: `${done.length} ${done.length === 1 ? 'terminada' : 'terminadas'}`,
-      },
-      {
-        label: 'Noches',
-        value: String(nights),
-        sub: stays.length ? `${(nights / stays.length).toFixed(1).replace('.', ',')} por estadía` : '',
-      },
-      { label: 'Total gastado', value: formatMoney(paid), sub: 'En estadías terminadas' },
-      {
-        label: 'Última visita',
-        value: last ? formatShortDate(last.checkIn) : 'Ninguna',
-        sub: last ? last.propertyName || '' : 'Aún no llega',
-      },
+    const source = mostFrequent(stays.map((s) => s.source));
+    const rows: HistoryRow[] = [
+      { label: 'Estadías', value: String(stays.length) },
+      { label: 'Noches', value: String(nights) },
+      { label: 'Gasto total', value: formatMoney(paid) },
+      { label: 'Canal habitual', value: source ? SOURCE_META[source].label : 'Sin datos' },
     ];
+    const favourite = mostFrequent(stays.map((s) => s.propertyName).filter(Boolean));
+    if (favourite && new Set(stays.map((s) => s.propertyId)).size > 1) {
+      rows.push({ label: 'Propiedad favorita', value: favourite });
+    }
+    return rows;
   });
 
   constructor() {

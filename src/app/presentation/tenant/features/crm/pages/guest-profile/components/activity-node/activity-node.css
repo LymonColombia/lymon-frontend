@@ -1,0 +1,21 @@
+/* Hallmark · redesign: full · scope: app · shape: app screen · theme: brand · part of the guest profile, stamped in full in guest-profile.css */
+/* Hallmark · dismissed 34 · overflow-x: clip on html and body lives in src/styles.css; a component stylesheet cannot reach them */
+
+/* sized to the 28px rail node the timeline's line is centred on */
+:host {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--ly-r-full);
+  border: 1px solid var(--line);
+  background: var(--surface-raised);
+  color: var(--ink-muted);
+}
+
+:host(.note) {
+  background: var(--primary-soft);
+  border-color: transparent;
+  color: var(--primary-text);
+}

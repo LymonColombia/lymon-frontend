@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 import { PROPERTY_SCOPE_ROUTE_DATA } from '@/presentation/tenant/services/property-scope.service';
 import { adminGuard } from '@/infrastructure/tenant/guards/admin.guard';
-import { adminPublicGuard } from '@/infrastructure/tenant/guards/admin-public.guard';
+import { lymonLoginGuard } from '@/infrastructure/tenant/guards/lymon-login.guard';
 import { TenantShellComponent } from '@/presentation/tenant/layout/tenant-shell/tenant-shell';
 import { LoginComponent } from '@/presentation/tenant/features/auth/pages/login/login';
 import { provideTranslocoScope } from '@jsverse/transloco';
@@ -29,15 +29,16 @@ import { GuestReportComponent } from '@/presentation/tenant/features/reports/pag
 import { StorageTestComponent } from '@/presentation/tenant/features/storage-test/pages/storage-test/storage-test';
 
 /**
- * Admin back office. Sign-in happens on the shared Lymon login (Cognito): /login sends people
- * there and /auth/callback brings them back. Signed in without a tenant yet: /register
- * (onboarding). In several tenants: /select-tenant. Everything else hangs off the /admin shell.
+ * Admin back office. Sign-in happens on the shared Lymon login (Cognito): /login and /register
+ * go straight there (sign in / create the Lymon account, see lymonLoginGuard) and /auth/callback
+ * brings people back. Signed in without a tenant yet: /register (the onboarding stepper). In
+ * several tenants: /select-tenant. Everything else hangs off the /admin shell.
  */
 export const tenantRoutes: Routes = [
   {
     path: 'login',
     component: LoginComponent,
-    canActivate: [adminPublicGuard, loadAuth],
+    canActivate: [lymonLoginGuard('signIn'), loadAuth],
     providers: [provideTranslocoScope(AUTH_SCOPE)],
   },
   {
@@ -49,7 +50,7 @@ export const tenantRoutes: Routes = [
   {
     path: 'register',
     component: RegisterComponent,
-    canActivate: [adminGuard, loadAuth],
+    canActivate: [lymonLoginGuard('signUp'), loadAuth],
     providers: [provideTranslocoScope(AUTH_SCOPE)],
   },
   {

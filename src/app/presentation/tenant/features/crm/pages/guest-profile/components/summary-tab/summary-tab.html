@@ -1,80 +1,75 @@
-<div class="grid">
-  @if (!state.isBookingsLoading() && state.stays().length === 0) {
-    <section class="soon cardin d1 s12">
-      <b>Todavía no tiene estadías</b>
-      <span>{{ state.bookingsError() || 'Cuando reserve, aquí verás su estadía actual o la próxima, lo que gasta por noche y cómo suele reservar.' }}</span>
-    </section>
-  } @else {
-  <section class="card cardin d1 s7">
-    <div class="card-h"><h2 class="card-t">Más datos</h2></div>
-    @if (state.isBookingsLoading()) {
+<div class="stack">
+  @if (state.isBookingsLoading()) {
+    <section class="card cardin d1" aria-busy="true">
       <p class="sr-only">Cargando estadías</p>
-      <div class="mgrid" aria-hidden="true">
-        @for (i of skeletonTiles; track i) {
-          <div class="mtile">
-            <span class="skel deep line w-80"></span>
-            <span class="skel deep sk-value w-100"></span>
-            <span class="skel deep line sm w-120"></span>
-          </div>
-        }
-      </div>
-    } @else {
-      <div class="mgrid">
-        @for (m of metrics(); track m.label) {
-          <div class="mtile">
-            <span class="k-label">{{ m.label }}</span>
-            <b>{{ m.value }}</b>
-            <span class="arr-meta">{{ m.sub }}</span>
-          </div>
-        }
-      </div>
-    }
-  </section>
-
-  <section class="card cardin d2 s5">
-    @if (focusStay(); as focus) {
-      <div class="card-h"><h2 class="card-t">{{ focus.title }}</h2></div>
-      <div class="arr-who place">{{ place(focus.stay) }}</div>
-      <div class="rd-dates">
-        <div><span>Llegada</span><b>{{ date(focus.stay.checkIn) }}</b></div>
-        <div class="rd-n">{{ nights(focus.stay) }}</div>
-        <div class="end"><span>Salida</span><b>{{ date(focus.stay.checkOut) }}</b></div>
-      </div>
-      <div class="rd-list">
-        <div class="rd-row"><span>Reserva</span><b class="mono">{{ code(focus.stay) }}</b></div>
-        <div class="rd-row"><span>Canal</span><b>{{ source(focus.stay).label }}</b></div>
-        <div class="rd-row">
-          <span>Estado</span>
-          <span class="st {{ bookingStatus(focus.stay).tone }}">{{ bookingStatus(focus.stay).label }}</span>
-        </div>
-        <div class="rd-row"><span>Total</span><b class="mono">{{ money(focus.stay.totalAmount) }}</b></div>
-      </div>
-    } @else if (state.isBookingsLoading()) {
       <div aria-hidden="true">
-        <div class="card-h"><span class="skel sk-title w-120"></span></div>
-        <span class="skel line w-200"></span>
-        <div class="rd-dates">
+        <div class="card-h"><span class="skel line w-120"></span></div>
+        <span class="skel sk-place w-200"></span>
+        <span class="skel line w-160"></span>
+        <div class="trip">
           <div><span class="skel deep line sm w-60"></span><span class="skel deep sk-date w-80"></span></div>
           <span class="skel deep line sm w-60"></span>
           <div class="end"><span class="skel deep line sm w-60"></span><span class="skel deep sk-date w-80"></span></div>
         </div>
-        <div class="rd-list">
-          @for (i of skeletonRows; track i) {
-            <div class="rd-row"><span class="skel line w-60"></span><span class="skel line w-100"></span></div>
-          }
+      </div>
+    </section>
+  } @else if (focus(); as f) {
+    <section class="card cardin d1" aria-labelledby="focus-title">
+      <div class="card-h">
+        <h2 class="card-t" id="focus-title">{{ f.title }}</h2>
+        <span class="st {{ f.word.tone }}">{{ f.word.label }}</span>
+      </div>
+      <p class="place">{{ f.stay.propertyName || 'Propiedad no disponible' }}</p>
+      <p class="sub">
+        @if (f.stay.unitName) {
+          <span>{{ f.stay.unitName }}</span>
+        }
+        <span>Reserva <span class="mono">{{ code(f.stay) }}</span></span>
+        <span>{{ source(f.stay) }}</span>
+      </p>
+
+      <!-- the stay as a track from arrival to departure; while the guest is in, the filled part is the nights already spent -->
+      <div class="trip">
+        <div>
+          <span>Llegada</span>
+          <b>{{ date(f.stay.checkIn) }}</b>
+        </div>
+        <div class="track-wrap">
+          <span class="nights">{{ nights(f.stay) }}</span>
+          <span class="track" [class.live]="f.progress !== null" aria-hidden="true">
+            @if (f.progress !== null) {
+              <span class="fill" [style.--p]="f.progress"></span>
+              <span class="today" [style.--p]="f.progress"></span>
+            }
+          </span>
+        </div>
+        <div class="end">
+          <span>Salida</span>
+          <b>{{ date(f.stay.checkOut) }}</b>
         </div>
       </div>
-    } @else {
-      <div class="card-h"><h2 class="card-t">Estadías</h2></div>
-      <p class="feedback">{{ state.bookingsError() || 'Todavía no tiene estadías.' }}</p>
-    }
-  </section>
+
+      <div class="foot">
+        <div class="total">
+          <span>Total de la reserva</span>
+          <b>{{ money(f.stay.totalAmount) }}</b>
+        </div>
+        <button type="button" class="linkbtn" (click)="showStays.emit()">Ver estadías</button>
+      </div>
+    </section>
+  } @else {
+    <section class="soon cardin d1">
+      <b>Todavía no tiene estadías</b>
+      <span>{{ state.bookingsError() || 'Aquí verás su estadía actual o la próxima en cuanto reserve.' }}</span>
+    </section>
   }
 
-  <section class="card cardin d3 s12">
+  <section class="card cardin d2" aria-labelledby="notes-title">
     <div class="card-h">
-      <h2 class="card-t">Para tener en cuenta</h2>
-      <button type="button" class="linkbtn" (click)="showNotes.emit()">Ver todas las notas</button>
+      <h2 class="card-t" id="notes-title">Preferencias y notas importantes</h2>
+      <button type="button" class="iconbtn sm" aria-label="Nueva nota" title="Nueva nota" (click)="addNote.emit()">
+        <ng-icon name="bootstrapPlusLg" size="14px" aria-hidden="true"></ng-icon>
+      </button>
     </div>
     @if (state.isNotesLoading() && state.notes().length === 0) {
       <p class="sr-only">Cargando notas</p>
@@ -91,6 +86,56 @@
       </div>
     } @else {
       <p class="feedback">Sin notas fijadas, preferencias ni incidentes registrados.</p>
+    }
+  </section>
+
+  @if (upcoming(); as next) {
+    <section class="card cardin d3" aria-labelledby="next-title">
+      <div class="card-h">
+        <h2 class="card-t" id="next-title">Próxima estadía</h2>
+        <span class="st {{ status(next).tone }}">{{ status(next).label }}</span>
+      </div>
+      <button type="button" class="next" (click)="showStays.emit()">
+        <span class="cal" aria-hidden="true">
+          <span class="cal-m">{{ month(next) }}</span>
+          <span class="cal-d">{{ day(next) }}</span>
+        </span>
+        <span class="next-txt">
+          <b>{{ next.propertyName || 'Propiedad no disponible' }}</b>
+          <span class="sub">
+            <span>{{ range(next) }}</span>
+            <span>{{ nights(next) }}</span>
+          </span>
+        </span>
+        <ng-icon class="chev" name="bootstrapChevronRight" size="16px" aria-hidden="true"></ng-icon>
+      </button>
+    </section>
+  }
+
+  <section class="card cardin d4" aria-labelledby="recent-title">
+    <div class="card-h">
+      <h2 class="card-t" id="recent-title">Actividad reciente</h2>
+      <button type="button" class="linkbtn" (click)="showActivity.emit()">Ver todo</button>
+    </div>
+    @if (state.isActivityLoading() && recent().length === 0) {
+      <p class="sr-only">Cargando actividad</p>
+      <ul class="recent" aria-hidden="true">
+        @for (i of skeletonEvents; track i) {
+          <li><span class="skel sk-node"></span><span class="skel line w-160"></span></li>
+        }
+      </ul>
+    } @else if (recent().length > 0) {
+      <ul class="recent">
+        @for (e of recent(); track e.id) {
+          <li>
+            <app-activity-node [icon]="e.icon" />
+            <span class="recent-t">{{ e.title }}</span>
+            <span class="when">{{ when(e, false) }}</span>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="feedback">Todavía no hay actividad. Aquí verás notas, correos y reservas en cuanto ocurran.</p>
     }
   </section>
 </div>

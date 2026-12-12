@@ -1,0 +1,220 @@
+/* Hallmark · redesign: full · scope: app · shape: app screen · theme: brand · part of the guest profile, stamped in full in guest-profile.css */
+/* Hallmark · dismissed 26a · focus rings for .chip, .linkbtn, .iconbtn and the inputs live in crm-ui.css, which Angular adds through styleUrls */
+/* Hallmark · dismissed 34 · overflow-x: clip on html and body lives in src/styles.css; a component stylesheet cannot reach them */
+/* Hallmark · waive 26b · no disabled attribute on any own control in this folder · the guest profile's shared controls take their pressed and disabled looks from crm-ui.css and app-button */
+
+:host {
+  display: block;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.acts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filters {
+  margin-bottom: 8px;
+}
+
+.feedback.err {
+  margin-top: 8px;
+}
+
+/* Day headings in sentence case: "Hoy, 12 de diciembre" */
+.day {
+  margin: 20px 0 8px;
+  font: 600 13px/18px var(--font-sans);
+  color: var(--ink-muted);
+}
+
+/* The rail: each event's node sits on one line that runs down the day */
+.rail {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ev {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-radius: 12px;
+}
+
+.ev::before {
+  content: '';
+  position: absolute;
+  top: 28px;
+  bottom: 0;
+  left: 13.5px;
+  width: 1px;
+  background: var(--line);
+}
+
+.ev:last-child {
+  padding-bottom: 0;
+}
+
+.ev:last-child::before {
+  display: none;
+}
+
+/* the note just saved is tinted for a moment, so the eye finds it */
+.ev.fresh {
+  background: var(--primary-soft);
+  box-shadow: 0 0 0 8px var(--primary-soft);
+  transition: background-color 0.6s var(--ease-out), box-shadow 0.6s var(--ease-out);
+}
+
+.ev-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  padding-top: 4px;
+}
+
+.ev-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ev-t {
+  min-width: 0;
+  font: 600 14px/20px var(--font-sans);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.ev-when {
+  margin-left: auto;
+  flex: none;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pinned {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font: 500 12px/16px var(--font-sans);
+  color: var(--primary-text);
+}
+
+.ev-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-muted);
+}
+
+.ev-meta .st {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.ev-body {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.note-acts {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+  margin-left: -8px;
+}
+
+.iconbtn.sm.on {
+  color: var(--primary-text);
+  background: var(--primary-soft);
+}
+
+.iconbtn.sm.danger:hover {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.stars {
+  display: inline-flex;
+  gap: 2px;
+  color: var(--line-strong);
+}
+
+.stars .on {
+  color: var(--warning);
+}
+
+.more {
+  display: block;
+  margin-top: 16px;
+  white-space: nowrap;
+}
+
+.sk-node {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 9999px;
+}
+
+/* Dialogs */
+.modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.ta-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.count {
+  margin-left: auto;
+  font-family: var(--font-mono);
+}
+
+.preview {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--surface-sunken);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ev.fresh {
+    transition: none;
+  }
+}

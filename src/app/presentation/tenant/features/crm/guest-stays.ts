@@ -175,6 +175,16 @@ export function formatMoney(amount: number): string {
   return MONEY.format(amount);
 }
 
+const STARS = 5;
+
+/** Five flags, true for each star a rating fills. */
+export function starsOf(rate: number): boolean[] {
+  return Array.from({ length: STARS }, (_, i) => i < Math.round(rate));
+}
+
+/** [0, 1, …, n - 1], for placeholder rows. */
+export const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
+
 export function initials(name: string): string {
   return (
     name

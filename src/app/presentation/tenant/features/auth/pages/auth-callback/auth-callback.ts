@@ -15,11 +15,15 @@ import { sessionRoute } from '@/presentation/tenant/features/auth/session-route'
   selector: 'app-auth-callback',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="card in">
-      <p class="muted" role="status">{{ t().signingIn }}</p>
+    <span class="sun sun-a" aria-hidden="true"></span>
+    <span class="sun sun-b" aria-hidden="true"></span>
+    <div class="loader in" role="status">
+      <img src="/images/lyhost-logo-white.svg" alt="LyHost" width="120" height="44" />
+      <span class="spinner" aria-hidden="true"></span>
+      <p>{{ t().signingIn }}</p>
     </div>
   `,
-  styleUrls: ['../../styles/auth-shell.css'],
+  styleUrls: ['../../styles/auth-shell.css', './auth-callback.css'],
 })
 export class AuthCallbackComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);

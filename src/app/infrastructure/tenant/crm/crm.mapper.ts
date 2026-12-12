@@ -87,6 +87,7 @@ export class CrmMapper {
       phone: dto.phone ?? '',
       status: CrmMapper.toGuestStatus(dto.status),
       tags: dto.tags,
+      ...(dto.bookings && { bookings: CrmMapper.toGuestBookings(dto.bookings) }),
     };
   }
 
