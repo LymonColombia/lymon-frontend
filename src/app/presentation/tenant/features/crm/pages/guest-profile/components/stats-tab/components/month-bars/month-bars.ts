@@ -54,7 +54,7 @@ export class MonthBarsComponent {
   /** What the chart counts, for the hidden table's caption and header ("Noches"). */
   readonly measure = input.required<string>();
   /** Formats an axis tick ("4", "$1.2M"). */
-  readonly tickText = input<(value: number) => string>((v) => String(v));
+  readonly tickText = input<(value: number) => string>(String);
   /** Print the value on every column that has one; otherwise it shows on hover only. */
   readonly labelled = input(false);
   readonly reference = input<MonthBarsReference | null>(null);
