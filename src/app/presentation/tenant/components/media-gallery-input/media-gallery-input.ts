@@ -135,6 +135,7 @@ export class MediaGalleryInputComponent {
   readonly announcement = signal('');
 
   protected readonly accept = [...ALLOWED_IMAGE_TYPES].join(',');
+  protected readonly inputId = `gallery-files-${nextId++}`;
   protected readonly maxSize = formatBytes(MAX_IMAGE_BYTES);
   protected readonly percent = PERCENT;
 

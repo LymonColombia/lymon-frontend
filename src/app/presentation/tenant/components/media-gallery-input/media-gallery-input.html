@@ -38,15 +38,10 @@
           }
           @case ('uploading') {
             <span class="tile-veil" animate.enter="veil-in" animate.leave="veil-out">
-              <span
-                class="ring"
-                [class.ring--wait]="tile.progress === 0"
-                role="progressbar"
-                aria-valuemin="0"
-                [attr.aria-valuemax]="percent"
-                [attr.aria-valuenow]="percentOf(tile)"
-                [attr.aria-label]="'Subiendo ' + tile.name"
-              >
+              <span class="ring" [class.ring--wait]="tile.progress === 0">
+                <progress class="sr-only" [max]="percent" [value]="percentOf(tile)" [attr.aria-label]="'Subiendo ' + tile.name">
+                  {{ percentOf(tile) }}%
+                </progress>
                 <svg viewBox="0 0 36 36" aria-hidden="true">
                   <circle class="ring-track" cx="18" cy="18" r="15.5" />
                   <circle
@@ -138,9 +133,11 @@
       <span class="zone-h">o haz clic para elegirlas</span>
       <span class="zone-h">JPG, PNG o WebP, hasta {{ maxSize }} cada una</span>
     </button>
+    <label class="sr-only" [for]="inputId">Elegir fotos</label>
     <input
       #fileInput
       type="file"
+      [id]="inputId"
       multiple
       hidden
       [accept]="accept"
