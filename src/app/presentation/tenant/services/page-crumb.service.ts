@@ -1,9 +1,12 @@
 import { Injectable, signal } from '@angular/core';
+import { Params } from '@angular/router';
 
 export interface CrumbStep {
   readonly label: string;
   /** Set on every step but the last, which is the page itself. */
   readonly route?: string;
+  /** Carried on the link, so a step back lands on the list as it was left (its filters). */
+  readonly queryParams?: Params | null;
 }
 
 /**
