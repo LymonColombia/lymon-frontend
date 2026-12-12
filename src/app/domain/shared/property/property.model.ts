@@ -57,7 +57,10 @@ export interface CreatePropertyDto {
   hostEmail: string;
 }
 
-export type UpdatePropertyDto = CreatePropertyDto;
+export interface UpdatePropertyDto extends CreatePropertyDto {
+  /** The whole gallery in display order; replaces the stored one. */
+  mediaKeys?: string[];
+}
 
 export interface PropertyDetail {
   id: string;
@@ -75,6 +78,8 @@ export interface PropertyDetail {
   cancellationPolicy: CancellationPolicy;
   hostPhone: string;
   hostEmail: string;
+  /** Gallery photo URLs in display order. */
+  mediaUrls?: string[];
 }
 
 export interface UpdateUnitMediaKeysDto {
