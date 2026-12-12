@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { map, switchMap } from 'rxjs/operators';
+import { endWith, ignoreElements, switchMap } from 'rxjs/operators';
 import { StorageRepository } from '@/domain/tenant/storage/storage.repository';
 import { MediaCategory, UploadedFile } from '@/domain/tenant/storage/storage.model';
 
@@ -15,7 +15,7 @@ export class UploadFileUseCase {
         switchMap(({ presignedUrl, fileUrl, key }) =>
           this.storageRepository
             .uploadToPresignedUrl(presignedUrl, file)
-            .pipe(map(() => ({ fileUrl, key, fileName: file.name, contentType: file.type }))),
+            .pipe(ignoreElements(), endWith({ fileUrl, key, fileName: file.name, contentType: file.type })),
         ),
       );
   }
