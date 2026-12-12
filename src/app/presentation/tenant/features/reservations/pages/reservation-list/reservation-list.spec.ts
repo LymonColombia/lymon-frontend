@@ -354,6 +354,70 @@ describe('TenantReservations', () => {
     });
   });
 
+  describe('check-in with travelers', () => {
+    const reservation = (patch: Partial<ReservationViewModel> = {}): ReservationViewModel => ({
+      id: 'r1', reservationNumber: 1, guestName: 'Ana', guestEmail: '', guestPhone: '',
+      propertyName: 'P', unitName: 'U', checkIn: '2020-01-01', checkOut: '2020-01-03',
+      status: 'Confirmada', totalAmount: 0, createdAt: '', guestsCount: 1, notes: '', ...patch,
+    });
+    const travelers = [{ fullName: 'Ana', documentType: 'CC', documentNumber: '1020448315', nationality: 'CO' }];
+    let checkIn: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      checkIn = vi.fn().mockReturnValue(of(undefined));
+      (component as unknown as { checkInReservationUseCase: { execute: unknown } }).checkInReservationUseCase = { execute: checkIn };
+    });
+
+    it('should open the travelers dialog instead of checking in when guestsCount > 1 and date reached', () => {
+      const res = reservation({ guestsCount: 2 });
+      component.selectedReservation.set(res);
+
+      component.onCheckInButtonClicked(res);
+
+      expect(component.showCheckInTravelers()).toBe(true);
+      expect(checkIn).not.toHaveBeenCalled();
+    });
+
+    it('should check in directly with no travelers when guestsCount is 1', () => {
+      const res = reservation({ guestsCount: 1 });
+      component.selectedReservation.set(res);
+
+      component.onCheckInButtonClicked(res);
+
+      expect(checkIn).toHaveBeenCalledWith('r1', undefined);
+      expect(component.showCheckInTravelers()).toBe(false);
+    });
+
+    it('should show the info modal and not the travelers dialog when the date is not reached', () => {
+      const res = reservation({ guestsCount: 3, checkIn: '2999-01-01' });
+      component.selectedReservation.set(res);
+
+      component.onCheckInButtonClicked(res);
+
+      expect(component.showCheckInInfoModal()).toBe(true);
+      expect(component.showCheckInTravelers()).toBe(false);
+      expect(checkIn).not.toHaveBeenCalled();
+    });
+
+    it('should pass travelers to the use case and close the dialog on success', () => {
+      component.selectedReservation.set(reservation({ guestsCount: 2 }));
+      component.showCheckInTravelers.set(true);
+
+      component.checkInReservation(travelers);
+
+      expect(checkIn).toHaveBeenCalledWith('r1', travelers);
+      expect(component.showCheckInTravelers()).toBe(false);
+    });
+
+    it('should close the travelers dialog when closeDetails() is called', () => {
+      component.showCheckInTravelers.set(true);
+
+      component.closeDetails();
+
+      expect(component.showCheckInTravelers()).toBe(false);
+    });
+  });
+
   describe('removed keyboard handlers', () => {
     it('should no longer expose onEscapeKey or onCheckInAttempt', () => {
       expect((component as unknown as Record<string, unknown>)['onEscapeKey']).toBeUndefined();

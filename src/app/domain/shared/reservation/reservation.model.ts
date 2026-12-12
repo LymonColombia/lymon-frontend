@@ -1,3 +1,12 @@
+/** A person staying, as registered at check-in (payer first, then companions). */
+export interface CheckInTraveler {
+    fullName: string;
+    documentType: string;
+    documentNumber: string;
+    /** ISO country code, e.g. CO. */
+    nationality: string;
+}
+
 export interface Reservation {
     id: string;
     reservationNumber?: number;

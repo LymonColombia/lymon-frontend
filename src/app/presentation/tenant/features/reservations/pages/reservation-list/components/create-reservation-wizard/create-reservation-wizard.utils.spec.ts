@@ -5,6 +5,7 @@ import {
   docKey,
   fmtDoc,
   nightsBetween,
+  parseCompanions,
   validateStep,
 } from './create-reservation-wizard.utils';
 
@@ -150,6 +151,78 @@ describe('create-reservation-wizard utils', () => {
       expect(buildNotes(form({ companions, notes: 'Cuna' }))).toBe(
         'Acompañantes: Luis Gómez (CC 1234567); Mia Gómez · menor\nCuna',
       );
+    });
+  });
+
+  describe('parseCompanions()', () => {
+    const comp = (patch: Partial<ReservationForm['companions'][number]>) => ({
+      id: 1, name: 'X', docType: 'CC' as const, doc: '', minor: false, ...patch,
+    });
+
+    it('should return [] when there is no companions line', () => {
+      expect(parseCompanions('Llegada tardía')).toEqual([]);
+      expect(parseCompanions('')).toEqual([]);
+    });
+
+    it('should round-trip a companion with document', () => {
+      const notes = buildNotes(form({ companions: [comp({ name: 'Luis Gómez', docType: 'CE', doc: '912.345' })] }))!;
+
+      expect(parseCompanions(notes)).toEqual([{ name: 'Luis Gómez', docType: 'CE', doc: '912345', minor: false }]);
+    });
+
+    it('should default a companion without document to CC', () => {
+      const notes = buildNotes(form({ companions: [comp({ name: 'Luis Gómez' })] }))!;
+
+      expect(parseCompanions(notes)).toEqual([{ name: 'Luis Gómez', docType: 'CC', doc: '', minor: false }]);
+    });
+
+    it('should default minors without document to TI', () => {
+      const notes = buildNotes(form({ companions: [comp({ name: 'Mia Gómez', docType: 'TI', minor: true })] }))!;
+
+      expect(parseCompanions(notes)).toEqual([{ name: 'Mia Gómez', docType: 'TI', doc: '', minor: true }]);
+    });
+
+    it('should keep the document of a minor', () => {
+      const notes = buildNotes(form({ companions: [comp({ name: 'Mia Gómez', docType: 'TI', doc: '1012345678', minor: true })] }))!;
+
+      expect(parseCompanions(notes)).toEqual([{ name: 'Mia Gómez', docType: 'TI', doc: '1012345678', minor: true }]);
+    });
+
+    it('should round-trip multiple companions and ignore extra free-text lines', () => {
+      const notes = buildNotes(
+        form({
+          companions: [
+            comp({ id: 1, name: 'Luis Gómez', doc: '1234567' }),
+            comp({ id: 2, name: 'Mia Gómez', docType: 'TI', minor: true }),
+            comp({ id: 3, name: 'John Smith', docType: 'PA', doc: 'AB1234567' }),
+          ],
+          notes: 'Cuna\nLlegada tardía',
+        }),
+      )!;
+
+      expect(parseCompanions(notes)).toEqual([
+        { name: 'Luis Gómez', docType: 'CC', doc: '1234567', minor: false },
+        { name: 'Mia Gómez', docType: 'TI', doc: '', minor: true },
+        { name: 'John Smith', docType: 'PA', doc: 'AB1234567', minor: false },
+      ]);
+    });
+
+    it('should find the companions line when it is not the first line', () => {
+      expect(parseCompanions('Cuna\nAcompañantes: Luis Gómez (CC 1234567)')).toEqual([
+        { name: 'Luis Gómez', docType: 'CC', doc: '1234567', minor: false },
+      ]);
+    });
+
+    it('should keep parentheses in the name when they are not a valid document', () => {
+      expect(parseCompanions('Acompañantes: Luis (el tío)')).toEqual([
+        { name: 'Luis (el tío)', docType: 'CC', doc: '', minor: false },
+      ]);
+    });
+
+    it('should skip empty entries', () => {
+      expect(parseCompanions('Acompañantes: ; Luis Gómez')).toEqual([
+        { name: 'Luis Gómez', docType: 'CC', doc: '', minor: false },
+      ]);
     });
   });
 });

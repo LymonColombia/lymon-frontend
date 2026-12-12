@@ -6,6 +6,7 @@ import { NgIconComponent, provideIcons } from '@ng-icons/core';
 import { bootstrapPeople, bootstrapSearch, bootstrapCalendarEvent, bootstrapPlusCircle } from '@ng-icons/bootstrap-icons';
 import { forkJoin } from 'rxjs';
 import { CreateReservationWizardComponent } from './components/create-reservation-wizard/create-reservation-wizard';
+import { CheckInDialogComponent } from './components/check-in-dialog/check-in-dialog';
 import { GetReservationsUseCase } from '@/domain/shared/reservation/use-cases/get-reservations.use-case';
 import { ConfirmReservationUseCase } from '@/domain/shared/reservation/use-cases/confirm-reservation.use-case';
 import { CheckInReservationUseCase } from '@/domain/shared/reservation/use-cases/check-in-reservation.use-case';
@@ -15,7 +16,7 @@ import { UpdateReservationUseCase } from '@/domain/shared/reservation/use-cases/
 import { GetPropertiesUseCase } from '@/domain/shared/property/use-cases/get-properties.use-case';
 import { GetUnitsUseCase } from '@/domain/shared/property/use-cases/get-units.use-case';
 import { GetTenantGuestsUseCase } from '@/domain/tenant/tenant-guest/use-cases/get-tenant-guests.use-case';
-import { Reservation as DomainReservation } from '@/domain/shared/reservation/reservation.model';
+import { CheckInTraveler, Reservation as DomainReservation } from '@/domain/shared/reservation/reservation.model';
 import { ROOM_MESSAGES } from '@/domain/shared/property/room.constants';
 import { SelectComponent, SelectOption } from '@/presentation/shared/components/select/select';
 import { UiButtonComponent } from '@/presentation/shared/ui/ui-button/ui-button';
@@ -80,7 +81,7 @@ const STATUS_FILTER_OPTIONS: SelectOption[] = [
 
 @Component({
   selector: 'app-tenant-reservations',
-  imports: [CommonModule, FormsModule, NgIconComponent, CreateReservationWizardComponent, SelectComponent, UiButtonComponent, UiIconComponent, UiDrawerComponent, UiDialogComponent, ReservationCalendarComponent],
+  imports: [CommonModule, FormsModule, NgIconComponent, CreateReservationWizardComponent, CheckInDialogComponent, SelectComponent, UiButtonComponent, UiIconComponent, UiDrawerComponent, UiDialogComponent, ReservationCalendarComponent],
   templateUrl: './reservation-list.html',
   styleUrls: ['../../styles/reservation-panel.css', './reservation-list.css'],
   viewProviders: [
@@ -231,6 +232,8 @@ export class TenantReservations implements OnInit {
   };
 
   showCheckInInfoModal = signal(false);
+  /** Check-in with companions: their documents are asked first. */
+  showCheckInTravelers = signal(false);
 
   ngOnInit(): void {
     this.loadReferenceDataAndReservations();
@@ -419,6 +422,7 @@ export class TenantReservations implements OnInit {
   closeDetails() {
     this.selectedReservation.set(null);
     this.statusActionError.set(null);
+    this.showCheckInTravelers.set(false);
   }
 
   onSearchChange(event: Event) {
@@ -467,16 +471,17 @@ export class TenantReservations implements OnInit {
     });
   }
 
-  checkInReservation() {
+  checkInReservation(travelers?: CheckInTraveler[]) {
     const reservation = this.selectedReservation();
     if (!reservation || this.isProcessingStatus()) return;
 
     this.isProcessingStatus.set(true);
     this.statusActionError.set(null);
 
-    this.checkInReservationUseCase.execute(reservation.id).subscribe({
+    this.checkInReservationUseCase.execute(reservation.id, travelers).subscribe({
       next: () => {
         this.isProcessingStatus.set(false);
+        this.showCheckInTravelers.set(false);
         this.closeDetails();
         this.loadReferenceDataAndReservations();
       },
@@ -619,6 +624,11 @@ export class TenantReservations implements OnInit {
     if (this.isProcessingStatus()) return;
     if (!this.isCheckInDateReached(res.checkIn)) {
       this.openCheckInInfoModal();
+      return;
+    }
+    if (res.guestsCount > 1) {
+      this.statusActionError.set(null);
+      this.showCheckInTravelers.set(true);
       return;
     }
     this.checkInReservation();

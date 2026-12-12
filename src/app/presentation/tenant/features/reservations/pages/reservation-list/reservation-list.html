@@ -252,6 +252,20 @@
     <app-ui-button dialogActions (click)="closeCheckInInfoModal()">Entendido</app-ui-button>
   </app-ui-dialog>
 
+  @if (showCheckInTravelers()) {
+    @if (selectedReservation(); as res) {
+      <app-check-in-dialog
+        [guestName]="res.guestName"
+        [guestsCount]="res.guestsCount"
+        [notes]="res.notes"
+        [busy]="isProcessingStatus()"
+        [error]="statusActionError() ?? ''"
+        (confirmed)="checkInReservation($event)"
+        (closed)="showCheckInTravelers.set(false)"
+      />
+    }
+  }
+
   @if (showWizard()) {
   <app-create-reservation-wizard (closeWizard)="closeWizard()"
     (reservationCreated)="onReservationCreated()"></app-create-reservation-wizard>

@@ -162,6 +162,35 @@ export function buildNotes(f: ReservationForm): string | undefined {
     const doc = docKey(c.doc) ? ` (${docTypeOf(c.docType).v} ${docKey(c.doc)})` : '';
     return `${c.name.trim()}${doc}${c.minor ? ' · menor' : ''}`;
   });
-  const parts = [comps.length ? `Acompañantes: ${comps.join('; ')}` : '', f.notes.trim()].filter(Boolean);
+  const parts = [comps.length ? `${COMPANIONS_PREFIX}${comps.join('; ')}` : '', f.notes.trim()].filter(Boolean);
   return parts.length ? parts.join('\n') : undefined;
+}
+
+const COMPANIONS_PREFIX = 'Acompañantes: ';
+const MINOR_SUFFIX = ' · menor';
+
+/** Reads back the companions `buildNotes` wrote, so check-in can register them as guests. */
+export function parseCompanions(notes: string): Omit<Companion, 'id'>[] {
+  const line = notes.split('\n').find((l) => l.startsWith(COMPANIONS_PREFIX));
+  if (!line) return [];
+  return line
+    .slice(COMPANIONS_PREFIX.length)
+    .split('; ')
+    .filter((part) => part.trim())
+    .map((part) => {
+      const minor = part.endsWith(MINOR_SUFFIX);
+      let rest = minor ? part.slice(0, -MINOR_SUFFIX.length) : part;
+      let docType: DocType = minor ? 'TI' : 'CC';
+      let doc = '';
+      const open = rest.lastIndexOf(' (');
+      if (rest.endsWith(')') && open > 0) {
+        const [type, num] = rest.slice(open + 2, -1).split(' ');
+        if (DOC_TYPES.some((d) => d.v === type) && num) {
+          docType = type as DocType;
+          doc = num;
+          rest = rest.slice(0, open);
+        }
+      }
+      return { name: rest.trim(), docType, doc, minor };
+    });
 }
