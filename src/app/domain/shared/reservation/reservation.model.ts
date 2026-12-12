@@ -22,6 +22,8 @@ export interface Reservation {
     guestsCount: number;
     pricePerNight: number;
     totalPrice: number;
+    /** Guest-category discount applied at booking (0-100); totalPrice already includes it. */
+    discountPercent?: number;
     notes?: string;
     externalReservationId?: string;
     cancelledAt?: string;

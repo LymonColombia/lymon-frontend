@@ -11,6 +11,8 @@ import {
   GetCrmGuestsParams,
   GetCrmGuestsResponse,
   GetCrmGuestStatsResponse,
+  GuestCategory,
+  SaveGuestCategoryRequest,
   SendCrmGuestMessageRequest,
   UpdateCrmGuestNoteRequest,
   UpdateCrmGuestTagsRequest,
@@ -95,6 +97,30 @@ export class CrmRepositoryImpl extends CrmRepository {
       `${BASE_URL}${environment.crm.guestsEndpoint}/${guestId}/tags`,
       data,
     );
+  }
+
+  getGuestCategories(guestId?: string): Observable<GuestCategory[]> {
+    const url = guestId
+      ? `${BASE_URL}${environment.crm.guestsEndpoint}/${guestId}/categories`
+      : `${BASE_URL}/guest-categories`;
+    return this.http.get<{ data: GuestCategory[] }>(url).pipe(map((res) => res.data));
+  }
+
+  saveGuestCategory(data: SaveGuestCategoryRequest, id?: string): Observable<GuestCategory> {
+    const request = id
+      ? this.http.patch<{ data: GuestCategory }>(`${BASE_URL}/guest-categories/${id}`, data)
+      : this.http.post<{ data: GuestCategory }>(`${BASE_URL}/guest-categories`, data);
+    return request.pipe(map((res) => res.data));
+  }
+
+  deleteGuestCategory(id: string): Observable<void> {
+    return this.http.delete<void>(`${BASE_URL}/guest-categories/${id}`);
+  }
+
+  setGuestCategories(guestId: string, categoryIds: string[]): Observable<GuestCategory[]> {
+    return this.http
+      .put<{ data: GuestCategory[] }>(`${BASE_URL}${environment.crm.guestsEndpoint}/${guestId}/categories`, { categoryIds })
+      .pipe(map((res) => res.data));
   }
 
   getGuestStats(guestId: string): Observable<GetCrmGuestStatsResponse> {
