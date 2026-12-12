@@ -1,58 +1,681 @@
+:host {
+  display: block;
+  font-family: var(--font-sans);
+  color: var(--ink);
+}
+
+/* ── Gallery ─────────────────────────────────────────────────────────── */
+
 .gallery {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--space-2);
+  margin: calc(-1 * var(--space-2));
+  padding: var(--space-2);
+  border-radius: var(--ly-r-lg);
+  outline: 2px dashed transparent;
+  outline-offset: -2px;
+  transition:
+    background-color 180ms var(--ease-out),
+    outline-color 180ms var(--ease-out);
 }
 
-.file-input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
+/* files hovering anywhere over the gallery */
+.gallery.file-drop--over {
+  background: var(--primary-soft);
+  outline-color: var(--primary-text);
 }
 
-.drop-file {
-  position: relative;
-  display: inline-flex;
-}
-
-.gallery-grid {
+.grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.gallery-thumb {
+.tile,
+.add-slot {
   position: relative;
-  aspect-ratio: 1 / 1;
-  border-radius: 8px;
-  overflow: hidden;
-  background: #f1f1f1;
+  aspect-ratio: 1;
+  min-width: 0;
 }
 
-.gallery-thumb img {
+.tile {
+  border-radius: var(--ly-r-lg);
+  overflow: hidden;
+  background: var(--surface-sunken);
+  box-shadow: var(--ly-shadow-sm);
+  cursor: grab;
+  transition:
+    opacity 160ms var(--ease-out),
+    transform 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out);
+}
+
+.tile:active {
+  cursor: grabbing;
+}
+
+/* the tile being dragged leaves a ghost where it will land */
+.tile--lifted {
+  opacity: 0.35;
+  transform: scale(0.94);
+  box-shadow: none;
+}
+
+.tile-img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  display: block;
+  transition:
+    filter 240ms var(--ease-out),
+    transform 240ms var(--ease-out);
 }
 
-.thumb-remove {
+.tile--queued .tile-img {
+  filter: grayscale(1) blur(1px);
+  transform: scale(1.04);
+}
+
+.tile--uploading .tile-img {
+  filter: blur(1px);
+  transform: scale(1.04);
+}
+
+.tile--error .tile-img {
+  filter: grayscale(1);
+}
+
+/* number = position in the gallery; the focusable handle for keyboard reordering */
+.tile-order {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  z-index: 1;
+  top: 6px;
+  left: 6px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--ly-r-full);
+  background: color-mix(in srgb, var(--surface-raised) 88%, transparent);
+  color: var(--ink);
+  font: 600 12px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--ly-shadow-sm);
+  cursor: grab;
+}
+
+.tile-order:focus-visible,
+.tile-x:focus-visible,
+.tile-retry:focus-visible,
+.add:focus-visible,
+.zone:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.tile-x {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  right: 6px;
+  display: inline-grid;
+  place-items: center;
   width: 24px;
   height: 24px;
-  border: none;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.6);
-  color: #fff;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ly-r-full);
+  background: var(--ink);
+  color: var(--surface-raised);
+  box-shadow: var(--ly-shadow-sm);
   cursor: pointer;
+  transition: transform 140ms var(--ease-out);
 }
 
-.thumb-remove:hover {
-  background: rgba(0, 0, 0, 0.8);
+.tile-x:active {
+  transform: scale(0.88);
+}
+
+@media (hover: hover) {
+  .tile-x {
+    opacity: 0;
+  }
+
+  .tile:hover .tile-x,
+  .tile:focus-within .tile-x,
+  .tile--queued .tile-x,
+  .tile--uploading .tile-x,
+  .tile--error .tile-x {
+    opacity: 1;
+  }
+
+  .tile-x:hover {
+    transform: scale(1.08);
+  }
+}
+
+/* frosted veil over a tile that is not stored yet */
+.tile-veil {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: color-mix(in srgb, var(--surface-raised) 55%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+.tile-veil--err {
+  background: color-mix(in srgb, var(--danger-soft) 80%, transparent);
+}
+
+.tile-note {
+  color: var(--ink);
+  font: 500 12px/16px var(--font-sans);
+}
+
+.tile-veil--err .tile-note {
+  color: var(--danger);
+}
+
+.tile-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--ly-r-full);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: 500 12px/1 var(--font-sans);
+  box-shadow: var(--ly-shadow-sm);
+  cursor: pointer;
+  transition: transform 140ms var(--ease-out);
+}
+
+.tile-retry:hover app-ui-icon {
+  transform: rotate(-120deg);
+}
+
+.tile-retry app-ui-icon {
+  transition: transform 320ms var(--ease-out);
+}
+
+.tile-retry:active {
+  transform: scale(0.95);
+}
+
+/* ── Progress ring ───────────────────────────────────────────────────── */
+
+.ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+
+.ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.ring circle {
+  fill: none;
+  stroke-width: 3;
+}
+
+.ring-track {
+  stroke: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+
+.ring-bar {
+  stroke: var(--primary);
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  transition: stroke-dashoffset 220ms var(--ease-out);
+}
+
+.ring-pct {
+  color: var(--ink);
+  font: 600 12px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+/* waiting for the first byte: a short arc spins instead of sitting at 0 */
+.ring--wait svg {
+  animation: ring-spin 900ms linear infinite;
+}
+
+.ring--wait .ring-bar {
+  stroke-dashoffset: 78;
+}
+
+.ring--idle .ring-track {
+  stroke-dasharray: 3 4;
+}
+
+@keyframes ring-spin {
+  to {
+    transform: rotate(270deg);
+  }
+}
+
+/* stored just now: a check pops, then gets out of the way */
+.tile-check {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.tile-check app-ui-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--ly-r-full);
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: var(--ly-shadow-lg);
+  animation: check-pop 1300ms var(--ease-out) forwards;
+}
+
+@keyframes check-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  22% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  34% {
+    transform: scale(1);
+  }
+  72% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+/* ── Add tile ────────────────────────────────────────────────────────── */
+
+.add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: var(--space-2);
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--ly-r-lg);
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition:
+    background-color 180ms var(--ease-out),
+    border-color 180ms var(--ease-out),
+    color 180ms var(--ease-out),
+    transform 180ms var(--ease-out);
+}
+
+.add:active {
+  transform: scale(0.97);
+}
+
+.add-icon {
+  display: inline-flex;
+  transition: transform 240ms var(--ease-out);
+}
+
+.add-t {
+  font: 500 13px/16px var(--font-sans);
+  text-align: center;
+}
+
+@media (hover: hover) {
+  .add:hover {
+    border-color: var(--primary-text);
+    color: var(--primary-text);
+  }
+
+  .add:hover .add-icon {
+    transform: translateY(-2px);
+  }
+}
+
+.gallery.file-drop--over .add {
+  border-color: var(--primary-text);
+  background: var(--surface-raised);
+  color: var(--primary-text);
+  transform: scale(1.03);
+}
+
+.gallery.file-drop--over .add-icon {
+  animation: nudge 900ms var(--ease-out) infinite;
+}
+
+/* ── Status line ─────────────────────────────────────────────────────── */
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.status b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.status-err,
+.status-err b {
+  color: var(--danger);
+}
+
+.status-hint::before {
+  content: '·';
+  margin-right: var(--space-3);
+}
+
+/* ── Picker dialog ───────────────────────────────────────────────────── */
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: var(--space-6) var(--space-4);
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--ly-r-lg);
+  background: var(--surface);
+  color: var(--ink-muted);
+  font: 400 13px/18px var(--font-sans);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background-color 200ms var(--ease-out),
+    border-color 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
+}
+
+@media (hover: hover) {
+  .zone:hover {
+    border-color: var(--primary-text);
+  }
+}
+
+.zone.file-drop--over {
+  border-color: var(--primary-text);
+  border-style: solid;
+  background: var(--primary-soft);
+  transform: scale(1.015);
+}
+
+.zone--dropped {
+  animation: zone-land 420ms var(--ease-out);
+}
+
+.zone-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--ly-r-md);
+  background: var(--surface-raised);
+  color: var(--ink-muted);
+  box-shadow: var(--ly-shadow-sm);
+  transition: transform 240ms var(--ease-out);
+}
+
+.zone-badge {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--surface);
+  border-radius: var(--ly-r-full);
+  background: var(--primary);
+  color: var(--on-primary);
+  transition: transform 240ms var(--ease-out);
+}
+
+.zone.file-drop--over .zone-icon {
+  transform: translateY(-4px) rotate(-4deg);
+}
+
+.zone.file-drop--over .zone-badge {
+  animation: nudge 800ms var(--ease-out) infinite;
+}
+
+.zone-t {
+  color: var(--ink);
+  font: 600 15px/20px var(--font-sans);
+}
+
+.zone-h {
+  color: var(--ink-muted);
+}
+
+.staged {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--ly-r-md);
+  background: var(--surface-raised);
+  transition:
+    border-color 180ms var(--ease-out),
+    background-color 180ms var(--ease-out);
+}
+
+.row--bad {
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--line));
+  background: var(--danger-soft);
+}
+
+.row-thumb {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: var(--ly-r-sm);
+  overflow: hidden;
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+}
+
+.row-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.row-name {
+  overflow: hidden;
+  color: var(--ink);
+  font: 500 14px/20px var(--font-sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-meta {
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.row--bad .row-meta {
+  color: var(--danger);
+}
+
+/* ── Enter / leave ───────────────────────────────────────────────────── */
+
+.tile-in {
+  animation: tile-in 320ms var(--ease-out) both;
+}
+
+.tile-out {
+  animation: tile-out 200ms var(--ease-out) both;
+}
+
+.veil-in {
+  animation: fade 200ms var(--ease-out) both;
+}
+
+.veil-out {
+  animation: fade 260ms var(--ease-out) reverse both;
+}
+
+.row-in {
+  animation: row-in 260ms var(--ease-out) both;
+}
+
+.row-out {
+  animation: row-out 180ms var(--ease-out) both;
+}
+
+@keyframes tile-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86) translateY(6px);
+  }
+}
+
+@keyframes tile-out {
+  to {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes row-out {
+  to {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+@keyframes nudge {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes zone-land {
+  0% {
+    transform: scale(1.015);
+  }
+  40% {
+    transform: scale(0.985);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile,
+  .tile-img,
+  .zone,
+  .zone-icon,
+  .add,
+  .ring-bar {
+    transition: none;
+  }
+
+  .tile-in,
+  .tile-out,
+  .row-in,
+  .row-out,
+  .zone--dropped,
+  .ring--wait svg,
+  .gallery.file-drop--over .add-icon,
+  .zone.file-drop--over .zone-badge {
+    animation: none;
+  }
+
+  .tile-check app-ui-icon {
+    animation-duration: 1ms;
+    animation-delay: 900ms;
+  }
+
+  .tile--lifted,
+  .zone.file-drop--over,
+  .gallery.file-drop--over .add {
+    transform: none;
+  }
 }
