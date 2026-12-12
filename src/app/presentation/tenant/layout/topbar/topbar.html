@@ -23,7 +23,7 @@
         @if (last) {
           <span class="now" aria-current="page">{{ step.label }}</span>
         } @else {
-          <a class="step" [routerLink]="step.route">{{ step.label }}</a>
+          <a class="step" [routerLink]="step.route" [queryParams]="step.queryParams">{{ step.label }}</a>
           <span class="sep" aria-hidden="true">/</span>
         }
       }

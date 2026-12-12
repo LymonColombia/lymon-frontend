@@ -1,0 +1,56 @@
+<section class="card composer" aria-labelledby="email-composer-title">
+  <div class="card-h">
+    <h2 class="card-t" id="email-composer-title">Nuevo correo</h2>
+    <span class="arr-meta">Para: {{ state.guest()?.email || 'sin correo registrado' }}</span>
+  </div>
+
+  <div class="fields">
+    <div>
+      <label for="msg-subject" class="fld-l">Asunto</label>
+      <input
+        #subjectInput
+        id="msg-subject"
+        class="field-input"
+        type="text"
+        placeholder="Asunto del correo"
+        [value]="subject()"
+        (input)="onSubject(subjectInput.value)"
+      />
+    </div>
+
+    <fieldset class="chips">
+      <legend class="k-label">Plantilla</legend>
+      @for (t of templates; track t.id) {
+        <label class="chip sm" [class.on]="templateId() === t.id">
+          <input class="radio-hidden" type="radio" name="msg-template" [value]="t.id" [checked]="templateId() === t.id" (change)="templateId.set(t.id)" />
+          {{ t.label }}
+        </label>
+      }
+    </fieldset>
+
+    <div>
+      <label for="msg-body" class="sr-only">Mensaje</label>
+      <textarea
+        #bodyBox
+        id="msg-body"
+        class="ta tall"
+        rows="5"
+        placeholder="Escribe el mensaje"
+        [value]="body()"
+        (input)="onBody(bodyBox.value)"
+      ></textarea>
+    </div>
+  </div>
+
+  <div class="send-row">
+    @if (error()) {
+      <p class="feedback err" role="alert">{{ error() }}</p>
+    }
+    <div class="push acts">
+      <app-button variant="secondary" size="medium" [disabled]="isSending()" (clicked)="dismiss.emit()">Cancelar</app-button>
+      <app-button variant="primary" size="medium" [loading]="isSending()" [disabled]="!canSend()" (clicked)="send()">
+        Enviar
+      </app-button>
+    </div>
+  </div>
+</section>

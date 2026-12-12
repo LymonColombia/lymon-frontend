@@ -1,51 +1,66 @@
+/* Hallmark · redesign: full · scope: app · shape: app screen · theme: brand (LyHost .ly-theme, the CRM's cards, chips and status words) · reference: the owner's sketch, a persistent guest column beside a tabbed work area · signature: the stay drawn as a track from arrival to departure, today marked on it while the guest is in house · motion: the CRM's rise, card by card; the tab underline slides · copy: tightened only where a heading moved */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: P, the column and the tabs follow the composition the owner chose on purpose */
+/* Hallmark · dismissed 34 · overflow-x: clip on html and body lives in src/styles.css; a component stylesheet cannot reach them */
+/* Hallmark · waive 26b · no disabled attribute on any own control in this folder · the guest profile's shared controls take their pressed and disabled looks from crm-ui.css and app-button */
+/* Hallmark · dropped bootstrapFileEarmark, bootstrapTelephone · the documents tab has its own icons now, and the phone sits under its label in the column instead of beside an icon */
+/* Hallmark · dropped the Notas and Mensajes tabs, "Más datos" · notes and emails joined the Actividad timeline (old ?tab=notes and ?tab=messages links land there); each figure moved to the column or to Estadísticas */
+
 :host {
   display: block;
+  container: profile / inline-size;
 }
 
+/* Two columns once the page is wide enough: the guest's card at a fixed width, sticky while the work area scrolls */
 .profile {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
+  align-items: start;
+  padding-top: 16px;
 }
 
-/* the header's entrance animation makes it a layer of its own; lift it so its tag popover opens over the tabs */
+/* the header's entrance animation makes it a layer of its own; lift it so its tag popover opens over the work area */
 .profile > app-profile-header {
   position: relative;
   z-index: 2;
 }
 
+@container profile (min-width: 60rem) {
+  .profile {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+
+}
+
+/* The card stays in view while the work area scrolls. It starts where it sticks (16px under the 64px topbar),
+   so it never shifts when scrolling begins; a card taller than the screen gets a negative top from the page
+   (--side-top) and sticks by its bottom once all of it has been seen. */
+@container profile (min-width: 60rem) {
+  .profile > app-profile-header {
+    position: sticky;
+    top: var(--side-top, 80px);
+  }
+}
+
+.work {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
 .gp-acts {
   display: flex;
-  align-items: center;
+  justify-content: center;
   gap: 8px;
-  flex-wrap: wrap;
+  margin-top: 12px;
 }
 
-/* WhatsApp opens outside the app, so it is a link dressed as a secondary button */
-.wa-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 16px;
-  border-radius: 9999px;
-  border: 1px solid var(--line-strong);
-  background: var(--surface-raised);
+/* WhatsApp opens outside the app, so it is a link dressed as the icon buttons beside it */
+a.iconbtn {
   color: var(--ink);
-  font: 500 14px/20px var(--font-sans);
   text-decoration: none;
   box-sizing: border-box;
-  transition: background-color 0.15s;
-}
-
-.wa-link:hover {
-  background: var(--surface-sunken);
-  color: var(--ink);
-}
-
-.wa-link:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 
 .banner {
@@ -118,15 +133,13 @@
 }
 
 /* pressed: controls sink a touch under the pointer */
-.gtab:active,
-.wa-link:active {
+.gtab:active {
   transform: scale(0.98);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .gtab,
-  .gtab::after,
-  .wa-link {
+  .gtab::after {
     transition: none;
   }
 }

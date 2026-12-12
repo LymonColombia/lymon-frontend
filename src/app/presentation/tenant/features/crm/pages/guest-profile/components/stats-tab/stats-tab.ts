@@ -10,58 +10,54 @@ import {
   daysBetween,
   formatMoney,
   formatShortDate,
+  range,
+  starsOf,
   nightsOf,
   today,
 } from '@/presentation/tenant/features/crm/guest-stays';
 import { GuestProfileStateService } from '@/presentation/tenant/features/crm/pages/guest-profile/guest-profile-state.service';
-
-interface Bar {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  cx: number;
-  label: string;
-  value: string;
-  tip: string;
-}
+import {
+  MonthBar,
+  MonthBarsComponent,
+  MonthBarsReference,
+} from '@/presentation/tenant/features/crm/pages/guest-profile/components/stats-tab/components/month-bars/month-bars';
 
 interface Tile {
   label: string;
   value: string;
+  /** A short unit or reference set lighter beside the value ("de 14"). */
+  of?: string;
   sub: string;
 }
 
 /** Trends only make sense from the second stay on. */
 const MIN_STAYS_FOR_TRENDS = 2;
-const STARS = 5;
 const MONTHS_SHOWN = 12;
 /* placeholders while loading, in each chart's and list's own count */
 const SPEND_SKELETON_BARS = 8;
 const LEGEND_SKELETON_ROWS = 2;
-const TILE_SKELETONS = 4;
+const TILE_SKELETONS = 3;
 const REVIEW_SKELETONS = 3;
-const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
 
-/* SVG geometry: spend chart 560x170, nights chart 536x112 */
-const SPEND = { width: 560, base: 150, max: 120, labelY: 166, barMax: 36 };
-const NIGHTS = { slot: 44, barWidth: 32, base: 88, max: 66, labelY: 108 };
+/** Manual bookings read apart from direct ones, as in the reports. */
+const MANUAL_CHANNEL_CLASS = 'mn';
 
-const MONTH_ES: Record<string, string> = {
-  Jan: 'ene', Feb: 'feb', Mar: 'mar', Apr: 'abr', May: 'may', Jun: 'jun',
-  Jul: 'jul', Aug: 'ago', Sep: 'sep', Oct: 'oct', Nov: 'nov', Dec: 'dic',
-};
 const MONTH_SHORT = new Intl.DateTimeFormat('es-CO', { month: 'short' });
+const MONTH_LONG = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric' });
+const MONEY_COMPACT = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 });
+/** es-CO says "sept"; the API's spend labels say "Sep". */
+const monthLabel = (month: Date): string => MONTH_SHORT.format(month).replace('.', '').replace('sept', 'sep');
 
 const average = (values: readonly number[]): number =>
   values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
 const decimal = (n: number): string => n.toFixed(1).replace('.', ',');
+const nightsText = (n: number): string => `${n} ${n === 1 ? 'noche' : 'noches'}`;
 
-/** Estadísticas: spend, channels, booking habits, nights per month and the reviews the guest wrote. */
+/** Estadísticas: one card on how the guest behaves (habits, nights, spend, channels, outcomes), then the reviews they wrote. */
 @Component({
   selector: 'app-stats-tab',
   standalone: true,
-  imports: [NgIcon, ButtonComponent],
+  imports: [NgIcon, ButtonComponent, MonthBarsComponent],
   providers: [provideIcons({ bootstrapStar, bootstrapStarFill })],
   templateUrl: './stats-tab.html',
   styleUrls: ['../../../../styles/crm-ui.css', './stats-tab.css'],
@@ -69,8 +65,7 @@ const decimal = (n: number): string => n.toFixed(1).replace('.', ',');
 })
 export class StatsTabComponent {
   readonly state = inject(GuestProfileStateService);
-  readonly spendGeo = SPEND;
-  readonly nightsGeo = NIGHTS;
+  readonly compactMoney = (value: number): string => MONEY_COMPACT.format(value);
 
   readonly spendSkeleton = range(SPEND_SKELETON_BARS);
   readonly legendSkeleton = range(LEGEND_SKELETON_ROWS);
@@ -82,33 +77,17 @@ export class StatsTabComponent {
   /** While the stays load the trend cards hold their place in skeleton; after, only from the second stay on. */
   readonly showTrends = computed(() => this.state.isBookingsLoading() || this.hasTrends());
 
-  readonly spendBars = computed<Bar[]>(() => {
-    const months = this.state.stats()?.monthlySpending ?? [];
-    const max = Math.max(1, ...months.map((m) => m.totalSpend));
-    const slot = SPEND.width / Math.max(1, months.length);
-    const width = Math.min(SPEND.barMax, slot * 0.6);
-    return months.map((m, i) => {
-      const height = (m.totalSpend / max) * SPEND.max;
-      const [abbr, year] = m.label.split(' ');
-      const label = MONTH_ES[abbr] ?? abbr;
-      return {
-        x: i * slot + (slot - width) / 2,
-        y: SPEND.base - height,
-        width,
-        height,
-        cx: i * slot + slot / 2,
-        label,
-        value: formatMoney(m.totalSpend),
-        tip: `${label} ${year ?? ''}: ${formatMoney(m.totalSpend)}`,
-      };
-    });
-  });
+  /** What the guest paid in each month the API reports. */
+  readonly spendBars = computed<MonthBar[]>(() =>
+    (this.state.stats()?.monthlySpending ?? []).map((m) => {
+      const month = new Date(m.year, m.month - 1, 1);
+      return { label: monthLabel(month), name: MONTH_LONG.format(month), value: m.totalSpend, text: formatMoney(m.totalSpend) };
+    }),
+  );
 
-  readonly spendAverage = computed(() => {
-    const months = this.state.stats()?.monthlySpending ?? [];
-    const avg = average(months.map((m) => m.totalSpend));
-    const max = Math.max(1, ...months.map((m) => m.totalSpend));
-    return { y: SPEND.base - (avg / max) * SPEND.max, value: formatMoney(avg) };
+  readonly spendAverage = computed<MonthBarsReference>(() => {
+    const avg = average(this.spendBars().map((m) => m.value));
+    return { name: 'Promedio', value: avg, text: formatMoney(avg) };
   });
 
   readonly channels = computed(() =>
@@ -116,72 +95,78 @@ export class StatsTabComponent {
       .filter((s) => s.count > 0)
       .map((s) => ({
         ...SOURCE_META[s.source],
+        cls: s.source === 'MANUAL' ? MANUAL_CHANNEL_CLASS : SOURCE_META[s.source].cls,
         count: `${s.count} ${s.count === 1 ? 'reserva' : 'reservas'}`,
         pct: `${Math.round(s.percentage)} %`,
         weight: s.count,
       })),
   );
 
+  /** How the guest books: what a night costs them, how far ahead they book, how long they stay. */
   readonly habits = computed<Tile[]>(() => {
-    const all = this.state.bookings();
     const stays = this.state.stays();
+    const on = today();
+    const done = stays.filter((s) => dayOf(s.checkOut) <= on);
+    const paid = done.reduce((sum, s) => sum + s.totalAmount, 0);
+    const paidNights = done.reduce((sum, s) => sum + nightsOf(s), 0);
     const leads = stays.map((s) => Math.max(0, daysBetween(dayOf(s.createdAt), dayOf(s.checkIn))));
     const lengths = stays.map(nightsOf);
-    const cancels = all.filter((b) => b.status === 'CANCELLED').length;
-    const noShows = all.filter((b) => b.status === 'NO_SHOW').length;
     return [
       {
-        label: 'Anticipación media',
+        label: 'Tarifa media',
+        value: paidNights ? formatMoney(paid / paidNights) : 'Sin datos',
+        sub: 'Por noche, en estadías terminadas',
+      },
+      {
+        label: 'Anticipación',
         value: `${Math.round(average(leads))} días`,
-        sub: leads.length ? `Reserva con ${Math.min(...leads)} a ${Math.max(...leads)} días` : '',
+        sub: leads.length ? `Entre ${Math.min(...leads)} y ${Math.max(...leads)} días` : '',
       },
       {
         label: 'Duración media',
         value: `${decimal(average(lengths))} noches`,
-        sub: lengths.length ? `Más larga: ${Math.max(...lengths)} noches` : '',
+        sub: lengths.length ? `La más larga, ${Math.max(...lengths)} noches` : '',
       },
-      { label: 'Cancelaciones', value: String(cancels), sub: cancels ? `De ${all.length} reservas` : 'Nunca ha cancelado' },
-      { label: 'No-shows', value: String(noShows), sub: noShows ? `De ${all.length} reservas` : 'Siempre llegó' },
+    ];
+  });
+
+  /** How the bookings turned out, and what the guest thought of their stays. */
+  readonly outcomes = computed<Tile[]>(() => {
+    const all = this.state.bookings();
+    const cancels = all.filter((b) => b.status === 'CANCELLED').length;
+    const noShows = all.filter((b) => b.status === 'NO_SHOW').length;
+    const of = all.length ? `de ${all.length}` : '';
+    const rated = this.state.ratings().length > 0 && this.state.ratingsAverage() !== null;
+    return [
+      { label: 'Cancelaciones', value: String(cancels), of: cancels ? of : '', sub: cancels ? '' : 'Nunca ha cancelado' },
+      { label: 'No-shows', value: String(noShows), of: noShows ? of : '', sub: noShows ? '' : 'Siempre llegó' },
+      { label: 'Valoración media', value: rated ? this.ratingAverage() : 'Sin reseñas', of: rated ? 'de 5' : '', sub: '' },
     ];
   });
 
   /** Nights per month over the last twelve months, counted on the check-in month. */
-  readonly nightBars = computed<Bar[]>(() => {
+  readonly nightBars = computed<MonthBar[]>(() => {
     const on = today();
     const months = Array.from({ length: MONTHS_SHOWN }, (_, i) => new Date(on.getFullYear(), on.getMonth() - (MONTHS_SHOWN - 1 - i), 1));
-    const counts = months.map((month) =>
-      this.state
+    return months.map((month) => {
+      const nights = this.state
         .stays()
         .filter((s) => {
           const d = dayOf(s.checkIn);
           return d.getFullYear() === month.getFullYear() && d.getMonth() === month.getMonth();
         })
-        .reduce((sum, s) => sum + nightsOf(s), 0),
-    );
-    const max = Math.max(1, ...counts);
-    return months.map((month, i) => {
-      const height = (counts[i] / max) * NIGHTS.max;
-      const label = MONTH_SHORT.format(month).replace('.', '');
-      return {
-        x: i * NIGHTS.slot,
-        y: NIGHTS.base - height,
-        width: NIGHTS.barWidth,
-        height,
-        cx: i * NIGHTS.slot + NIGHTS.barWidth / 2,
-        label,
-        value: counts[i] ? String(counts[i]) : '',
-        tip: `${label}: ${counts[i]} ${counts[i] === 1 ? 'noche' : 'noches'}`,
-      };
+        .reduce((sum, s) => sum + nightsOf(s), 0);
+      return { label: monthLabel(month), name: MONTH_LONG.format(month), value: nights, text: nightsText(nights) };
     });
   });
 
   readonly nightsSub = computed(() => {
-    const total = this.nightBars().reduce((sum, b) => sum + Number(b.value || 0), 0);
-    return `${total} ${total === 1 ? 'noche' : 'noches'} en los últimos 12 meses`;
+    const total = this.nightBars().reduce((sum, b) => sum + b.value, 0);
+    return nightsText(total);
   });
 
   stars(rate: number): boolean[] {
-    return Array.from({ length: STARS }, (_, i) => i < Math.round(rate));
+    return starsOf(rate);
   }
 
   ratingDate(rating: CrmGuestRating): string {
@@ -189,6 +174,6 @@ export class StatsTabComponent {
   }
 
   ratingAverage(): string {
-    return (this.state.ratingsAverage() ?? 0).toFixed(1).replace('.', ',');
+    return decimal(this.state.ratingsAverage() ?? 0);
   }
 }
