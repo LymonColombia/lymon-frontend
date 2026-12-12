@@ -1,0 +1,53 @@
+<app-ui-dialog heading="Hacer check-in" [open]="true" (openChange)="$event || closed.emit()">
+  <div class="pane">
+    <p class="muted small">Registra el documento de cada persona. Los acompañantes quedan como huéspedes de tu propiedad.</p>
+    @for (r of rows(); track $index; let i = $index) {
+      <fieldset class="traveler">
+        <legend class="fld-l">{{ title(i) }}</legend>
+        @if (i === 0) {
+          <p class="payer">{{ r.name }}</p>
+        } @else {
+          <app-ui-text-field
+            label="Nombre completo"
+            [value]="r.name"
+            (valueChange)="set(i, { name: $event })"
+            [error]="tried() ? errors()[i].name : ''"
+          />
+        }
+        <div class="doc">
+          <label class="fld doc-type">
+            <span class="fld-l">Documento</span>
+            <select class="sel" [value]="r.docType" (change)="set(i, { docType: $any($event.target).value })">
+              @for (d of docTypes; track d.v) {
+                <option [value]="d.v" [selected]="d.v === r.docType">{{ d.short }}</option>
+              }
+            </select>
+          </label>
+          <app-ui-text-field
+            class="grow"
+            label="Número"
+            [value]="r.doc"
+            (valueChange)="set(i, { doc: $event })"
+            [error]="tried() ? errors()[i].doc : ''"
+          />
+        </div>
+        @if (isForeign(r)) {
+          <app-ui-text-field
+            label="País del documento"
+            placeholder="US"
+            [value]="r.country"
+            (valueChange)="set(i, { country: $event })"
+            [error]="tried() ? errors()[i].country : ''"
+          />
+        }
+      </fieldset>
+    }
+    @if (error()) {
+      <p class="err" role="alert">{{ error() }}</p>
+    }
+  </div>
+  <app-ui-button dialogActions variant="ghost" [disabled]="busy()" (click)="closed.emit()">Cancelar</app-ui-button>
+  <app-ui-button dialogActions [disabled]="busy()" (click)="submit()">
+    {{ busy() ? 'Haciendo check-in…' : 'Hacer check-in' }}
+  </app-ui-button>
+</app-ui-dialog>

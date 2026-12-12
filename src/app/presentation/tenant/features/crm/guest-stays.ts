@@ -93,7 +93,8 @@ export function stayStatus(bookings: readonly CrmGuestBooking[], on = today()): 
 
   const now = currentStay(stays, on);
   if (now) {
-    if (daysBetween(dayOf(now.checkIn), on) === 0) return { key: 'soon', label: 'Llega hoy', tone: 'wait' };
+    // On arrival day a guest already checked in is staying, not arriving.
+    if (now.status !== 'CHECKED_IN' && daysBetween(dayOf(now.checkIn), on) === 0) return { key: 'soon', label: 'Llega hoy', tone: 'wait' };
     if (daysBetween(on, dayOf(now.checkOut)) === 0) return { key: 'in', label: 'Sale hoy', tone: 'ok' };
     return { key: 'in', label: 'Hospedado', tone: 'ok' };
   }

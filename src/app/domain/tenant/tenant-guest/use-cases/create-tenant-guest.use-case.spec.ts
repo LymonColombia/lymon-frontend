@@ -164,4 +164,41 @@ describe('CreateTenantGuestUseCase', () => {
 
     expect(receivedError).toBe(error);
   });
+
+  describe('documentType and phone', () => {
+    const BASE = { fullName: 'Carlos Ruiz', primaryEmail: 'carlos@test.com' };
+
+    it('sends identity.documentType together with documentNumber when both are provided', () => {
+      useCase.execute({ ...BASE, idNumber: '1020304050', documentType: 'CE' }).subscribe();
+
+      expect(sentRequest().identity).toEqual({ documentType: 'CE', documentNumber: '1020304050' });
+    });
+
+    it('omits documentType from identity when it is blank', () => {
+      useCase.execute({ ...BASE, idNumber: '1020304050', documentType: '  ' }).subscribe();
+
+      expect(sentRequest().identity).toEqual({ documentNumber: '1020304050' });
+    });
+
+    it('sends identity: null when only documentType is given without a number', () => {
+      useCase.execute({ ...BASE, documentType: 'CC' }).subscribe();
+
+      expect(sentRequest().identity).toBeNull();
+    });
+
+    it('sends the trimmed phone when provided', () => {
+      useCase.execute({ ...BASE, phone: ' 3001234567 ' }).subscribe();
+
+      expect(sentRequest().phone).toBe('3001234567');
+    });
+
+    it('omits the phone key when it is missing or blank', () => {
+      useCase.execute(BASE).subscribe();
+      useCase.execute({ ...BASE, phone: '   ' }).subscribe();
+
+      for (const [req] of repositoryMock.createGuest.mock.calls) {
+        expect(req).not.toHaveProperty('phone');
+      }
+    });
+  });
 });
