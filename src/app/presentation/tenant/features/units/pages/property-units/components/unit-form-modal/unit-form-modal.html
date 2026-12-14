@@ -104,7 +104,7 @@
       <h3 class="sec-t">Fotos</h3>
       <span class="opt">Opcional</span>
     </div>
-    <app-media-gallery-input [initialItems]="galleryInitialItems()" (selectionChange)="onGallerySelectionChange($event)" />
+    <app-media-gallery-input category="units" label="Fotos de la habitación" [initialItems]="galleryInitialItems()" (stateChange)="onGalleryChange($event)" />
   </section>
 
   <section class="sec">
@@ -130,8 +130,8 @@
   @if (showActions()) {
     <div class="actions">
       <app-ui-button variant="secondary" (click)="onCancel()">Cancelar</app-ui-button>
-      <app-ui-button type="submit" [disabled]="form.invalid || isSubmitting()">
-        {{ isSubmitting() ? 'Guardando…' : isEditMode() ? 'Guardar cambios' : 'Crear habitación' }}
+      <app-ui-button type="submit" [disabled]="form.invalid || isSubmitting() || gallery().busy">
+        {{ isSubmitting() ? 'Guardando…' : gallery().busy ? 'Fotos pendientes' : isEditMode() ? 'Guardar cambios' : 'Crear habitación' }}
       </app-ui-button>
     </div>
   }

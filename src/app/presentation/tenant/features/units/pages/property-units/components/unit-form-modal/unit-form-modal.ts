@@ -12,7 +12,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
+import { Observable, of, switchMap } from 'rxjs';
 import { UiButtonComponent } from '@/presentation/shared/ui/ui-button/ui-button';
 import { UiIconButtonComponent } from '@/presentation/shared/ui/ui-icon-button/ui-icon-button';
 import { UiIconComponent } from '@/presentation/shared/ui/ui-icon/ui-icon';
@@ -20,12 +20,11 @@ import { InputComponent } from '@/presentation/shared/components/input/input';
 import { SelectComponent, SelectOption } from '@/presentation/shared/components/select/select';
 import {
   MediaGalleryInputComponent,
-  MediaGallerySelection,
+  MediaGalleryState,
 } from '@/presentation/tenant/components/media-gallery-input/media-gallery-input';
 import { CreateUnitUseCase } from '@/domain/shared/property/use-cases/create-unit.use-case';
 import { UpdateUnitUseCase } from '@/domain/shared/property/use-cases/update-unit.use-case';
 import { UpdateUnitMediaKeysUseCase } from '@/domain/shared/property/use-cases/update-unit-media-keys.use-case';
-import { CreateImageStorageUseCase } from '@/domain/tenant/image-storage/use-cases/create-image-storage.use-case';
 import { BedDto, BedType, UpdateUnitDto, Unit } from '@/domain/shared/property/property.model';
 import { MediaItem, keyFromMediaUrl } from '@/domain/tenant/storage/storage.model';
 import { ROOM_MESSAGES } from '@/domain/shared/property/room.constants';
@@ -79,7 +78,6 @@ export class UnitFormModalComponent {
   private readonly createUnitUseCase = inject(CreateUnitUseCase);
   private readonly updateUnitUseCase = inject(UpdateUnitUseCase);
   private readonly updateUnitMediaKeysUseCase = inject(UpdateUnitMediaKeysUseCase);
-  private readonly createImageStorageUseCase = inject(CreateImageStorageUseCase);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly propertyId = input.required<string>();
@@ -97,7 +95,7 @@ export class UnitFormModalComponent {
   readonly errorMessage = signal<string | null>(null);
   readonly selectedAmenities = signal<Set<string>>(new Set());
   readonly galleryInitialItems = signal<MediaItem[]>([]);
-  readonly gallerySelection = signal<MediaGallerySelection>({ kept: [], newFiles: [] });
+  readonly gallery = signal<MediaGalleryState>({ items: [], busy: false });
   readonly isEditMode = computed(() => this.unitToEdit() !== null);
 
   readonly saved = output<void>();
@@ -157,8 +155,8 @@ export class UnitFormModalComponent {
     );
   }
 
-  onGallerySelectionChange(selection: MediaGallerySelection): void {
-    this.gallerySelection.set(selection);
+  onGalleryChange(state: MediaGalleryState): void {
+    this.gallery.set(state);
   }
 
   private buildBed(type: BedType = 'QUEEN', count = 1): FormGroup {
@@ -200,42 +198,30 @@ export class UnitFormModalComponent {
       this.form.markAllAsTouched();
       return;
     }
+    if (this.gallery().busy) return;
 
     this.isSubmitting.set(true);
     this.errorMessage.set(null);
 
     const updateDto = this.buildUpdateDto();
     const editingId = this.unitToEdit()?.id;
-    const selection = this.gallerySelection();
+    // The gallery uploads as photos are added; only their keys travel with the save.
+    const mediaKeys = this.gallery().items.map((item) => item.key);
 
     const errorFallback = editingId
       ? ROOM_MESSAGES.updateErrorFallback
       : ROOM_MESSAGES.createErrorFallback;
 
-    // Upload new photos first (no unit id needed), keeping the returned keys.
-    const newKeys$: Observable<string[]> = selection.newFiles.length
-      ? forkJoin(
-        selection.newFiles.map((file) =>
-          this.createImageStorageUseCase
-            .execute({ file, category: 'units' })
-            .pipe(map(({ key }) => key)),
-        ),
-      )
-      : of([]);
+    const save$: Observable<unknown> = editingId
+      ? this.updateUnitUseCase.execute(editingId, updateDto)
+      : this.createUnitUseCase.execute({ propertyId: this.propertyId(), ...updateDto });
 
-    newKeys$
+    save$
       .pipe(
-        switchMap((newKeys) => {
-          const save$ = editingId
-            ? this.updateUnitUseCase.execute(editingId, updateDto)
-            : this.createUnitUseCase.execute({ propertyId: this.propertyId(), ...updateDto });
-          return save$.pipe(map((response) => ({ response, newKeys })));
-        }),
-        switchMap(({ response, newKeys }) => {
+        switchMap((response) => {
           const unitId = editingId ?? this.extractUnitId(response);
-          const mediaKeys = [...selection.kept.map((item) => item.key), ...newKeys];
           // Replace-all sync: always on edit (handles removals); on create only when photos were added.
-          const shouldSync = unitId && (editingId ? true : newKeys.length > 0);
+          const shouldSync = unitId && (editingId ? true : mediaKeys.length > 0);
           return shouldSync
             ? this.updateUnitMediaKeysUseCase.execute(unitId!, mediaKeys)
             : of(null);

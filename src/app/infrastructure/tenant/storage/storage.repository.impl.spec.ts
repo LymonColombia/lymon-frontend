@@ -109,63 +109,122 @@ describe('StorageRepositoryImpl', () => {
 
   describe('uploadToPresignedUrl()', () => {
     const PRESIGNED_URL = 'https://r2.example.com/bucket/uploads/photo.jpg?X-Amz-Signature=abc';
-    let fetchMock: ReturnType<typeof vi.fn>;
+
+    /** Stands in for XMLHttpRequest; the test drives its progress and outcome. */
+    class FakeXhr {
+      static last: FakeXhr;
+      static readonly DONE = 4;
+      readyState = 1;
+      status = 0;
+      responseText = '';
+      method = '';
+      url = '';
+      body: unknown = null;
+      headers: Record<string, string> = {};
+      aborted = false;
+      upload: { onprogress: ((e: Partial<ProgressEvent>) => void) | null } = { onprogress: null };
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+
+      constructor() {
+        FakeXhr.last = this;
+      }
+
+      open(method: string, url: string): void {
+        this.method = method;
+        this.url = url;
+      }
+
+      setRequestHeader(name: string, value: string): void {
+        this.headers[name] = value;
+      }
+
+      send(body: unknown): void {
+        this.body = body;
+      }
+
+      abort(): void {
+        this.aborted = true;
+      }
+
+      progress(loaded: number, total: number): void {
+        this.upload.onprogress?.({ lengthComputable: true, loaded, total });
+      }
+
+      finish(status: number, responseText = ''): void {
+        this.readyState = FakeXhr.DONE;
+        this.status = status;
+        this.responseText = responseText;
+        this.onload?.();
+      }
+    }
 
     const makeFile = (name = 'photo.jpg', type = 'image/jpeg'): File =>
       new File(['file-content'], name, { type });
 
-    const lastFetchInit = (): RequestInit => fetchMock.mock.calls[0][1] as RequestInit;
-
     beforeEach(() => {
-      fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
-      vi.stubGlobal('fetch', fetchMock);
+      vi.stubGlobal('XMLHttpRequest', FakeXhr);
     });
 
     afterEach(() => {
       vi.unstubAllGlobals();
     });
 
-    it('should PUT the file to the presigned URL', async () => {
-      await firstValueFrom(repository.uploadToPresignedUrl(PRESIGNED_URL, makeFile()));
+    it('should PUT the file to the presigned URL with its MIME type', () => {
+      const file = makeFile('document.pdf', 'application/pdf');
+      repository.uploadToPresignedUrl(PRESIGNED_URL, file).subscribe();
 
-      expect(fetchMock).toHaveBeenCalledWith(PRESIGNED_URL, expect.objectContaining({ method: 'PUT' }));
+      expect(FakeXhr.last.method).toBe('PUT');
+      expect(FakeXhr.last.url).toBe(PRESIGNED_URL);
+      expect(FakeXhr.last.body).toBe(file);
+      expect(FakeXhr.last.headers).toEqual({ 'Content-Type': 'application/pdf' });
     });
 
-    it('should send the file as the PUT request body', async () => {
-      const file = makeFile();
+    it('should NOT send an Authorization header, nor go through HttpClient', () => {
+      // Presigned URLs reject the app token; XHR bypasses the auth interceptor.
+      repository.uploadToPresignedUrl(PRESIGNED_URL, makeFile()).subscribe();
 
-      await firstValueFrom(repository.uploadToPresignedUrl(PRESIGNED_URL, file));
-
-      expect(lastFetchInit().body).toBe(file);
-    });
-
-    it('should set the Content-Type header to the file MIME type', async () => {
-      await firstValueFrom(repository.uploadToPresignedUrl(PRESIGNED_URL, makeFile('photo.jpg', 'image/jpeg')));
-
-      expect(lastFetchInit().headers).toEqual({ 'Content-Type': 'image/jpeg' });
-    });
-
-    it('should set the correct Content-Type header for non-image files', async () => {
-      await firstValueFrom(repository.uploadToPresignedUrl(PRESIGNED_URL, makeFile('document.pdf', 'application/pdf')));
-
-      expect(lastFetchInit().headers).toEqual({ 'Content-Type': 'application/pdf' });
-    });
-
-    it('should NOT send an Authorization header in the R2 PUT request', async () => {
-      // R2 presigned URLs must not include the app Authorization token.
-      // fetch bypasses the Angular auth interceptor, and no header is added manually.
-      await firstValueFrom(repository.uploadToPresignedUrl(PRESIGNED_URL, makeFile()));
-
-      expect(lastFetchInit().headers).not.toHaveProperty('Authorization');
+      expect(FakeXhr.last.headers).not.toHaveProperty('Authorization');
       expect(httpMock.match(PRESIGNED_URL)).toHaveLength(0);
     });
 
-    it('should propagate upload errors from the presigned URL endpoint', async () => {
-      fetchMock.mockResolvedValue(new Response('Forbidden', { status: 403 }));
+    it('should emit the uploaded fraction and complete with 1 on success', () => {
+      const seen: number[] = [];
+      let completed = false;
+      repository.uploadToPresignedUrl(PRESIGNED_URL, makeFile()).subscribe({
+        next: (fraction) => seen.push(fraction),
+        complete: () => (completed = true),
+      });
 
-      await expect(
-        firstValueFrom(repository.uploadToPresignedUrl(PRESIGNED_URL, makeFile())),
-      ).rejects.toThrow('R2 upload failed (403): Forbidden');
+      FakeXhr.last.progress(25, 100);
+      FakeXhr.last.progress(75, 100);
+      FakeXhr.last.finish(200);
+
+      expect(seen).toEqual([0.25, 0.75, 1]);
+      expect(completed).toBe(true);
+    });
+
+    it('should propagate upload errors with the status and body', async () => {
+      const result = firstValueFrom(repository.uploadToPresignedUrl(PRESIGNED_URL, makeFile()));
+      FakeXhr.last.finish(403, 'Forbidden');
+
+      await expect(result).rejects.toThrow('Upload failed (403): Forbidden');
+    });
+
+    it('should abort the request when unsubscribed mid-upload', () => {
+      const sub = repository.uploadToPresignedUrl(PRESIGNED_URL, makeFile()).subscribe();
+      FakeXhr.last.progress(10, 100);
+      sub.unsubscribe();
+
+      expect(FakeXhr.last.aborted).toBe(true);
+    });
+
+    it('should not abort a request that already finished', () => {
+      const sub = repository.uploadToPresignedUrl(PRESIGNED_URL, makeFile()).subscribe();
+      FakeXhr.last.finish(200);
+      sub.unsubscribe();
+
+      expect(FakeXhr.last.aborted).toBe(false);
     });
   });
 });

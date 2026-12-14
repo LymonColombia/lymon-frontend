@@ -17,7 +17,7 @@ import { TooltipComponent } from '@/presentation/tenant/components/tooltip/toolt
 import { MapPickerComponent, MapPickerLocation } from '@/presentation/tenant/features/experiences/components/map-picker/map-picker';
 import {
   MediaGalleryInputComponent,
-  MediaGallerySelection,
+  MediaGalleryState,
 } from '@/presentation/tenant/components/media-gallery-input/media-gallery-input';
 import { MediaItem, keyFromMediaUrl } from '@/domain/tenant/storage/storage.model';
 
@@ -51,7 +51,7 @@ export class ExperienceFormComponent implements OnChanges {
   readonly selectedCoverImageFile = signal<File | null>(null);
 
   readonly galleryInitialItems = signal<MediaItem[]>([]);
-  readonly gallerySelection = signal<MediaGallerySelection>({ kept: [], newFiles: [] });
+  readonly gallery = signal<MediaGalleryState>({ items: [], busy: false });
   // Cover key reused on edit when the user doesn't replace the cover; null once a new file is picked.
   readonly existingCoverKey = signal<string | null>(null);
 
@@ -186,18 +186,18 @@ export class ExperienceFormComponent implements OnChanges {
       this.form.markAllAsTouched();
       return;
     }
-    const gallery = this.gallerySelection();
+    // Saving now would drop photos still uploading or failed; the gallery says which.
+    if (this.gallery().busy) return;
     this.submitted.emit({
       experience: this.buildPayload(),
       coverImageFile: this.selectedCoverImageFile(),
       existingCoverKey: this.existingCoverKey(),
-      keptMediaItems: gallery.kept,
-      newMediaFiles: gallery.newFiles,
+      keptMediaItems: this.gallery().items,
     });
   }
 
-  onGallerySelectionChange(selection: MediaGallerySelection): void {
-    this.gallerySelection.set(selection);
+  onGalleryChange(state: MediaGalleryState): void {
+    this.gallery.set(state);
   }
 
   onCancel(): void {

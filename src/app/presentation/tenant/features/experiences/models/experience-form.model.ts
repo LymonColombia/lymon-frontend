@@ -70,10 +70,8 @@ export interface ExperienceFormSubmitPayload {
   coverImageFile: File | null;
   /** Existing cover key (mediaKeys[0]) reused on edit when no new cover file was picked. */
   existingCoverKey: string | null;
-  /** Existing gallery photos the user kept (their keys survive the replace-all write). */
+  /** The gallery, already stored, in display order (the replace-all write keeps only these). */
   keptMediaItems: MediaItem[];
-  /** Newly picked gallery files still to be uploaded. */
-  newMediaFiles: File[];
 }
 
 export function formatDayList(daysOfWeek: number[]): string {

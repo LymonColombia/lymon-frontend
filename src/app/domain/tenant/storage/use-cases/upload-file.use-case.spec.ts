@@ -29,7 +29,7 @@ describe('UploadFileUseCase', () => {
   beforeEach(() => {
     repositoryMock = {
       getPresignedUrl: vi.fn().mockReturnValue(of(mockPresignedUrlResponse)),
-      uploadToPresignedUrl: vi.fn().mockReturnValue(of(undefined)),
+      uploadToPresignedUrl: vi.fn().mockReturnValue(of(0.5, 1)),
     };
 
     TestBed.configureTestingModule({

@@ -1,11 +1,14 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { from, Observable } from 'rxjs';
+import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { StorageRepository } from '@/domain/tenant/storage/storage.repository';
 import { GetPresignedUrlRequest, GetPresignedUrlResponse } from '@/domain/tenant/storage/storage.model';
 import { GetPresignedUrlResponseDto } from '@/infrastructure/tenant/storage/storage.dto';
 import { environment } from '@env';
+
+const HTTP_OK_MIN = 200;
+const HTTP_OK_MAX = 300;
 
 @Injectable({ providedIn: 'root' })
 export class StorageRepositoryImpl extends StorageRepository {
@@ -17,18 +20,29 @@ export class StorageRepositoryImpl extends StorageRepository {
       .pipe(map((res) => res.data));
   }
 
-  uploadToPresignedUrl(presignedUrl: string, file: File): Observable<void> {
-    return from(
-      fetch(presignedUrl, {
-        method: 'PUT',
-        body: file,
-        headers: { 'Content-Type': file.type },
-      }).then(async (res) => {
-        if (!res.ok) {
-          const body = await res.text();
-          throw new Error(`R2 upload failed (${res.status}): ${body}`);
+  // XHR rather than HttpClient: it reports upload progress and skips the auth interceptor,
+  // whose Authorization header the presigned URL would reject.
+  uploadToPresignedUrl(presignedUrl: string, file: File): Observable<number> {
+    return new Observable<number>((subscriber) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', presignedUrl);
+      xhr.setRequestHeader('Content-Type', file.type);
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) subscriber.next(event.loaded / event.total);
+      };
+      xhr.onload = () => {
+        if (xhr.status >= HTTP_OK_MIN && xhr.status < HTTP_OK_MAX) {
+          subscriber.next(1);
+          subscriber.complete();
+        } else {
+          subscriber.error(new Error(`Upload failed (${xhr.status}): ${xhr.responseText}`));
         }
-      }),
-    );
+      };
+      xhr.onerror = () => subscriber.error(new Error('Upload failed: network error'));
+      xhr.send(file);
+      return () => {
+        if (xhr.readyState !== XMLHttpRequest.DONE) xhr.abort();
+      };
+    });
   }
 }

@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule, FormBuilder, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { catchError, forkJoin, map, of } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import {
   TenantPageActionsDirective,
   TenantPageLayoutComponent,
@@ -25,6 +25,8 @@ import { UpdatePropertyUseCase } from '@/domain/shared/property/use-cases/update
 import { DeletePropertyUseCase } from '@/domain/shared/property/use-cases/delete-property.use-case';
 import { GetPropertyByIdUseCase } from '@/domain/shared/property/use-cases/get-property-by-id.use-case';
 import { CancellationPolicy, PropertyDetail, PropertyType, UpdatePropertyDto, Property, Unit } from '@/domain/shared/property/property.model';
+import { MediaItem, keyFromMediaUrl } from '@/domain/tenant/storage/storage.model';
+import { MediaGalleryState } from '@/presentation/tenant/components/media-gallery-input/media-gallery-input';
 
 @Component({
   selector: 'app-properties',
@@ -72,6 +74,9 @@ export class PropertiesComponent implements OnInit {
   /** Stays holding each unit tonight, by unit id. */
   readonly occupied = signal<ReadonlyMap<string, number>>(new Map());
   protected readonly skeletons = [0, 1, 2];
+  /** Stored photos of the property being edited; a new array resets the gallery. */
+  readonly galleryItems = signal<MediaItem[]>([]);
+  readonly gallery = signal<MediaGalleryState>({ items: [], busy: false });
 
   /** "3 propiedades: 2 por habitaciones y 1 completa." */
   readonly summary = computed(() => {
@@ -151,6 +156,7 @@ export class PropertiesComponent implements OnInit {
   openForm(): void {
     this.editingProperty.set(null);
     this.resetFormDefaults();
+    this.galleryItems.set([]);
     this.showForm.set(true);
     this.errorMessage.set(null);
     this.successMessage.set(null);
@@ -159,6 +165,8 @@ export class PropertiesComponent implements OnInit {
   closeForm(): void {
     this.showForm.set(false);
     this.editingProperty.set(null);
+    // Stops uploads still travelling for the closed form.
+    this.galleryItems.set([]);
     this.errorMessage.set(null);
     this.successMessage.set(null);
   }
@@ -196,6 +204,7 @@ export class PropertiesComponent implements OnInit {
             hostPhone: detail.hostPhone,
             hostEmail: detail.hostEmail,
           });
+          this.galleryItems.set((detail.mediaUrls ?? []).map((url) => ({ key: keyFromMediaUrl(url), url })));
           this.editingProperty.set(property);
           this.showForm.set(true);
           this.isLoadingEdit.set(false);
@@ -253,14 +262,16 @@ export class PropertiesComponent implements OnInit {
       this.form.markAllAsTouched();
       return;
     }
+    if (this.gallery().busy) return;
     this.isSaving.set(true);
     this.errorMessage.set(null);
 
     const dto = this.buildPropertyDto();
+    const mediaKeys = this.gallery().items.map((item) => item.key);
     const editingId = this.editingProperty()?.id;
     const action$ = editingId
-      ? this.updatePropertyUseCase.execute(editingId, dto)
-      : this.createPropertyUseCase.execute(dto);
+      ? this.updatePropertyUseCase.execute(editingId, { ...dto, mediaKeys })
+      : this.createWithGallery(dto, mediaKeys);
     const successMsg = editingId
       ? 'Cambios guardados.'
       : 'Propiedad creada.';
@@ -282,6 +293,16 @@ export class PropertiesComponent implements OnInit {
         this.errorMessage.set(err.error?.message ?? errorFallback);
       },
     });
+  }
+
+  /** The create endpoint takes no gallery: create, then store the photos on the new property. */
+  private createWithGallery(dto: UpdatePropertyDto, mediaKeys: string[]): Observable<unknown> {
+    return this.createPropertyUseCase.execute(dto).pipe(
+      switchMap((response) => {
+        const id = createdPropertyId(response);
+        return id && mediaKeys.length ? this.updatePropertyUseCase.execute(id, { ...dto, mediaKeys }) : of(response);
+      }),
+    );
   }
 
   private buildPropertyDto(): UpdatePropertyDto {
@@ -312,6 +333,11 @@ export class PropertiesComponent implements OnInit {
       cancellationPolicy: PropertiesComponent.DEFAULT_CANCELLATION_POLICY,
     });
   }
+}
+
+// POST /properties answers { data: { propertyId } }.
+function createdPropertyId(response: unknown): string | null {
+  return (response as { data?: { propertyId?: string } } | null)?.data?.propertyId ?? null;
 }
 
 function addressLocationValidator(control: AbstractControl): ValidationErrors | null {

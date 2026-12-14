@@ -87,15 +87,9 @@ describe('TenantExperienceFormPageComponent – onSubmitExperience – CREATE', 
     mockCreateExperience.execute.mockReturnValue(of(undefined));
   });
 
-  it('should upload the cover and every gallery file with category "experiences"', async () => {
+  it('should upload only the cover; gallery photos arrive already stored', async () => {
     const coverFile = makeFile('cover.jpg');
-    const gallery1 = makeFile('g1.jpg');
-    const gallery2 = makeFile('g2.jpg');
-
-    mockCreateImageStorage.execute
-      .mockReturnValueOnce(of(UPLOAD_RESULT('exp/cover.jpg')))
-      .mockReturnValueOnce(of(UPLOAD_RESULT('exp/g1.jpg')))
-      .mockReturnValueOnce(of(UPLOAD_RESULT('exp/g2.jpg')));
+    mockCreateImageStorage.execute.mockReturnValueOnce(of(UPLOAD_RESULT('exp/cover.jpg')));
 
     const { component } = await setup();
 
@@ -103,30 +97,18 @@ describe('TenantExperienceFormPageComponent – onSubmitExperience – CREATE', 
       experience: BASE_EXPERIENCE_DTO,
       coverImageFile: coverFile,
       existingCoverKey: null,
-      keptMediaItems: [],
-      newMediaFiles: [gallery1, gallery2],
+      keptMediaItems: [makeMediaItem('exp/g1.jpg')],
     });
 
-    expect(mockCreateImageStorage.execute).toHaveBeenCalledTimes(3);
+    expect(mockCreateImageStorage.execute).toHaveBeenCalledOnce();
     expect(mockCreateImageStorage.execute).toHaveBeenCalledWith({
       file: coverFile,
-      category: 'experiences',
-    });
-    expect(mockCreateImageStorage.execute).toHaveBeenCalledWith({
-      file: gallery1,
-      category: 'experiences',
-    });
-    expect(mockCreateImageStorage.execute).toHaveBeenCalledWith({
-      file: gallery2,
       category: 'experiences',
     });
   });
 
   it('should send the cover key as mediaKeys[0] followed by the gallery keys (no coverImageKey field)', async () => {
-    mockCreateImageStorage.execute
-      .mockReturnValueOnce(of(UPLOAD_RESULT('exp/cover.jpg')))
-      .mockReturnValueOnce(of(UPLOAD_RESULT('exp/g1.jpg')))
-      .mockReturnValueOnce(of(UPLOAD_RESULT('exp/g2.jpg')));
+    mockCreateImageStorage.execute.mockReturnValueOnce(of(UPLOAD_RESULT('exp/cover.jpg')));
 
     const { component } = await setup();
 
@@ -134,33 +116,13 @@ describe('TenantExperienceFormPageComponent – onSubmitExperience – CREATE', 
       experience: BASE_EXPERIENCE_DTO,
       coverImageFile: makeFile('cover.jpg'),
       existingCoverKey: null,
-      keptMediaItems: [],
-      newMediaFiles: [makeFile('g1.jpg'), makeFile('g2.jpg')],
+      keptMediaItems: [makeMediaItem('exp/g1.jpg'), makeMediaItem('exp/g2.jpg')],
     });
 
     expect(mockCreateExperience.execute).toHaveBeenCalledOnce();
     const [createArg] = mockCreateExperience.execute.mock.calls[0];
     expect(createArg.mediaKeys).toEqual(['exp/cover.jpg', 'exp/g1.jpg', 'exp/g2.jpg']);
     expect(createArg).not.toHaveProperty('coverImageKey');
-  });
-
-  it('should order mediaKeys as cover, then kept keys, then newly uploaded keys', async () => {
-    mockCreateImageStorage.execute
-      .mockReturnValueOnce(of(UPLOAD_RESULT('exp/cover.jpg')))
-      .mockReturnValueOnce(of(UPLOAD_RESULT('exp/new.jpg')));
-
-    const { component } = await setup();
-
-    component.onSubmitExperience({
-      experience: BASE_EXPERIENCE_DTO,
-      coverImageFile: makeFile('cover.jpg'),
-      existingCoverKey: null,
-      keptMediaItems: [makeMediaItem('exp/existing.jpg')],
-      newMediaFiles: [makeFile('new.jpg')],
-    });
-
-    const [createArg] = mockCreateExperience.execute.mock.calls[0];
-    expect(createArg.mediaKeys).toEqual(['exp/cover.jpg', 'exp/existing.jpg', 'exp/new.jpg']);
   });
 
   it('should send empty mediaKeys (and no coverImageKey) when there is no cover or gallery', async () => {
@@ -171,7 +133,6 @@ describe('TenantExperienceFormPageComponent – onSubmitExperience – CREATE', 
       coverImageFile: null,
       existingCoverKey: null,
       keptMediaItems: [],
-      newMediaFiles: [],
     });
 
     expect(mockCreateImageStorage.execute).not.toHaveBeenCalled();
@@ -192,7 +153,6 @@ describe('TenantExperienceFormPageComponent – onSubmitExperience – CREATE', 
       coverImageFile: makeFile(),
       existingCoverKey: null,
       keptMediaItems: [],
-      newMediaFiles: [],
     });
 
     expect(mockCreateExperience.execute).not.toHaveBeenCalled();
@@ -210,7 +170,6 @@ describe('TenantExperienceFormPageComponent – onSubmitExperience – CREATE', 
       coverImageFile: makeFile(),
       existingCoverKey: null,
       keptMediaItems: [],
-      newMediaFiles: [],
     });
 
     expect(component.saveErrorModalOpen()).toBe(true);
@@ -225,7 +184,6 @@ describe('TenantExperienceFormPageComponent – onSubmitExperience – CREATE', 
       coverImageFile: null,
       existingCoverKey: null,
       keptMediaItems: [],
-      newMediaFiles: [],
     });
 
     expect(component.isSaving()).toBe(false);
@@ -253,7 +211,6 @@ describe('TenantExperienceFormPageComponent – onSubmitExperience – EDIT', ()
       coverImageFile: null,
       existingCoverKey: null,
       keptMediaItems: [],
-      newMediaFiles: [],
     });
 
     expect(mockUpdateExperience.execute).toHaveBeenCalledOnce();
@@ -270,7 +227,6 @@ describe('TenantExperienceFormPageComponent – onSubmitExperience – EDIT', ()
       coverImageFile: null,
       existingCoverKey: 'exp/old-cover.jpg',
       keptMediaItems: [makeMediaItem('exp/photo1.jpg')],
-      newMediaFiles: [],
     });
 
     const updateDto = mockUpdateExperience.execute.mock.calls[0][1];
@@ -289,7 +245,6 @@ describe('TenantExperienceFormPageComponent – onSubmitExperience – EDIT', ()
       coverImageFile: makeFile('new-cover.jpg'),
       existingCoverKey: 'exp/old-cover.jpg',
       keptMediaItems: [],
-      newMediaFiles: [],
     });
 
     const updateDto = mockUpdateExperience.execute.mock.calls[0][1];
@@ -311,7 +266,6 @@ describe('TenantExperienceFormPageComponent – onSubmitExperience – EDIT', ()
       coverImageFile: null,
       existingCoverKey: null,
       keptMediaItems: keptItems,
-      newMediaFiles: [],
     });
 
     const updateDto = mockUpdateExperience.execute.mock.calls[0][1];
@@ -328,30 +282,11 @@ describe('TenantExperienceFormPageComponent – onSubmitExperience – EDIT', ()
       coverImageFile: null,
       existingCoverKey: null,
       keptMediaItems: [makeMediaItem('exp/photo1.jpg'), makeMediaItem('exp/photo3.jpg')],
-      newMediaFiles: [],
     });
 
     const updateDto = mockUpdateExperience.execute.mock.calls[0][1];
     expect(updateDto.mediaKeys).toEqual(['exp/photo1.jpg', 'exp/photo3.jpg']);
     expect(updateDto.mediaKeys).not.toContain('exp/photo2.jpg');
-  });
-
-  it('should merge kept keys with freshly uploaded keys in mediaKeys', async () => {
-    mockCreateImageStorage.execute.mockReturnValue(of(UPLOAD_RESULT('exp/new1.jpg')));
-
-    const { component } = await setup();
-    component.editingExperienceId.set(EDITING_ID);
-
-    component.onSubmitExperience({
-      experience: BASE_EXPERIENCE_DTO,
-      coverImageFile: null,
-      existingCoverKey: null,
-      keptMediaItems: [makeMediaItem('exp/existing.jpg')],
-      newMediaFiles: [makeFile('new1.jpg')],
-    });
-
-    const updateDto = mockUpdateExperience.execute.mock.calls[0][1];
-    expect(updateDto.mediaKeys).toEqual(['exp/existing.jpg', 'exp/new1.jpg']);
   });
 
   it('should open the save error modal when the update call fails', async () => {
@@ -367,7 +302,6 @@ describe('TenantExperienceFormPageComponent – onSubmitExperience – EDIT', ()
       coverImageFile: null,
       existingCoverKey: null,
       keptMediaItems: [],
-      newMediaFiles: [],
     });
 
     expect(component.saveErrorModalOpen()).toBe(true);

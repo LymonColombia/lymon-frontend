@@ -82,8 +82,9 @@
     <div class="form-group">
       <span class="group-label">Galería de fotos</span>
       <app-media-gallery-input
+        category="experiences"
         [initialItems]="galleryInitialItems()"
-        (selectionChange)="onGallerySelectionChange($event)"
+        (stateChange)="onGalleryChange($event)"
       />
     </div>
 

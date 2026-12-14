@@ -63,6 +63,16 @@
   </section>
 
   <section class="sec">
+    <h3 class="sec-t">Fotos</h3>
+    <app-media-gallery-input
+      category="properties"
+      label="Fotos de la propiedad"
+      [initialItems]="galleryItems()"
+      (stateChange)="galleryChange.emit($event)"
+    />
+  </section>
+
+  <section class="sec">
     <h3 class="sec-t">Ubicación</h3>
     <div class="field">
       <label class="lbl" for="address-input">Dirección</label>
