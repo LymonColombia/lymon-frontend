@@ -1,5 +1,6 @@
 export const environment = {
   production: true,
+  localAuth: false,
   // Same origin: CloudFront sends /api/* to the backend on AWS; netlify.toml proxies it until cutover.
   apiUrl: '/api',
   auth: {
