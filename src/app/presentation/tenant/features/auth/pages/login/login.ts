@@ -36,9 +36,10 @@ export class LoginComponent {
       void this.cognito.signIn();
       return;
     }
-    const data = new FormData(form);
+    // Both inputs are text, so every entry is a string.
+    const data = Object.fromEntries(new FormData(form)) as Record<string, string>;
     this.cognito
-      .signInLocally(String(data.get('email')), String(data.get('password')))
+      .signInLocally(data['email'], data['password'])
       .then(() => this.router.navigateByUrl('/admin/dashboard'))
       .catch(() => {
         this.signInFailed.set(true);
