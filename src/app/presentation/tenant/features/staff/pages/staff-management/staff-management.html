@@ -5,8 +5,22 @@
     <div>
       <h1 class="h1">Equipo</h1>
       <p class="muted sub">{{ summary() }}</p>
+      @if (canManage() && withLymon) {
+        <p class="muted hint">
+          {{ membersUrl() ? messages.linked.canInvite : messages.linked.cannotInvite }}
+          {{ messages.linked.whenListed }}
+        </p>
+      }
     </div>
-    @if (canManage()) {
+    @if (withLymon) {
+      @if (membersUrl(); as url) {
+        <app-ui-button (click)="openMembers(url)">
+          <app-ui-icon name="plus" [size]="16" [strokeWidth]="2" />
+          {{ messages.linked.invite }}
+          <span class="sr">(abre tu cuenta Lymon en otra pestaña)</span>
+        </app-ui-button>
+      }
+    } @else if (canManage()) {
       <app-ui-button (click)="openAdd()">
         <app-ui-icon name="plus" [size]="16" [strokeWidth]="2" />
         Agregar persona
@@ -34,12 +48,12 @@
       <div class="tbl-wrap">
         <table class="tbl team">
           <colgroup>
-            <col style="width: 23%" />
-            <col style="width: 12%" />
-            <col style="width: 12%" />
             <col style="width: 22%" />
-            <col style="width: 15%" />
+            <col style="width: 12%" />
+            <col style="width: 11%" />
             <col style="width: 16%" />
+            <col style="width: 14%" />
+            <col style="width: 25%" />
           </colgroup>
           <thead>
             <tr>
@@ -65,7 +79,7 @@
                 </td>
                 <td>{{ row.job }}</td>
                 <td>
-                  <span class="role" [class.adm]="row.access !== 'member'">{{ row.accessLabel }}</span>
+                  <span class="role" [class.adm]="row.access === 'owner' || row.access === 'admin'">{{ row.accessLabel }}</span>
                 </td>
                 <td>
                   <div class="pchips">
@@ -84,18 +98,33 @@
                   </div>
                 </td>
                 <td>
-                  <span class="st" [class.ok]="row.verified" [class.wait]="!row.verified">
-                    {{ row.verified ? 'Activo' : 'Invitación enviada' }}
-                  </span>
-                  <div class="arr-meta since">
-                    {{ !row.verified ? 'Aún no entra' : row.createdAt ? 'Desde ' + formatDate(row.createdAt) : '' }}
-                  </div>
+                  @if (row.access === 'none') {
+                    <span class="st wait">Espera un rol</span>
+                    <div class="arr-meta since">Aún no puede entrar</div>
+                  } @else {
+                    <span class="st" [class.ok]="row.verified" [class.wait]="!row.verified">
+                      {{ row.verified ? 'Activo' : 'Invitación enviada' }}
+                    </span>
+                    <div class="arr-meta since">
+                      {{ !row.verified ? 'Aún no entra' : row.createdAt ? 'Desde ' + formatDate(row.createdAt) : '' }}
+                    </div>
+                  }
                 </td>
                 <td class="acts">
                   @if (isMe(row)) {
                     <span class="muted note">Eres tú</span>
                   } @else if (row.access === 'owner') {
                     <span class="muted note">Titular</span>
+                  }
+                  @if (canChangeRole(row)) {
+                    <app-ui-button
+                      [variant]="row.access === 'none' ? 'primary' : 'ghost'"
+                      size="sm"
+                      [ariaLabel]="(row.access === 'none' ? 'Asignar rol a ' : 'Cambiar el rol de ') + row.name"
+                      (click)="openRole(row)"
+                    >
+                      {{ row.access === 'none' ? 'Asignar rol' : 'Cambiar rol' }}
+                    </app-ui-button>
                   }
                   <app-ui-button
                     variant="ghost"
@@ -109,10 +138,10 @@
                     <app-ui-button
                       variant="ghost"
                       size="sm"
-                      [ariaLabel]="'Eliminar a ' + row.name"
+                      [ariaLabel]="(withLymon ? 'Quitar a ' : 'Eliminar a ') + row.name"
                       (click)="askDelete(row)"
                     >
-                      Eliminar
+                      {{ withLymon ? 'Quitar' : 'Eliminar' }}
                     </app-ui-button>
                   }
                 </td>
@@ -125,7 +154,7 @@
   </section>
 </div>
 
-<app-member-drawer [(open)]="addOpen" (created)="refresh()" />
+<app-member-drawer [(open)]="formOpen" [person]="editing()" (saved)="refresh()" />
 
 <app-ui-dialog [(open)]="detailsOpen" [heading]="selected()?.name ?? 'Detalles'">
   @if (selected(); as person) {
@@ -159,13 +188,13 @@
   <app-ui-button dialogActions variant="secondary" (click)="detailsOpen.set(false)">Cerrar</app-ui-button>
 </app-ui-dialog>
 
-<app-ui-dialog [(open)]="deleteOpen" [heading]="messages.confirmation.deleteTitle">
-  <p class="confirm">{{ messages.confirmation.deleteMessage(selected()?.name ?? '') }}</p>
-  <p class="muted confirm">{{ messages.confirmation.deleteWarning }}</p>
+<app-ui-dialog [(open)]="deleteOpen" [heading]="removal.title">
+  <p class="confirm">{{ removal.message(selected()?.name ?? '') }}</p>
+  <p class="muted confirm">{{ removal.warning }}</p>
   <app-ui-button dialogActions variant="secondary" [disabled]="deleting()" (click)="deleteOpen.set(false)">
     {{ messages.confirmation.deleteCancel }}
   </app-ui-button>
   <app-ui-button dialogActions variant="danger" [disabled]="deleting()" (click)="confirmDelete()">
-    {{ deleting() ? messages.confirmation.deleteLoading : messages.confirmation.deleteConfirm }}
+    {{ deleting() ? removal.loading : removal.confirm }}
   </app-ui-button>
 </app-ui-dialog>

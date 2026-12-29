@@ -1,3 +1,4 @@
+import { getEmployeeRoleLabel } from '@/domain/tenant/staff/employee-messages.constants';
 import { Role, RoleAssignment, StaffMember } from '@/domain/tenant/staff/staff.model';
 
 export interface TeamRow {
@@ -6,12 +7,14 @@ export interface TeamRow {
   email: string;
   /** Name of the role the person holds; what they do in the place. */
   job: string;
-  /** What they can do in LyHost: the account holder, an admin, or a regular member. */
-  access: 'owner' | 'admin' | 'member';
+  /** What they can do in LyHost: the account holder, an admin, a regular member, or nothing yet. */
+  access: 'owner' | 'admin' | 'member' | 'none';
   accessLabel: string;
   /** Names of the properties the person works in; empty when `allProperties`. */
   properties: string[];
   allProperties: boolean;
+  /** Whether whoever is signed in may change their role. */
+  canEdit: boolean;
   verified: boolean;
   createdAt: string;
   document: string;
@@ -23,12 +26,13 @@ const ACCESS_LABELS: Record<TeamRow['access'], string> = {
   owner: 'Titular',
   admin: 'Administrador',
   member: 'Equipo',
+  none: 'Sin rol',
 };
 
 function accessOf(m: StaffMember, admin: boolean): TeamRow['access'] {
   if (m.isOwner) return 'owner';
   if (admin) return 'admin';
-  return 'member';
+  return m.roleAssignments?.length ? 'member' : 'none';
 }
 
 export function memberName(m: StaffMember): string {
@@ -55,15 +59,19 @@ function isAdmin(m: StaffMember, roles: Role[]): boolean {
   return !!admin && (m.roleAssignments ?? []).some((ra) => ra.roleId === admin.id);
 }
 
-/** Owners, admins and tenant-wide assignments see every property, so every filter includes them. */
-export function worksInProperty(m: StaffMember, roles: Role[], propertyId: string): boolean {
-  if (m.isOwner || isAdmin(m, roles)) return true;
+function worksEverywhere(m: StaffMember): boolean {
+  if (m.isOwner || m.role === 'ADMIN') return true;
+  return (m.roleAssignments ?? []).some((ra) => ra.scope?.type === 'TENANT');
+}
+
+/** Whoever works in every property passes every filter. */
+export function worksInProperty(m: StaffMember, propertyId: string): boolean {
+  if (worksEverywhere(m)) return true;
   return (m.roleAssignments ?? []).some(
     (ra) =>
-      ra.scope?.type === 'TENANT' ||
-      (ra.scope?.type === 'PROPERTY' &&
-        ((ra.scope.resourceIds ?? []).includes(propertyId) ||
-          (ra.scope.resources ?? []).some((r) => r.id === propertyId))),
+      ra.scope?.type === 'PROPERTY' &&
+      ((ra.scope.resourceIds ?? []).includes(propertyId) ||
+        (ra.scope.resources ?? []).some((r) => r.id === propertyId)),
   );
 }
 
@@ -88,7 +96,7 @@ function jobOf(m: StaffMember, roles: Role[]): string {
   if (m.isOwner) return 'Titular de la cuenta';
   const roleId = m.roleAssignments?.[0]?.roleId;
   const role = roles.find((r) => r.id === roleId);
-  return role?.name || DEFAULT_JOB;
+  return getEmployeeRoleLabel(role?.name) || DEFAULT_JOB;
 }
 
 export function toTeamRow(
@@ -97,9 +105,8 @@ export function toTeamRow(
   propertyNames: ReadonlyMap<string, string>,
 ): TeamRow {
   const assignments = m.roleAssignments ?? [];
-  const admin = isAdmin(m, roles);
-  const everywhere = m.isOwner || admin || assignments.some((ra) => ra.scope?.type === 'TENANT');
-  const access = accessOf(m, admin);
+  const everywhere = worksEverywhere(m);
+  const access = accessOf(m, isAdmin(m, roles));
 
   return {
     id: memberId(m),
@@ -110,6 +117,7 @@ export function toTeamRow(
     accessLabel: ACCESS_LABELS[access],
     properties: everywhere ? [] : assignedPropertyNames(assignments, propertyNames),
     allProperties: everywhere,
+    canEdit: m.canEdit ?? true,
     verified: !!m.emailVerified,
     createdAt: m.createdAt ?? '',
     document: m.document ?? 'No registrado',

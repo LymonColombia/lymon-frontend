@@ -276,4 +276,19 @@ describe('authInterceptor – Lymon account sessions', () => {
     backend.expectOne('/api/properties').flush({ code: 'USE_LYMON_ACCOUNT' }, { status: 403, statusText: 'x' });
     expect(leave).toHaveBeenCalledWith('/entrar');
   });
+
+  it('explains to someone whose role was taken away, only if they can enter through Lymon', () => {
+    const noRole = () => {
+      get();
+      backend.expectOne('/api/properties').flush({ code: 'NO_ROLE' }, { status: 403, statusText: 'x' });
+    };
+
+    tokenService.store({ accessToken: jwt(3600), refreshToken: 'r' }, 'cognito');
+    noRole();
+    expect(leave).not.toHaveBeenCalled();
+
+    tokenService.startLymonSession('hotel-1');
+    noRole();
+    expect(leave).toHaveBeenCalledWith('/entrar');
+  });
 });

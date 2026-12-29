@@ -15,7 +15,7 @@ import { LymonAccountService } from '@/infrastructure/tenant/services/lymon-acco
 import { TokenService } from '@/infrastructure/tenant/services/token.service';
 import { authText } from '@/presentation/tenant/features/auth/i18n/auth-i18n';
 
-type Blocked = Exclude<LymonBlock, 'USE_LYMON_ACCOUNT'> | 'NO_ROLE' | 'ERROR';
+type Blocked = Exclude<LymonBlock, 'USE_LYMON_ACCOUNT'> | 'ERROR';
 
 /** What helps in each case. Everything else is solved by trying again. */
 const ACTIONS: Partial<Record<Blocked, 'workspaces' | 'contact' | 'continue'>> = {

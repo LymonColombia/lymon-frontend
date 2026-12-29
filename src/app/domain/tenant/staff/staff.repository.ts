@@ -1,9 +1,10 @@
 import { Observable } from 'rxjs';
 import { GetUnitRatingsParams, PropertiesResponse, PublicUnitsParams, UnitRatingsResponse, UnitResponse, UnitsResponse } from '@/domain/shared/property/property.model';
-import { InviteStaffDto, RolesResponse, StaffListResponse } from '@/domain/tenant/staff/staff.model';
+import { InviteStaffDto, RoleAssignment, RolesResponse, StaffListResponse } from '@/domain/tenant/staff/staff.model';
 
 export abstract class StaffRepository {
   abstract addStaff(data: InviteStaffDto): Observable<unknown>;
+  abstract setRoles(id: string, roleAssignments: RoleAssignment[]): Observable<unknown>;
   abstract getRoles(): Observable<RolesResponse>;
   abstract getStaff(): Observable<StaffListResponse | unknown[]>;
   abstract getProperties(): Observable<PropertiesResponse>;

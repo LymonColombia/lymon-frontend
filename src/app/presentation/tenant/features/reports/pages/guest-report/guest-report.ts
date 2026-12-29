@@ -101,6 +101,7 @@ export class GuestReportComponent implements OnInit {
     if (!all.length) return 'Aún no hay propiedades';
     const one = this.scope.selected();
     if (one) return one.city ? `${one.name}, ${one.city}` : one.name;
+    if (all.length === 1) return all[0].name;
     return this.seesMoney() ? `Todas las propiedades (${all.length})` : `Tus ${all.length} propiedades`;
   });
 

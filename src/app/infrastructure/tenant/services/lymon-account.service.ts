@@ -10,7 +10,8 @@ interface MeDto {
   email: string;
   given_name: string | null;
   family_name: string | null;
-  memberships: unknown[];
+  memberships: { org_id: string; role: 'owner' | 'admin' | 'member' }[];
+  active_org_id: string | null;
 }
 
 export interface LymonProfile {
@@ -18,6 +19,8 @@ export interface LymonProfile {
   email: string;
   /** How many workspaces this person belongs to. */
   workspaces: number;
+  /** Miembros of the open workspace, or null for someone who can't manage them. */
+  membersUrl: string | null;
 }
 
 /**
@@ -47,6 +50,9 @@ export class LymonAccountService {
         name: [me.given_name, me.family_name].filter(Boolean).join(' '),
         email: me.email,
         workspaces: me.memberships.length,
+        membersUrl: me.memberships.some((m) => m.org_id === me.active_org_id && m.role !== 'member')
+          ? `${environment.lymonAccountUrl}/account/org/${me.active_org_id}/members`
+          : null,
       })),
     );
   }
@@ -64,8 +70,8 @@ export class LymonAccountService {
   }
 
   /** In another tab, so nobody loses what they were doing. */
-  openAccount(): void {
-    globalThis.open(`${environment.lymonAccountUrl}/account`, '_blank', 'noopener');
+  openAccount(url = `${environment.lymonAccountUrl}/account`): void {
+    globalThis.open(url, '_blank', 'noopener');
   }
 
   /**
