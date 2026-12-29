@@ -48,12 +48,14 @@
       }
 
       @case (1) {
-        <app-ui-switch
-          label="Todas las propiedades"
-          hint="Incluidas las que agregues después."
-          [checked]="form().all"
-          (checkedChange)="set('all', $event)"
-        />
+        @if (wholeHotel()) {
+          <app-ui-switch
+            label="Todas las propiedades"
+            hint="Incluidas las que agregues después."
+            [checked]="form().all"
+            (checkedChange)="set('all', $event)"
+          />
+        }
         @if (properties().length > 0) {
           <div class="checks">
             @for (p of properties(); track p.id) {

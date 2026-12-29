@@ -233,6 +233,7 @@ export class DashboardComponent implements OnInit {
     if (!all.length) return 'aún no hay propiedades';
     const one = this.scope.selected();
     if (one) return one.city ? `${one.name}, ${one.city}` : one.name;
+    if (all.length === 1) return all[0].name;
     return this.isAdmin() ? `todas las propiedades (${all.length})` : `tus ${all.length} propiedades`;
   });
 

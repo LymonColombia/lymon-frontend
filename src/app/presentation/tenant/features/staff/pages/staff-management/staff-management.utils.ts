@@ -13,6 +13,8 @@ export interface TeamRow {
   /** Names of the properties the person works in; empty when `allProperties`. */
   properties: string[];
   allProperties: boolean;
+  /** Whether whoever is signed in may change their role. */
+  canEdit: boolean;
   verified: boolean;
   createdAt: string;
   document: string;
@@ -57,15 +59,19 @@ function isAdmin(m: StaffMember, roles: Role[]): boolean {
   return !!admin && (m.roleAssignments ?? []).some((ra) => ra.roleId === admin.id);
 }
 
-/** Owners, admins and tenant-wide assignments see every property, so every filter includes them. */
-export function worksInProperty(m: StaffMember, roles: Role[], propertyId: string): boolean {
-  if (m.isOwner || isAdmin(m, roles)) return true;
+function worksEverywhere(m: StaffMember): boolean {
+  if (m.isOwner || m.role === 'ADMIN') return true;
+  return (m.roleAssignments ?? []).some((ra) => ra.scope?.type === 'TENANT');
+}
+
+/** Whoever works in every property passes every filter. */
+export function worksInProperty(m: StaffMember, propertyId: string): boolean {
+  if (worksEverywhere(m)) return true;
   return (m.roleAssignments ?? []).some(
     (ra) =>
-      ra.scope?.type === 'TENANT' ||
-      (ra.scope?.type === 'PROPERTY' &&
-        ((ra.scope.resourceIds ?? []).includes(propertyId) ||
-          (ra.scope.resources ?? []).some((r) => r.id === propertyId))),
+      ra.scope?.type === 'PROPERTY' &&
+      ((ra.scope.resourceIds ?? []).includes(propertyId) ||
+        (ra.scope.resources ?? []).some((r) => r.id === propertyId)),
   );
 }
 
@@ -99,9 +105,8 @@ export function toTeamRow(
   propertyNames: ReadonlyMap<string, string>,
 ): TeamRow {
   const assignments = m.roleAssignments ?? [];
-  const admin = isAdmin(m, roles);
-  const everywhere = m.isOwner || admin || assignments.some((ra) => ra.scope?.type === 'TENANT');
-  const access = accessOf(m, admin);
+  const everywhere = worksEverywhere(m);
+  const access = accessOf(m, isAdmin(m, roles));
 
   return {
     id: memberId(m),
@@ -112,6 +117,7 @@ export function toTeamRow(
     accessLabel: ACCESS_LABELS[access],
     properties: everywhere ? [] : assignedPropertyNames(assignments, propertyNames),
     allProperties: everywhere,
+    canEdit: m.canEdit ?? true,
     verified: !!m.emailVerified,
     createdAt: m.createdAt ?? '',
     document: m.document ?? 'No registrado',

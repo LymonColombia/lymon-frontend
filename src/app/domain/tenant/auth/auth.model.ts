@@ -18,6 +18,8 @@ export interface AuthUser {
   hasAccess?: boolean;
   /** May add people to the hotel's team and choose their roles. */
   canManageTeam?: boolean;
+  /** false for someone whose role is only for some properties. */
+  wholeHotel?: boolean;
 }
 
 /** Why the Lymon account can't open a hotel right now (the API's 403 and 409 codes). */

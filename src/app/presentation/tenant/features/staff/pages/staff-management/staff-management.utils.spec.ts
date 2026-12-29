@@ -30,29 +30,36 @@ describe('memberName', () => {
 
 describe('worksInProperty', () => {
   it('always includes owners and admins', () => {
-    expect(worksInProperty(member({ isOwner: true }), roles, 'p1')).toBe(true);
-    expect(worksInProperty(member({ role: 'ADMIN' }), roles, 'p1')).toBe(true);
+    expect(worksInProperty(member({ isOwner: true }), 'p1')).toBe(true);
+    expect(worksInProperty(member({ role: 'ADMIN' }), 'p1')).toBe(true);
     expect(
-      worksInProperty(member({ roleAssignments: [{ roleId: 'r-admin', scope: { type: 'TENANT' } }] }), roles, 'p1'),
+      worksInProperty(member({ roleAssignments: [{ roleId: 'r-admin', scope: { type: 'TENANT' } }] }), 'p1'),
     ).toBe(true);
   });
 
   it('includes tenant-wide assignments', () => {
     const m = member({ roleAssignments: [{ roleId: 'r-recep', scope: { type: 'TENANT' } }] });
-    expect(worksInProperty(m, roles, 'p1')).toBe(true);
+    expect(worksInProperty(m, 'p1')).toBe(true);
+  });
+
+  it('leaves out an admin of another property', () => {
+    const m = member({
+      roleAssignments: [{ roleId: 'r-admin', scope: { type: 'PROPERTY', resourceIds: ['p2'] } }],
+    });
+    expect(worksInProperty(m, 'p1')).toBe(false);
   });
 
   it('matches property scope by id or by resource', () => {
-    expect(worksInProperty(member({ roleAssignments: inProperty('p1') }), roles, 'p1')).toBe(true);
-    expect(worksInProperty(member({ roleAssignments: inProperty('p1') }), roles, 'p2')).toBe(false);
+    expect(worksInProperty(member({ roleAssignments: inProperty('p1') }), 'p1')).toBe(true);
+    expect(worksInProperty(member({ roleAssignments: inProperty('p1') }), 'p2')).toBe(false);
     const byResource = member({
       roleAssignments: [{ roleId: 'r-recep', scope: { type: 'PROPERTY', resources: [{ id: 'p2', name: 'Casa' }] } }],
     });
-    expect(worksInProperty(byResource, roles, 'p2')).toBe(true);
+    expect(worksInProperty(byResource, 'p2')).toBe(true);
   });
 
   it('leaves out people with no assignment', () => {
-    expect(worksInProperty(member({}), roles, 'p1')).toBe(false);
+    expect(worksInProperty(member({}), 'p1')).toBe(false);
   });
 });
 

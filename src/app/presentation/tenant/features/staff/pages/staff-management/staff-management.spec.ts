@@ -211,6 +211,13 @@ describe('StaffManagementComponent', () => {
     expect(el.querySelectorAll('tbody tr')[0].textContent).not.toContain('Cambiar rol');
   });
 
+  it('doesn’t offer to change the role of someone who also works elsewhere', async () => {
+    const { el } = await setup({
+      staffList: staff.map((m) => ({ ...m, canEdit: false })),
+    });
+    expect(el.textContent).not.toContain('Cambiar rol');
+  });
+
   it('keeps people without a role in sight, whatever property is chosen', async () => {
     const eva: StaffMember = { id: 'u-eva', email: 'eva@ejemplo.co', isOwner: false, emailVerified: true };
     const { fixture, el } = await setup({ staffList: [...staff, eva] });

@@ -9,6 +9,7 @@ import { Role, StaffMember } from '@/domain/tenant/staff/staff.model';
 import { AddStaffUseCase } from '@/domain/tenant/staff/use-cases/add-staff.use-case';
 import { SetStaffRoleUseCase } from '@/domain/tenant/staff/use-cases/set-staff-role.use-case';
 import { GetRolesUseCase } from '@/domain/tenant/staff/use-cases/get-roles.use-case';
+import { UserSessionService } from '@/infrastructure/tenant/services/user-session.service';
 import { ToastService } from '@/presentation/tenant/services/toast.service';
 
 const roles: Role[] = [
@@ -250,5 +251,20 @@ describe('MemberDrawerComponent', () => {
       expect(fixture.nativeElement.textContent).toContain('Reemplaza el rol');
       expect(fixture.nativeElement.textContent).not.toContain('contraseña');
     });
+  });
+
+  it('offers only their properties, and no admin role, to a manager of some', async () => {
+    const { fixture, cmp } = await setup();
+    TestBed.inject(UserSessionService).setUser({
+      userId: 'u1',
+      email: 'leo@ejemplo.co',
+      tenantId: 't1',
+      canManageTeam: true,
+      wholeHotel: false,
+    });
+    cmp.set('fullName', 'Eva Ruiz');
+    const options = (cmp as unknown as { roleOptions: () => { id: string }[] }).roleOptions();
+    expect(options.map((r) => r.id)).toEqual(['r-recep']);
+    expect(fixture.nativeElement.textContent).not.toContain('Todas las propiedades');
   });
 });

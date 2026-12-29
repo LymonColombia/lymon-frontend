@@ -112,7 +112,7 @@ export class StaffManagementComponent implements OnInit {
     return this.staff()
       .map((m) => ({ m, row: toTeamRow(m, roles, names) }))
       // Whoever waits for a role has no property yet, so no filter may hide them.
-      .filter(({ m, row }) => !property || row.access === 'none' || worksInProperty(m, roles, property.id))
+      .filter(({ m, row }) => !property || row.access === 'none' || worksInProperty(m, property.id))
       .map(({ row }) => row);
   });
 
@@ -149,7 +149,7 @@ export class StaffManagementComponent implements OnInit {
   }
 
   protected canChangeRole(row: TeamRow): boolean {
-    return this.canManage() && row.access !== 'owner' && !this.isMe(row);
+    return this.canManage() && row.canEdit && row.access !== 'owner' && !this.isMe(row);
   }
 
   protected openRole(row: TeamRow): void {

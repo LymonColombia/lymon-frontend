@@ -28,6 +28,7 @@ import { UiDrawerComponent } from '@/presentation/shared/ui/ui-drawer/ui-drawer'
 import { UiSwitchComponent } from '@/presentation/shared/ui/ui-switch/ui-switch';
 import { UiTextFieldComponent } from '@/presentation/shared/ui/ui-text-field/ui-text-field';
 import { PropertyScopeService } from '@/presentation/tenant/services/property-scope.service';
+import { UserSessionService } from '@/infrastructure/tenant/services/user-session.service';
 import { ToastService } from '@/presentation/tenant/services/toast.service';
 import { memberName } from '@/presentation/tenant/features/staff/pages/staff-management/staff-management.utils';
 import {
@@ -62,6 +63,9 @@ export class MemberDrawerComponent {
   private readonly getRoles = inject(GetRolesUseCase);
   private readonly toast = inject(ToastService);
   protected readonly scope = inject(PropertyScopeService);
+  private readonly session = inject(UserSessionService);
+  /** Whoever works in some properties can't give a role for all of them, and admins have all. */
+  protected readonly wholeHotel = computed(() => this.session.currentUser()?.wholeHotel ?? true);
 
   readonly open = model(false);
   readonly person = input<StaffMember | null>(null);
@@ -150,7 +154,9 @@ export class MemberDrawerComponent {
   });
 
   protected readonly roleOptions = computed(() =>
-    this.roles().map((r) => ({ id: r.id, label: roleLabel(r) })),
+    this.roles()
+      .filter((r) => this.wholeHotel() || !isAdminRole(r))
+      .map((r) => ({ id: r.id, label: roleLabel(r) })),
   );
 
   constructor() {
