@@ -45,6 +45,13 @@ describe('AuthRepositoryImpl', () => {
     await expect(result).resolves.toEqual({ kind: 'chooseTenant', tenants });
   });
 
+  it('maps the Lymon account’s refusals to a blocked session', async () => {
+    const result = firstValueFrom(repo.loadSession());
+    http.expectOne('/api/auth/me').flush({ code: 'HOTEL_NOT_READY' }, { status: 403, statusText: 'Forbidden' });
+
+    await expect(result).resolves.toEqual({ kind: 'blocked', reason: 'HOTEL_NOT_READY' });
+  });
+
   it('passes other errors on', async () => {
     const result = firstValueFrom(repo.loadSession());
     http.expectOne('/api/auth/me').flush({ message: 'nope' }, { status: 403, statusText: 'Forbidden' });

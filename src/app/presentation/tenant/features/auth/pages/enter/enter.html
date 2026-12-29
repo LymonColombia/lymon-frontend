@@ -1,0 +1,41 @@
+<span class="sun sun-a" aria-hidden="true"></span>
+<span class="sun sun-b" aria-hidden="true"></span>
+
+@if (blocked(); as reason) {
+  <main class="card in">
+    <img class="logo" src="/images/lyhost-logo.svg" alt="LyHost" width="92" height="34" />
+    <div class="intro" role="alert">
+      <h1>{{ t().blocked[reason].title }}</h1>
+      <p class="muted">{{ t().blocked[reason].lead }}</p>
+    </div>
+    <div class="actions">
+      @switch (action()) {
+        @case ('contact') {
+          <a class="btn" href="mailto:lymonoficial@lymon.com.co">{{ t().contact }}</a>
+          <button type="button" class="btn secondary" (click)="enter(true)">{{ t().retry }}</button>
+        }
+        @case ('workspaces') {
+          <button type="button" class="btn" (click)="account.openWorkspaces()">
+            {{ t().workspaces }}
+          </button>
+        }
+        @case ('continue') {
+          <button type="button" class="btn" (click)="enter()">{{ t().continue }}</button>
+        }
+        @default {
+          <button type="button" class="btn" (click)="enter(true)">{{ t().retry }}</button>
+        }
+      }
+    </div>
+    <div class="links">
+      <button type="button" (click)="account.openAccount()">{{ t().account }}</button>
+      <button type="button" (click)="account.signOut()">{{ t().signOut }}</button>
+    </div>
+  </main>
+} @else {
+  <div class="loader in" role="status">
+    <img src="/images/lyhost-logo-white.svg" alt="LyHost" width="120" height="44" />
+    <span class="spinner" aria-hidden="true"></span>
+    <p>{{ t().entering }}</p>
+  </div>
+}

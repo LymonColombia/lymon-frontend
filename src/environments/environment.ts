@@ -10,6 +10,8 @@ export const environment = {
     loginUrl: 'https://lymon-dev.auth.us-east-1.amazoncognito.com',
     clientId: '2ekak6bcnir6odo2rf9eujfkn3',
   },
+  // The Lymon account: one sign-in, profile and workspaces for every Lymon product.
+  lymonAccountUrl: 'http://localhost:5173',
   user: {
     endpoint: '/user',
   },
