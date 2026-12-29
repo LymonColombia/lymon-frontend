@@ -1,5 +1,10 @@
+// `false` in angular.json; `ng serve --define LOCAL_AUTH=true` (pnpm start:local) signs in with
+// the API's email+password login instead of Cognito, for a local backend without COGNITO_*.
+declare const LOCAL_AUTH: boolean;
+
 export const environment = {
   production: false,
+  localAuth: LOCAL_AUTH,
   // ng serve proxies /api to the backend: see proxy.conf.mjs.
   apiUrl: '/api',
   auth: {

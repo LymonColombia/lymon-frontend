@@ -21,7 +21,10 @@
       "room": "Room 204 · $ 735,000",
       "paid": "Payment recorded"
     },
-    "lymonAccount": "You use your Lymon account: the same one for every Lymon product."
+    "lymonAccount": "You use your Lymon account: the same one for every Lymon product.",
+    "email": "Email",
+    "password": "Password",
+    "localAuth": "Local sign-in: use a user from the local database."
   },
   "register": {
     "home": "LyHost, back to home",

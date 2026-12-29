@@ -21,7 +21,10 @@
       "room": "Hab. 204 · $ 735.000",
       "paid": "Pago registrado"
     },
-    "lymonAccount": "Usas tu cuenta Lymon: la misma para todos los productos de Lymon."
+    "lymonAccount": "Usas tu cuenta Lymon: la misma para todos los productos de Lymon.",
+    "email": "Correo",
+    "password": "Contraseña",
+    "localAuth": "Inicio de sesión local: usa un usuario de la base de datos local."
   },
   "register": {
     "home": "LyHost, volver al inicio",

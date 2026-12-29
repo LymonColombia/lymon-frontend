@@ -104,6 +104,17 @@ export class CognitoAuthService {
     );
   }
 
+  /** LOCAL_AUTH only: the API's own email+password login, for a local backend without Cognito. */
+  async signInLocally(email: string, password: string): Promise<void> {
+    const res = await firstValueFrom(
+      this.http.post<{ data: { accessToken: string; refreshToken: string } }>(
+        `${environment.apiUrl}${environment.auth.endpoint}/login`,
+        { email, password },
+      ),
+    );
+    this.tokenService.store(res.data, 'api');
+  }
+
   /** Hosted sign-out URL: ends the Cognito session too, then returns to the app's root. */
   signOutUrl(): string {
     const params = new URLSearchParams({

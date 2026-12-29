@@ -3,7 +3,7 @@
 
 <div class="card in">
   <div class="card-grid">
-    <form (submit)="$event.preventDefault(); signIn()">
+    <form #form (submit)="$event.preventDefault(); signIn(form)">
       <a routerLink="/lyhost" class="logo" [attr.aria-label]="t().home">
         <img src="/images/lyhost-logo.svg" alt="LyHost" width="92" height="34" />
       </a>
@@ -24,18 +24,35 @@
         <div class="banner danger" role="alert">{{ t().errors.signInFailed }}</div>
       }
 
+      @if (localAuth) {
+        <div class="fields">
+          <div class="field">
+            <label for="email">{{ t().email }}</label>
+            <input id="email" name="email" type="email" class="input" autocomplete="username" required />
+          </div>
+          <div class="field">
+            <label for="password">{{ t().password }}</label>
+            <input id="password" name="password" type="password" class="input" autocomplete="current-password" required />
+          </div>
+        </div>
+      }
+
       <div class="actions in" style="--d: 0.48s">
         <button type="submit" class="btn" [disabled]="isRedirecting()">
           {{ isRedirecting() ? t().submitting : t().submit }}
         </button>
       </div>
-      <p class="signup in" style="--d: 0.56s">
-        {{ t().noAccount }}
-        <button type="button" class="btn secondary" [disabled]="isRedirecting()" (click)="signUp()">
-          {{ t().trial }}
-        </button>
-      </p>
-      <p class="small muted in" style="--d: 0.62s">{{ t().lymonAccount }}</p>
+      @if (localAuth) {
+        <p class="small muted">{{ t().localAuth }}</p>
+      } @else {
+        <p class="signup in" style="--d: 0.56s">
+          {{ t().noAccount }}
+          <button type="button" class="btn secondary" [disabled]="isRedirecting()" (click)="signUp()">
+            {{ t().trial }}
+          </button>
+        </p>
+        <p class="small muted in" style="--d: 0.62s">{{ t().lymonAccount }}</p>
+      }
     </form>
 
     <!-- a traveller checks in at the front desk, and LyHost records it -->
