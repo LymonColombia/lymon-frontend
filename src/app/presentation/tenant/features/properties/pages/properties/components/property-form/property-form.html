@@ -106,21 +106,29 @@
 
   <section class="sec">
     <h3 class="sec-t">Llegada y contacto</h3>
+    <app-ui-switch
+      label="Sin horario de check-in ni check-out"
+      hint="Recepción 24 horas: el huésped llega y sale a cualquier hora."
+      [checked]="form().controls['noFixedHours'].value"
+      (checkedChange)="form().controls['noFixedHours'].setValue($event)"
+    />
     <div class="row">
-      <div class="field">
-        <label class="lbl" for="property-checkInTime">Check-in desde</label>
-        <app-time-picker inputId="property-checkInTime" heading="Check-in desde" formControlName="checkInTime" suggest="15:00" [invalid]="bad('checkInTime')" />
-        @if (bad('checkInTime')) {
-          <span class="err" animate.enter="fade-in" animate.leave="fade-out">Campo requerido</span>
-        }
-      </div>
-      <div class="field">
-        <label class="lbl" for="property-checkOutTime">Check-out hasta</label>
-        <app-time-picker inputId="property-checkOutTime" heading="Check-out hasta" formControlName="checkOutTime" suggest="11:00" [invalid]="bad('checkOutTime')" />
-        @if (bad('checkOutTime')) {
-          <span class="err" animate.enter="fade-in" animate.leave="fade-out">Campo requerido</span>
-        }
-      </div>
+      @if (!form().controls['noFixedHours'].value) {
+        <div class="field">
+          <label class="lbl" for="property-checkInTime">Check-in desde</label>
+          <app-time-picker inputId="property-checkInTime" heading="Check-in desde" formControlName="checkInTime" suggest="15:00" [invalid]="bad('checkInTime')" />
+          @if (bad('checkInTime')) {
+            <span class="err" animate.enter="fade-in" animate.leave="fade-out">Campo requerido</span>
+          }
+        </div>
+        <div class="field">
+          <label class="lbl" for="property-checkOutTime">Check-out hasta</label>
+          <app-time-picker inputId="property-checkOutTime" heading="Check-out hasta" formControlName="checkOutTime" suggest="11:00" [invalid]="bad('checkOutTime')" />
+          @if (bad('checkOutTime')) {
+            <span class="err" animate.enter="fade-in" animate.leave="fade-out">Campo requerido</span>
+          }
+        </div>
+      }
       <div class="field">
         <label class="lbl" for="property-hostPhone">Teléfono</label>
         <app-input type="tel" id="property-hostPhone" formControlName="hostPhone" placeholder="+57 300 000 0000" />

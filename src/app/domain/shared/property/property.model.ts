@@ -50,8 +50,9 @@ export interface CreatePropertyDto {
   country: string;
   zipCode: string;
   location: LocationCoordinates;
-  checkInTime: string;
-  checkOutTime: string;
+  /** null = no fixed hours (24/7 reception). Always both set or both null. */
+  checkInTime: string | null;
+  checkOutTime: string | null;
   cancellationPolicy: CancellationPolicy;
   hostPhone: string;
   hostEmail: string;
@@ -70,8 +71,9 @@ export interface PropertyDetail {
   country: string;
   zipCode: string;
   location: LocationCoordinates;
-  checkInTime: string;
-  checkOutTime: string;
+  /** null = no fixed hours (24/7 reception). Always both set or both null. */
+  checkInTime: string | null;
+  checkOutTime: string | null;
   cancellationPolicy: CancellationPolicy;
   hostPhone: string;
   hostEmail: string;

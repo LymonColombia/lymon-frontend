@@ -9,11 +9,15 @@ import { GetPropertiesUseCase } from '@/domain/shared/property/use-cases/get-pro
 import { CreatePropertyUseCase } from '@/domain/shared/property/use-cases/create-property.use-case';
 import { CancellationPolicy, PropertyType } from '@/domain/shared/property/property.model';
 import { PropertyRepository } from '@/domain/shared/property/property.repository';
+import { UpdatePropertyUseCase } from '@/domain/shared/property/use-cases/update-property.use-case';
+import { GetPropertyByIdUseCase } from '@/domain/shared/property/use-cases/get-property-by-id.use-case';
 import { GetUnitsUseCase } from '@/domain/shared/property/use-cases/get-units.use-case';
 import { GetReservationsUseCase } from '@/domain/shared/reservation/use-cases/get-reservations.use-case';
 
 const mockGetProperties = { execute: vi.fn() };
 const mockCreateProperty = { execute: vi.fn() };
+const mockUpdateProperty = { execute: vi.fn() };
+const mockGetPropertyById = { execute: vi.fn() };
 // The card figures load in the background; they answer empty here.
 const mockGetUnits = { execute: () => of([]) };
 const mockGetReservations = { execute: () => of({ reservations: [] }) };
@@ -67,6 +71,8 @@ async function setup() {
       provideRouter([]),
       { provide: GetPropertiesUseCase, useValue: mockGetProperties },
       { provide: CreatePropertyUseCase, useValue: mockCreateProperty },
+      { provide: UpdatePropertyUseCase, useValue: mockUpdateProperty },
+      { provide: GetPropertyByIdUseCase, useValue: mockGetPropertyById },
       { provide: GetUnitsUseCase, useValue: mockGetUnits },
       { provide: GetReservationsUseCase, useValue: mockGetReservations },
     ],
@@ -227,5 +233,127 @@ describe('PropertiesComponent – error al crear propiedad', () => {
     component.form.patchValue(VALID_FORM_VALUES);
     component.onSubmit();
     expect(component.errorMessage()).toBe('No se pudo crear la propiedad. Inténtalo de nuevo.');
+  });
+});
+
+// ─── Propiedad sin horario fijo (recepción 24/7) ──────────────────────────────
+describe('PropertiesComponent – sin horario fijo', () => {
+  const CHECK_IN = '14:00';
+  const CHECK_OUT = '12:00';
+  const FORM_WITHOUT_TIMES: Partial<typeof VALID_FORM_VALUES> = { ...VALID_FORM_VALUES };
+  delete FORM_WITHOUT_TIMES.checkInTime;
+  delete FORM_WITHOUT_TIMES.checkOutTime;
+
+  const buildDetail = (checkInTime: string | null, checkOutTime: string | null) => ({
+    id: 'p1',
+    name: 'Hotel Demo',
+    propertyType: 'HOTEL',
+    description: 'Descripción',
+    address: 'Calle 1',
+    location: { lat: -12.04, lng: -77.04 },
+    city: 'Lima',
+    state: 'Lima',
+    country: 'Perú',
+    zipCode: '15001',
+    checkInTime,
+    checkOutTime,
+    cancellationPolicy: 'STANDARD',
+    hostPhone: '+51999888777',
+    hostEmail: 'host@hotel.com',
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    mockGetProperties.execute.mockReturnValue(of([MOCK_PROPERTY]));
+    mockCreateProperty.execute.mockReturnValue(of(undefined));
+    mockUpdateProperty.execute.mockReturnValue(of(undefined));
+  });
+
+  it('deshabilita ambas horas y el formulario es válido sin ellas al activarlo', async () => {
+    const { component } = await setup();
+    component.form.patchValue({ ...FORM_WITHOUT_TIMES, noFixedHours: true });
+
+    expect(component.form.controls.checkInTime.disabled).toBe(true);
+    expect(component.form.controls.checkOutTime.disabled).toBe(true);
+    expect(component.form.valid).toBe(true);
+  });
+
+  it('rehabilita las horas y vuelven a ser obligatorias al desactivarlo', async () => {
+    const { component } = await setup();
+    component.form.patchValue({ ...FORM_WITHOUT_TIMES, noFixedHours: true });
+    component.form.patchValue({ noFixedHours: false });
+
+    expect(component.form.controls.checkInTime.enabled).toBe(true);
+    expect(component.form.controls.checkOutTime.enabled).toBe(true);
+    expect(component.form.valid).toBe(false);
+    expect(component.form.controls.checkInTime.hasError('required')).toBe(true);
+    expect(component.form.controls.checkOutTime.hasError('required')).toBe(true);
+  });
+
+  it('envía checkInTime y checkOutTime null al crear con sin horario fijo', async () => {
+    const { component } = await setup();
+    component.form.patchValue({ ...VALID_FORM_VALUES, noFixedHours: true });
+    component.onSubmit();
+
+    expect(mockCreateProperty.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ checkInTime: null, checkOutTime: null }),
+    );
+  });
+
+  it('envía las horas elegidas al crear con horario fijo', async () => {
+    const { component } = await setup();
+    component.form.patchValue(VALID_FORM_VALUES);
+    component.onSubmit();
+
+    expect(mockCreateProperty.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ checkInTime: CHECK_IN, checkOutTime: CHECK_OUT }),
+    );
+  });
+
+  it('envía horas null al actualizar con sin horario fijo', async () => {
+    mockGetPropertyById.execute.mockReturnValue(of(buildDetail(CHECK_IN, CHECK_OUT)));
+    const { component } = await setup();
+    component.openEditForm(MOCK_PROPERTY as never);
+    component.form.patchValue({ noFixedHours: true });
+    component.onSubmit();
+
+    expect(mockUpdateProperty.execute).toHaveBeenCalledWith(
+      'p1',
+      expect.objectContaining({ checkInTime: null, checkOutTime: null }),
+    );
+  });
+
+  it('activa sin horario fijo al editar una propiedad con horas null', async () => {
+    mockGetPropertyById.execute.mockReturnValue(of(buildDetail(null, null)));
+    const { component } = await setup();
+    component.openEditForm(MOCK_PROPERTY as never);
+
+    expect(component.form.controls.noFixedHours.value).toBe(true);
+    expect(component.form.controls.checkInTime.disabled).toBe(true);
+    expect(component.form.controls.checkOutTime.disabled).toBe(true);
+  });
+
+  it('desactiva sin horario fijo y conserva las horas al editar una propiedad con horas', async () => {
+    mockGetPropertyById.execute.mockReturnValue(of(buildDetail(CHECK_IN, CHECK_OUT)));
+    const { component } = await setup();
+    component.openEditForm(MOCK_PROPERTY as never);
+
+    expect(component.form.controls.noFixedHours.value).toBe(false);
+    expect(component.form.controls.checkInTime.value).toBe(CHECK_IN);
+    expect(component.form.controls.checkOutTime.value).toBe(CHECK_OUT);
+  });
+
+  it('recupera las horas al editar una propiedad con horas tras editar una sin horas', async () => {
+    mockGetPropertyById.execute
+      .mockReturnValueOnce(of(buildDetail(null, null)))
+      .mockReturnValueOnce(of(buildDetail(CHECK_IN, CHECK_OUT)));
+    const { component } = await setup();
+    component.openEditForm(MOCK_PROPERTY as never);
+    component.openEditForm(MOCK_PROPERTY as never);
+
+    expect(component.form.controls.noFixedHours.value).toBe(false);
+    expect(component.form.controls.checkInTime.enabled).toBe(true);
+    expect(component.form.controls.checkInTime.value).toBe(CHECK_IN);
   });
 });
