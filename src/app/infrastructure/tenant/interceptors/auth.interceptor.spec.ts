@@ -254,7 +254,7 @@ describe('authInterceptor – Lymon account sessions', () => {
     localStorage.clear();
 
     get();
-    backend.expectNone('/api/properties');
+    expect(backend.match('/api/properties')).toHaveLength(0);
   });
 
   it('stops a tab left open with an older session before it writes into the new hotel', async () => {
