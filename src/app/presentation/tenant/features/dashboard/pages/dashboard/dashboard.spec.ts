@@ -59,7 +59,7 @@ const reservations: Reservation[] = [
 ];
 
 async function setup(
-  opts: { role?: 'ADMIN' | 'STAFF'; list?: Reservation[]; props?: Property[]; unitsPending?: boolean; query?: Record<string, string> } = {},
+  opts: { role?: 'ADMIN' | 'STAFF'; list?: Reservation[]; props?: Property[]; unitsPending?: boolean; query?: Record<string, string>; staff?: { id: string; email: string; fullName: string }[] } = {},
 ) {
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined });
   const checkIn = vi.fn().mockReturnValue(of(undefined));
@@ -79,7 +79,7 @@ async function setup(
       { provide: GetTenantGuestsUseCase, useValue: { execute: () => of([]) } },
       {
         provide: GetStaffUseCase,
-        useValue: { execute: () => of([{ id: 'u-owner', email: 'hector@ejemplo.co', fullName: 'Héctor Díaz' }]) },
+        useValue: { execute: () => of(opts.staff ?? [{ id: 'u-owner', email: 'hector@ejemplo.co', fullName: 'Héctor Díaz' }]) },
       },
       { provide: GetShiftsUseCase, useValue: { execute: () => of([]) } },
       ...(opts.query ? [{ provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(opts.query) } } }] : []),
@@ -89,6 +89,7 @@ async function setup(
   TestBed.inject(UserSessionService).setUser({
     userId: 'u-owner',
     email: 'hector@ejemplo.co',
+    fullName: 'Héctor Díaz',
     tenantId: 't1',
     role: opts.role ?? 'ADMIN',
   });
@@ -112,6 +113,11 @@ describe('DashboardComponent', () => {
   it('greets the person and names the scope', async () => {
     const { el } = await setup();
     expect(el.querySelector('.lead-in')?.textContent).toContain('Hola, Héctor. Todas las propiedades (2).');
+  });
+
+  it('greets the owner by name, who is not in the team list', async () => {
+    const { el } = await setup({ staff: [] });
+    expect(el.querySelector('.lead-in')?.textContent).toContain('Hola, Héctor.');
   });
 
   it('keeps the skeleton until the units are in, instead of an empty day', async () => {

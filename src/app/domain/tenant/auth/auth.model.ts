@@ -10,6 +10,7 @@ export interface AuthTokens {
 export interface AuthUser {
   userId: string;
   email: string;
+  fullName?: string;
   tenantId: string;
   planType?: PlanType;
   role?: UserRole;

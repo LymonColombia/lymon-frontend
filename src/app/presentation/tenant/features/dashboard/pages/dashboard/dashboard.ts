@@ -240,9 +240,9 @@ export class DashboardComponent implements OnInit {
   protected readonly greeting = computed(() => `Hola, ${this.firstName()}. ${capitalize(this.scopeLong())}.`);
 
   protected readonly firstName = computed(() => {
-    const me = this.me();
-    const name = me ? memberName(me) : memberName({ email: this.session.currentUser()?.email ?? '' } as StaffMember);
-    return name.split(' ')[0];
+    // The team list leaves the owner out: the session knows their name.
+    const { email = '', fullName } = this.session.currentUser() ?? {};
+    return memberName(this.me() ?? ({ email, fullName } as StaffMember)).split(' ')[0];
   });
 
   private readonly guestNames = computed(() => {
