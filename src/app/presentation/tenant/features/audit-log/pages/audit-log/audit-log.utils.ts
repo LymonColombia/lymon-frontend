@@ -19,7 +19,7 @@ export const AREAS: readonly Area[] = [
     key: 'huespedes',
     label: 'Huéspedes',
     icon: 'bootstrapPerson',
-    types: ['GUEST', 'GUEST_NOTE', 'GUEST_EMAIL', 'GUEST_CATALOG_ITEM'],
+    types: ['GUEST', 'GUEST_NOTE', 'GUEST_EMAIL', 'GUEST_CATALOG_ITEM', 'GUEST_CATEGORY'],
   },
   {
     key: 'propiedades',
@@ -109,6 +109,7 @@ const SUPPLIER = ['el proveedor', 'un proveedor'] as const;
 const EXPERIENCE = ['la experiencia', 'una experiencia'] as const;
 const OF_GUEST = ['de', 'de un huésped'] as const;
 const PREFERENCE = ['la preferencia', 'una preferencia'] as const;
+const CATEGORY = ['la categoría de huésped', 'una categoría de huésped'] as const;
 const DANGER: Tone = 'danger';
 const DONE: Tone = 'done';
 
@@ -159,6 +160,10 @@ const ACTION_COPY: Record<AuditAction, ActionCopy> = {
   GUEST_NOTE_DELETED: { verb: 'eliminó una nota', noun: OF_GUEST, tone: DANGER },
   GUEST_NOTE_PIN_TOGGLED: { verb: 'fijó o desfijó una nota', noun: OF_GUEST },
   GUEST_TAGS_ASSIGNED: { verb: 'cambió las etiquetas', noun: OF_GUEST },
+  GUEST_CATEGORIES_ASSIGNED: { verb: 'cambió las categorías', noun: OF_GUEST },
+  GUEST_CATEGORY_CREATED: { verb: 'creó', noun: CATEGORY },
+  GUEST_CATEGORY_UPDATED: { verb: 'editó', noun: CATEGORY },
+  GUEST_CATEGORY_DELETED: { verb: 'eliminó', noun: CATEGORY, tone: DANGER },
   GUEST_PREFERENCES_SAVED: { verb: 'guardó las preferencias', noun: OF_GUEST },
   GUEST_MESSAGE_SENT: { verb: 'le escribió', noun: ['a', 'a un huésped'] },
   GUEST_MESSAGE_INBOUND_RECEIVED: { verb: 'recibió un mensaje', noun: OF_GUEST },

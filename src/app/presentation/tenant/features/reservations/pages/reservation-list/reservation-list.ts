@@ -49,6 +49,8 @@ export interface ReservationViewModel {
   checkOut: string;
   status: string;
   totalAmount: number;
+  /** Guest-category discount already included in totalAmount. */
+  discountPercent?: number;
   createdAt: string;
   propertyId?: string;
   unitId?: string;
@@ -401,7 +403,10 @@ export class TenantReservations implements OnInit {
       { k: 'Huéspedes', v: plural(r.guestsCount, 'huésped', 'huéspedes') },
       { k: 'Contacto', v: [r.guestPhone, r.guestEmail].filter(Boolean).join(' · ') || '—' },
       { k: 'Canal', v: CHANNEL_LABEL[channel] },
-      { k: 'Total', v: money(r.totalAmount) },
+      {
+        k: 'Total',
+        v: r.discountPercent ? `${money(r.totalAmount)} · incluye ${r.discountPercent} % de descuento` : money(r.totalAmount),
+      },
     ];
     if (r.notes) rows.push({ k: 'Notas', v: r.notes });
     return {
@@ -677,6 +682,7 @@ export class TenantReservations implements OnInit {
       checkOut: this.formatDate(res.checkOut),
       status: statusLabel,
       totalAmount: res.totalPrice ?? 0,
+      discountPercent: res.discountPercent ?? 0,
       createdAt: res.createdAt,
       propertyId: res.propertyId,
       unitId: res.unitId,

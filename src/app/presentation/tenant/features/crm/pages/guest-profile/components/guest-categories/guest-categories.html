@@ -1,0 +1,103 @@
+<div class="block">
+  <div class="block-h">
+    <h2 class="block-t">Categorías</h2>
+    <button
+      type="button"
+      class="linkbtn add-tag"
+      aria-controls="guest-categories-panel"
+      [attr.aria-expanded]="isEditing()"
+      (click)="toggleEditing()"
+    >
+      {{ isEditing() ? 'Listo' : 'Editar' }}
+    </button>
+  </div>
+
+  <div class="tags">
+    @for (c of assigned(); track c.id) {
+      <span class="pchip tag">
+        {{ c.name }} · {{ c.discountPercent }} %
+        <button type="button" class="tag-x" [attr.aria-label]="'Quitar categoría ' + c.name" (click)="toggle(c)">
+          <ng-icon name="bootstrapX" size="12px" aria-hidden="true"></ng-icon>
+        </button>
+      </span>
+    } @empty {
+      <span class="muted small">Sin categoría: paga la tarifa normal</span>
+    }
+  </div>
+  @if (assigned().length > 1) {
+    <p class="muted small hint">En reservas nuevas se aplica el mayor descuento: {{ bestDiscount() }} %.</p>
+  }
+
+  @if (isEditing()) {
+    <div id="guest-categories-panel" class="cat-panel">
+      @if (all().length) {
+        <ul class="cat-list">
+          @for (c of all(); track c.id) {
+            <li class="cat-row">
+              <button type="button" class="tag-opt" [attr.aria-pressed]="isAssigned(c.id)" (click)="toggle(c)">
+                <span class="cat-name">{{ c.name }}</span>
+                <span class="muted">{{ c.discountPercent }} %</span>
+                @if (isAssigned(c.id)) {
+                  <ng-icon class="tick" name="bootstrapCheck2" size="16px" aria-hidden="true"></ng-icon>
+                }
+              </button>
+              <button type="button" class="iconbtn sm" [attr.aria-label]="'Editar categoría ' + c.name" (click)="edit(c)">
+                <ng-icon name="bootstrapPencil" size="14px" aria-hidden="true"></ng-icon>
+              </button>
+              <button type="button" class="iconbtn sm" [attr.aria-label]="'Eliminar categoría ' + c.name" (click)="remove(c)">
+                <ng-icon name="bootstrapTrash" size="14px" aria-hidden="true"></ng-icon>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+
+      <form class="cat-form" (submit)="submit($event)">
+        <p class="fld-l">{{ editingId() ? 'Editar categoría' : 'Nueva categoría' }}</p>
+        <div class="cat-fields">
+          <div>
+            <label class="k-label" for="category-name">Nombre</label>
+            <input
+              id="category-name"
+              class="field-input"
+              maxlength="60"
+              placeholder="Ej. VIP"
+              autocomplete="off"
+              [value]="name()"
+              (input)="name.set($any($event.target).value)"
+            />
+          </div>
+          <div class="pct">
+            <label class="k-label" for="category-percent">Descuento %</label>
+            <input
+              id="category-percent"
+              class="field-input"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              max="100"
+              step="1"
+              placeholder="10"
+              [value]="percent()"
+              (input)="percent.set($any($event.target).value)"
+            />
+          </div>
+        </div>
+        @if (error()) {
+          <p class="feedback err" role="alert">{{ error() }}</p>
+        }
+        <div class="cat-actions">
+          @if (editingId()) {
+            <app-button variant="secondary" size="small" (clicked)="resetForm()">Cancelar</app-button>
+          }
+          <app-button variant="primary" size="small" type="submit" [loading]="isSaving()">
+            {{ editingId() ? 'Guardar' : 'Crear y asignar' }}
+          </app-button>
+        </div>
+      </form>
+      <p class="muted small">El descuento se aplica a reservas nuevas; las ya hechas conservan su precio.</p>
+    </div>
+  } @else if (error()) {
+    <p class="feedback err" role="alert">{{ error() }}</p>
+  }
+</div>

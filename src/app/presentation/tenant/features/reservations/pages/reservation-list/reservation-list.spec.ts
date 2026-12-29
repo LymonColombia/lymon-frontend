@@ -258,6 +258,18 @@ describe('TenantReservations', () => {
       expect(row('Total')?.v).toBe(money(TOTAL_AMOUNT));
     });
 
+    it('should append the discount text to the total when discountPercent is above 0', () => {
+      select({ discountPercent: 15 });
+      expect(row('Total')?.v).toBe(`${money(TOTAL_AMOUNT)} · incluye 15 % de descuento`);
+    });
+
+    it('should show the plain total when discountPercent is 0 or missing', () => {
+      select({ discountPercent: 0 });
+      expect(row('Total')?.v).toBe(money(TOTAL_AMOUNT));
+      select({ discountPercent: undefined });
+      expect(row('Total')?.v).toBe(money(TOTAL_AMOUNT));
+    });
+
     it('should use singular guest label when guestsCount is 1', () => {
       select({ guestsCount: 1 });
       expect(row('Huéspedes')?.v).toBe('1 huésped');

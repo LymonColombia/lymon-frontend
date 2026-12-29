@@ -80,6 +80,10 @@
       </div>
     </div>
 
+    @if (state.guestId()) {
+      <app-guest-categories [guestId]="state.guestId()" />
+    }
+
     <div class="block">
       <h2 class="block-t">Historial del huésped</h2>
       @if (state.isBookingsLoading()) {
