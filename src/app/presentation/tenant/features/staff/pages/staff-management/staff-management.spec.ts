@@ -11,6 +11,9 @@ import { Role, StaffMember } from '@/domain/tenant/staff/staff.model';
 import { DeleteStaffUseCase } from '@/domain/tenant/staff/use-cases/delete-staff.use-case';
 import { GetRolesUseCase } from '@/domain/tenant/staff/use-cases/get-roles.use-case';
 import { GetStaffUseCase } from '@/domain/tenant/staff/use-cases/get-staff.use-case';
+import { LymonAccountService } from '@/infrastructure/tenant/services/lymon-account.service';
+import { TokenService } from '@/infrastructure/tenant/services/token.service';
+import { SetStaffRoleUseCase } from '@/domain/tenant/staff/use-cases/set-staff-role.use-case';
 import { UserSessionService } from '@/infrastructure/tenant/services/user-session.service';
 import { PropertyScopeService } from '@/presentation/tenant/services/property-scope.service';
 import { ToastService } from '@/presentation/tenant/services/toast.service';
@@ -40,7 +43,16 @@ const staff: StaffMember[] = [
   },
 ];
 
-async function setup(opts: { role?: 'ADMIN' | 'STAFF'; staffList?: StaffMember[]; del?: unknown } = {}) {
+async function setup(
+  opts: {
+    role?: 'ADMIN' | 'STAFF';
+    canManageTeam?: boolean;
+    staffList?: StaffMember[];
+    del?: unknown;
+    linked?: { membersUrl: string | null };
+  } = {},
+) {
+  const openAccount = vi.fn();
   const deleteExecute = vi.fn().mockReturnValue(opts.del ?? of({}));
   const getStaff = vi.fn().mockReturnValue(of(opts.staffList ?? staff));
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined });
@@ -52,6 +64,12 @@ async function setup(opts: { role?: 'ADMIN' | 'STAFF'; staffList?: StaffMember[]
       { provide: GetStaffUseCase, useValue: { execute: getStaff } },
       { provide: GetRolesUseCase, useValue: { execute: vi.fn().mockReturnValue(of(roles)) } },
       { provide: AddStaffUseCase, useValue: { execute: vi.fn() } },
+      { provide: SetStaffRoleUseCase, useValue: { execute: vi.fn() } },
+      { provide: TokenService, useValue: { getProvider: () => (opts.linked ? 'lymon' : 'cognito') } },
+      {
+        provide: LymonAccountService,
+        useValue: { profile: () => of({ membersUrl: opts.linked?.membersUrl }), openAccount },
+      },
       { provide: DeleteStaffUseCase, useValue: { execute: deleteExecute } },
       { provide: GetPropertiesUseCase, useValue: { execute: vi.fn().mockReturnValue(of(properties)) } },
     ],
@@ -62,6 +80,7 @@ async function setup(opts: { role?: 'ADMIN' | 'STAFF'; staffList?: StaffMember[]
     email: 'hector@ejemplo.co',
     tenantId: 't1',
     role: opts.role ?? 'ADMIN',
+    canManageTeam: opts.canManageTeam,
   });
 
   const fixture = TestBed.createComponent(StaffManagementComponent);
@@ -69,8 +88,11 @@ async function setup(opts: { role?: 'ADMIN' | 'STAFF'; staffList?: StaffMember[]
   await fixture.whenStable();
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
-  return { fixture, el, deleteExecute, getStaff };
+  return { fixture, el, deleteExecute, getStaff, openAccount };
 }
+
+const button = (el: HTMLElement, text: string) =>
+  [...el.querySelectorAll<HTMLElement>('app-ui-button')].find((b) => b.textContent?.includes(text))!;
 
 const names = (el: HTMLElement) =>
   [...el.querySelectorAll('.arr-who')].map((n) => n.textContent?.trim());
@@ -83,15 +105,15 @@ afterEach(() => {
 describe('StaffManagementComponent', () => {
   it('opens the side form from the add button', async () => {
     const { fixture, el } = await setup();
-    const cmp = fixture.componentInstance as unknown as { addOpen: () => boolean };
-    expect(cmp.addOpen()).toBe(false);
+    const cmp = fixture.componentInstance as unknown as { formOpen: () => boolean };
+    expect(cmp.formOpen()).toBe(false);
 
     const add = [...el.querySelectorAll('app-ui-button')].find((b) =>
       b.textContent?.includes('Agregar persona'),
     ) as HTMLElement;
     add.click();
 
-    expect(cmp.addOpen()).toBe(true);
+    expect(cmp.formOpen()).toBe(true);
   });
 
   it('lists everybody while all properties are chosen', async () => {
@@ -178,5 +200,66 @@ describe('StaffManagementComponent', () => {
     fixture.detectChanges();
 
     expect(el.textContent).toContain('No hay personas en esta propiedad');
+  });
+
+  it('lets whoever manages the team change roles, but only the owner delete', async () => {
+    const { el } = await setup({ role: 'STAFF', canManageTeam: true });
+    const laura = el.querySelectorAll('tbody tr')[1];
+
+    expect(laura.textContent).toContain('Cambiar rol');
+    expect(laura.textContent).not.toContain('Eliminar');
+    expect(el.querySelectorAll('tbody tr')[0].textContent).not.toContain('Cambiar rol');
+  });
+
+  it('doesn’t offer to change the role of someone who also works elsewhere', async () => {
+    const { el } = await setup({
+      staffList: staff.map((m) => ({ ...m, canEdit: false })),
+    });
+    expect(el.textContent).not.toContain('Cambiar rol');
+  });
+
+  it('keeps people without a role in sight, whatever property is chosen', async () => {
+    const eva: StaffMember = { id: 'u-eva', email: 'eva@ejemplo.co', isOwner: false, emailVerified: true };
+    const { fixture, el } = await setup({ staffList: [...staff, eva] });
+
+    TestBed.inject(PropertyScopeService).select('p1');
+    fixture.detectChanges();
+
+    expect(names(el)).toEqual(['Héctor Díaz', 'Laura Gómez', 'Eva']);
+    expect(el.querySelector('.sub')?.textContent).toContain('1 sin rol');
+    expect(el.querySelector('tbody tr:last-child')?.textContent).toContain('Espera un rol');
+
+    button(el, 'Asignar rol').click();
+    const cmp = fixture.componentInstance as unknown as { editing: () => StaffMember | null };
+    expect(cmp.editing()?.id).toBe('u-eva');
+  });
+
+  describe('when the hotel enters with the Lymon account', () => {
+    const membersUrl = 'https://account.lymon.com.co/account/org/1/members';
+
+    it('invites in Miembros instead of creating a password here', async () => {
+      const { el, openAccount } = await setup({ linked: { membersUrl } });
+      expect(el.querySelector('.pagehead')?.textContent).not.toContain('Agregar persona');
+
+      button(el, 'Invitar personas').click();
+      expect(openAccount).toHaveBeenCalledWith(membersUrl);
+    });
+
+    it('tells a manager who can’t invite who does', async () => {
+      const { el } = await setup({ role: 'STAFF', canManageTeam: true, linked: { membersUrl: null } });
+
+      expect(el.textContent).not.toContain('Invitar personas');
+      expect(el.querySelector('.hint')?.textContent).toContain('Los administradores del espacio');
+    });
+
+    it('explains that removing someone here doesn’t take them out of the workspace', async () => {
+      // jsdom has no modal <dialog>.
+      HTMLDialogElement.prototype.showModal = vi.fn();
+      const { fixture, el } = await setup({ linked: { membersUrl } });
+
+      button(el, 'Quitar').click();
+      fixture.detectChanges();
+      expect(el.textContent).toContain('retírala en Miembros');
+    });
   });
 });

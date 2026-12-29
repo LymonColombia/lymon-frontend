@@ -1,10 +1,11 @@
 import { of } from 'rxjs';
 import { authInterceptor } from './auth.interceptor';
 import { TestBed } from '@angular/core/testing';
-import { HttpHandlerFn, HttpRequest, HttpResponse, provideHttpClient } from '@angular/common/http';
+import { HttpClient, HttpHandlerFn, HttpRequest, HttpResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { environment } from '@env';
+import { LymonAccountService } from '@/infrastructure/tenant/services/lymon-account.service';
 import { TokenService } from '@/infrastructure/tenant/services/token.service';
 
 describe('authInterceptor', () => {
@@ -108,5 +109,186 @@ describe('authInterceptor – Cognito sessions', () => {
 
     expect(forwarded).toEqual([]);
     expect(tokenService.isAuthenticated()).toBe(false);
+  });
+});
+
+// ─── Lymon account sessions ──────────────────────────────────────────────────
+
+describe('authInterceptor – Lymon account sessions', () => {
+  const RENEW = `${environment.lymonAccountUrl}/api/session/refresh`;
+  const UNAUTHORIZED = { status: 401, statusText: 'Unauthorized' };
+  let tokenService: TokenService;
+  let backend: HttpTestingController;
+  let client: HttpClient;
+  let leave: ReturnType<typeof vi.fn>;
+
+  function setUp() {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([{ path: '**', children: [] }]),
+      ],
+    });
+    tokenService = TestBed.inject(TokenService);
+    backend = TestBed.inject(HttpTestingController);
+    client = TestBed.inject(HttpClient);
+    leave = vi.fn();
+    (TestBed.inject(LymonAccountService) as unknown as { leaveApp: unknown }).leaveApp = leave;
+  }
+
+  function get(url = '/api/properties') {
+    const seen = { value: undefined as unknown, status: undefined as number | undefined };
+    client.get(url).subscribe({
+      next: (value) => (seen.value = value),
+      error: (e: { status?: number }) => (seen.status = e.status),
+    });
+    return seen;
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    setUp();
+    tokenService.startLymonSession('hotel-1');
+  });
+
+  afterEach(() => {
+    backend.verify();
+    localStorage.clear();
+  });
+
+  it('relies on the cookie, says which hotel the tab shows and drops older tokens', () => {
+    tokenService.store({ accessToken: jwt(3600), refreshToken: 'old' }, 'cognito');
+    tokenService.startLymonSession('hotel-1');
+
+    get();
+    const { request } = backend.expectOne('/api/properties');
+
+    expect(request.headers.has('Authorization')).toBe(false);
+    expect(request.headers.get('X-Tenant-Id')).toBe('hotel-1');
+    expect(localStorage.getItem('lymon_access_token')).toBeNull();
+  });
+
+  it('renews the pass once for several requests, and repeats them', () => {
+    const answers = [get('/api/a'), get('/api/b')];
+    for (const url of ['/api/a', '/api/b']) backend.expectOne(url).flush(null, UNAUTHORIZED);
+
+    const renew = backend.expectOne(RENEW);
+    expect(renew.request.withCredentials).toBe(true);
+    renew.flush(null, { status: 204, statusText: 'No Content' });
+    for (const url of ['/api/a', '/api/b']) backend.expectOne(url).flush('ok');
+
+    expect(answers.map((a) => a.value)).toEqual(['ok', 'ok']);
+    expect(leave).not.toHaveBeenCalled();
+  });
+
+  it('goes to sign in when the account says the session is over', () => {
+    const answer = get();
+    backend.expectOne('/api/properties').flush(null, UNAUTHORIZED);
+    backend.expectOne(RENEW).flush(null, UNAUTHORIZED);
+
+    expect(answer.status).toBe(401);
+    expect(tokenService.isAuthenticated()).toBe(false);
+    expect(leave).toHaveBeenCalledWith(
+      `${environment.lymonAccountUrl}/login?redirect_uri=${encodeURIComponent(`${location.origin}/entrar`)}`,
+    );
+  });
+
+  it('keeps the session when the account can’t be reached', () => {
+    get();
+    backend.expectOne('/api/properties').flush(null, UNAUTHORIZED);
+    backend.expectOne(RENEW).error(new ProgressEvent('error'));
+
+    expect(tokenService.isAuthenticated()).toBe(true);
+    expect(leave).not.toHaveBeenCalled();
+  });
+
+  it('never loops when a new pass is refused too', () => {
+    const answer = get();
+    backend.expectOne('/api/properties').flush(null, UNAUTHORIZED);
+    backend.expectOne(RENEW).flush(null, { status: 204, statusText: 'No Content' });
+    backend.expectOne('/api/properties').flush(null, UNAUTHORIZED);
+
+    expect(answer.status).toBe(401);
+    expect(leave).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [409, 'WORKSPACE_CHANGED', '/entrar?changed=true'],
+    [403, 'PRODUCT_NOT_ENABLED', '/entrar'],
+  ])('leaves the hotel on %i %s', (status, code, url) => {
+    get();
+    backend.expectOne('/api/properties').flush({ code }, { status, statusText: 'x' });
+
+    expect(leave).toHaveBeenCalledWith(url);
+  });
+
+  it('stays put on an ordinary 403', () => {
+    get();
+    backend.expectOne('/api/properties').flush({ message: 'no' }, { status: 403, statusText: 'x' });
+
+    expect(leave).not.toHaveBeenCalled();
+  });
+
+  it('keeps saying which hotel this tab shows after another tab opens a different one', () => {
+    localStorage.setItem('lymon_tenant_id', 'hotel-2'); // what the other tab does
+
+    get();
+    expect(backend.expectOne('/api/properties').request.headers.get('X-Tenant-Id')).toBe('hotel-1');
+  });
+
+  it('keeps its session and hotel while another tab goes through /entrar', () => {
+    localStorage.clear(); // what the other tab does
+
+    get();
+    const request = backend.expectOne('/api/properties');
+    expect(request.request.headers.get('X-Tenant-Id')).toBe('hotel-1');
+    request.flush({ code: 'PRODUCT_NOT_ENABLED' }, { status: 403, statusText: 'x' });
+    expect(leave).toHaveBeenCalledWith('/entrar');
+  });
+
+  it('sends nothing from an older session that another tab signed out', async () => {
+    tokenService.store({ accessToken: jwt(3600), refreshToken: 'r' }, 'cognito');
+    await TestBed.inject(Router).navigateByUrl('/admin/properties');
+    localStorage.clear();
+
+    get();
+    expect(backend.match('/api/properties')).toHaveLength(0);
+  });
+
+  it('stops a tab left open with an older session before it writes into the new hotel', async () => {
+    localStorage.clear();
+    setUp();
+    await TestBed.inject(Router).navigateByUrl('/admin/properties');
+    localStorage.setItem('lymon_auth_provider', 'lymon');
+    localStorage.setItem('lymon_tenant_id', 'hotel-2');
+
+    get();
+    backend.expectNone('/api/properties');
+    expect(leave).toHaveBeenCalledWith('/entrar?changed=true');
+  });
+
+  it('sends an older session to the Lymon account once its hotel is linked', () => {
+    tokenService.store({ accessToken: jwt(3600), refreshToken: 'r' }, 'cognito');
+
+    get();
+    backend.expectOne('/api/properties').flush({ code: 'USE_LYMON_ACCOUNT' }, { status: 403, statusText: 'x' });
+    expect(leave).toHaveBeenCalledWith('/entrar');
+  });
+
+  it('explains to someone whose role was taken away, only if they can enter through Lymon', () => {
+    const noRole = () => {
+      get();
+      backend.expectOne('/api/properties').flush({ code: 'NO_ROLE' }, { status: 403, statusText: 'x' });
+    };
+
+    tokenService.store({ accessToken: jwt(3600), refreshToken: 'r' }, 'cognito');
+    noRole();
+    expect(leave).not.toHaveBeenCalled();
+
+    tokenService.startLymonSession('hotel-1');
+    noRole();
+    expect(leave).toHaveBeenCalledWith('/entrar');
   });
 });

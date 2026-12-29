@@ -38,6 +38,8 @@ export interface StaffMember {
   createdAt?: string;
   document?: string;
   roleAssignments?: RoleAssignment[];
+  /** false when the person also works where whoever is signed in doesn't manage. */
+  canEdit?: boolean;
 }
 
 export interface StaffListResponse {

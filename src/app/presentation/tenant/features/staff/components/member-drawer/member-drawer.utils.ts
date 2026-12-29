@@ -1,8 +1,9 @@
-import { InviteStaffDto, Role, RoleAssignment } from '@/domain/tenant/staff/staff.model';
+import { InviteStaffDto, Role, RoleAssignment, StaffMember } from '@/domain/tenant/staff/staff.model';
 import {
   EMPLOYEE_MESSAGES,
   getEmployeeRoleLabel,
 } from '@/domain/tenant/staff/employee-messages.constants';
+import { memberName } from '@/presentation/tenant/features/staff/pages/staff-management/staff-management.utils';
 
 export const STEPS = ['Datos', 'Propiedades', 'Rol', 'Resumen'] as const;
 
@@ -80,18 +81,32 @@ export function validateStep(step: number, f: MemberForm, adminRole: boolean): M
 }
 
 /** Admins always work everywhere, whatever was ticked. */
-export function buildInvitePayload(f: MemberForm, adminRole: boolean): InviteStaffDto {
-  const everywhere = f.all || adminRole;
-  const assignment: RoleAssignment = everywhere
+export function buildAssignment(f: MemberForm, adminRole: boolean): RoleAssignment {
+  return f.all || adminRole
     ? { roleId: f.roleId, scope: { type: 'TENANT' } }
     : { roleId: f.roleId, scope: { type: 'PROPERTY', resourceIds: [...f.propertyIds] } };
+}
 
+/** The form of someone already in the team, with the role they have now. */
+export function formOf(m: StaffMember): MemberForm {
+  const current = m.roleAssignments?.[0];
+  return {
+    ...EMPTY_FORM,
+    fullName: memberName(m),
+    email: m.email,
+    all: current?.scope.type === 'TENANT',
+    propertyIds: current?.scope.type === 'PROPERTY' ? [...(current.scope.resourceIds ?? [])] : [],
+    roleId: current?.roleId ?? '',
+  };
+}
+
+export function buildInvitePayload(f: MemberForm, adminRole: boolean): InviteStaffDto {
   return {
     email: f.email.trim().toLowerCase(),
     password: f.password,
     fullName: f.fullName.trim(),
     document: f.document.trim(),
-    roleAssignments: [assignment],
+    roleAssignments: [buildAssignment(f, adminRole)],
   };
 }
 

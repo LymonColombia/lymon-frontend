@@ -14,6 +14,7 @@ import { filter, map, startWith } from 'rxjs';
 
 import { GetTenantProfileUseCase } from '@/domain/tenant/tenant/use-cases/get-tenant-profile.use-case';
 import { TokenService } from '@/infrastructure/tenant/services/token.service';
+import { LymonAccountService, LymonProfile } from '@/infrastructure/tenant/services/lymon-account.service';
 import { CognitoAuthService } from '@/infrastructure/tenant/services/cognito-auth.service';
 import { UserSessionService } from '@/infrastructure/tenant/services/user-session.service';
 import { UiAvatarComponent } from '@/presentation/shared/ui/ui-avatar/ui-avatar';
@@ -24,6 +25,7 @@ import { UiMenuComponent } from '@/presentation/shared/ui/ui-menu/ui-menu';
 import { UiMenuItemComponent } from '@/presentation/shared/ui/ui-menu/ui-menu-item';
 import { NgIconComponent, provideIcons } from '@ng-icons/core';
 import {
+  bootstrapArrowLeftRight,
   bootstrapBarChart,
   bootstrapBoxArrowRight,
   bootstrapCalendar,
@@ -32,6 +34,7 @@ import {
   bootstrapGear,
   bootstrapGrid,
   bootstrapPeople,
+  bootstrapPerson,
 } from '@ng-icons/bootstrap-icons';
 import { HOME_NAV, NAV_GROUPS, NavGroup, groupOfUrl } from '@/presentation/tenant/layout/nav.config';
 
@@ -55,6 +58,7 @@ import { HOME_NAV, NAV_GROUPS, NavGroup, groupOfUrl } from '@/presentation/tenan
   ],
   viewProviders: [
     provideIcons({
+      bootstrapArrowLeftRight,
       bootstrapBarChart,
       bootstrapBoxArrowRight,
       bootstrapCalendar,
@@ -63,6 +67,7 @@ import { HOME_NAV, NAV_GROUPS, NavGroup, groupOfUrl } from '@/presentation/tenan
       bootstrapGear,
       bootstrapGrid,
       bootstrapPeople,
+      bootstrapPerson,
     }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,6 +81,7 @@ export class SidebarComponent {
   private readonly userSession = inject(UserSessionService);
   private readonly tokenService = inject(TokenService);
   private readonly cognito = inject(CognitoAuthService);
+  private readonly lymonAccount = inject(LymonAccountService);
 
   readonly mobileOpen = input(false);
 
@@ -91,6 +97,11 @@ export class SidebarComponent {
   private kickTimer?: ReturnType<typeof setTimeout>;
   protected readonly profileOpen = signal(false);
   protected readonly logoutOpen = signal(false);
+
+  /** Linked hotels: the profile, the workspaces and sign-out live in the Lymon account. */
+  protected readonly withLymon = this.tokenService.getProvider() === 'lymon';
+  protected readonly profile = signal<LymonProfile | null>(null);
+  protected readonly email = computed(() => this.profile()?.email ?? this.userSession.currentUser()?.email ?? '');
 
   protected readonly tenantName = signal('');
   protected readonly displayName = computed(() => this.tenantName().trim() || 'Mi cuenta');
@@ -123,6 +134,14 @@ export class SidebarComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       // On error the row falls back to "Mi cuenta"; the rail stays usable.
       .subscribe({ next: (res) => this.tenantName.set(res.data?.name ?? ''), error: () => undefined });
+
+    if (this.withLymon) {
+      this.lymonAccount
+        .profile()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        // On error the menu shows the email LyHost already knows.
+        .subscribe({ next: (profile) => this.profile.set(profile), error: () => undefined });
+    }
 
     // The drawer opening on mobile plays the logo too.
     effect(() => {
@@ -186,12 +205,24 @@ export class SidebarComponent {
     void this.router.navigateByUrl('/admin/settings');
   }
 
+  protected openLymonAccount(): void {
+    this.lymonAccount.openAccount();
+  }
+
+  protected switchWorkspace(): void {
+    this.lymonAccount.openWorkspaces();
+  }
+
   protected confirmLogout(): void {
     this.logoutOpen.set(false);
-    const signedInWithLymon = this.tokenService.getProvider() === 'cognito';
+    const provider = this.tokenService.getProvider();
     this.tokenService.clear();
     this.userSession.clear();
-    if (signedInWithLymon) {
+    if (provider === 'lymon') {
+      this.lymonAccount.signOut();
+      return;
+    }
+    if (provider === 'cognito') {
       // End the Lymon login session too, or the next "sign in" would skip straight back in.
       globalThis.location.assign(this.cognito.signOutUrl());
       return;

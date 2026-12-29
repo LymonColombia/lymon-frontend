@@ -1,6 +1,6 @@
 <app-ui-drawer
   [(open)]="open"
-  heading="Agregar persona"
+  [heading]="heading()"
   [subtitle]="subtitle()"
   [progress]="progress()"
 >
@@ -48,12 +48,14 @@
       }
 
       @case (1) {
-        <app-ui-switch
-          label="Todas las propiedades"
-          hint="Incluidas las que agregues después."
-          [checked]="form().all"
-          (checkedChange)="set('all', $event)"
-        />
+        @if (wholeHotel()) {
+          <app-ui-switch
+            label="Todas las propiedades"
+            hint="Incluidas las que agregues después."
+            [checked]="form().all"
+            (checkedChange)="set('all', $event)"
+          />
+        }
         @if (properties().length > 0) {
           <div class="checks">
             @for (p of properties(); track p.id) {
@@ -127,15 +129,19 @@
             </div>
           }
         </dl>
-        <p class="note">Crearemos la cuenta con la contraseña que definiste. La persona podrá entrar de inmediato.</p>
+        @if (person()?.roleAssignments?.length) {
+          <p class="note">Reemplaza el rol y las propiedades que tiene hoy.</p>
+        } @else if (!person()) {
+          <p class="note">Crearemos la cuenta con la contraseña que definiste. La persona podrá entrar de inmediato.</p>
+        }
       }
     }
   </div>
 
-  @if (step() > 0) {
+  @if (step() > firstStep()) {
     <app-ui-button drawerActions variant="secondary" [disabled]="saving()" (click)="back()">Atrás</app-ui-button>
   }
   <app-ui-button drawerActions class="push" [disabled]="saving()" (click)="next()">
-    {{ lastStep() ? (saving() ? 'Agregando…' : 'Agregar al equipo') : 'Continuar' }}
+    {{ lastStep() ? saveLabel() : 'Continuar' }}
   </app-ui-button>
 </app-ui-drawer>

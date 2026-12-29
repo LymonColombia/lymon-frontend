@@ -86,5 +86,44 @@
     "loading": "Loading your hotels…",
     "error": "We couldn't load your hotels. Please try again.",
     "retry": "Try again"
+  },
+  "enter": {
+    "entering": "Opening your hotel…",
+    "retry": "Try again",
+    "contact": "Contact us",
+    "workspaces": "See my workspaces",
+    "continue": "Continue",
+    "account": "My Lymon account",
+    "signOut": "Sign out",
+    "blocked": {
+      "ERROR": {
+        "title": "We couldn't open LyHost",
+        "lead": "Check your connection and try again."
+      },
+      "WORKSPACE_REQUIRED": {
+        "title": "Choose a workspace",
+        "lead": "Open your hotel's workspace from your Lymon account to enter LyHost."
+      },
+      "PRODUCT_NOT_ENABLED": {
+        "title": "This workspace has no access to LyHost",
+        "lead": "The demo may have ended, or you may not have access yet. Talk to whoever manages the workspace, or contact us."
+      },
+      "HOTEL_NOT_READY": {
+        "title": "Your hotel isn't ready yet",
+        "lead": "The workspace owner has to open LyHost first. Once they do, you can come in."
+      },
+      "HOTEL_NOT_LINKED": {
+        "title": "You already have a hotel in LyHost",
+        "lead": "Contact us to connect it to your Lymon account, so you keep your properties, bookings and guests."
+      },
+      "NO_ROLE": {
+        "title": "You don't have permissions in this hotel yet",
+        "lead": "Ask whoever manages the hotel to give you a role, then try again."
+      },
+      "WORKSPACE_CHANGED": {
+        "title": "You switched workspaces",
+        "lead": "This tab was showing another hotel. If you were saving something here, it wasn't saved."
+      }
+    }
   }
 }

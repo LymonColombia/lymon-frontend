@@ -10,6 +10,8 @@ export const environment = {
     loginUrl: 'https://auth.lymon.com.co',
     clientId: '5ild2g7adu1g6531esokkc1fi7',
   },
+  // The Lymon account: one sign-in, profile and workspaces for every Lymon product.
+  lymonAccountUrl: 'https://account.lymon.com.co',
   user: {
     endpoint: '/user',
   },
