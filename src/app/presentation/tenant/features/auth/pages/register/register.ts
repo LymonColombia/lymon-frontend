@@ -7,7 +7,6 @@ import { OnboardUseCase } from '@/domain/tenant/auth/use-cases/onboard.use-case'
 import { GetPlansUseCase } from '@/domain/shared/plan/use-cases/get-plans.use-case';
 import { PlanType } from '@/domain/tenant/auth/auth.model';
 import { Plan, isFreePlan } from '@/domain/shared/plan/plan.model';
-import { ModalComponent } from '@/presentation/shared/components/modal/modal';
 import { AuthText, authText } from '@/presentation/tenant/features/auth/i18n/auth-i18n';
 import { sessionRoute } from '@/presentation/tenant/features/auth/session-route';
 
@@ -45,7 +44,7 @@ const PLAN_BAR_HEIGHTS = [60, 100, 150, 200];
 @Component({
   selector: 'app-register',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink, ModalComponent],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './register.html',
   styleUrls: ['../../styles/auth-shell.css', './register.css'],
 })
@@ -74,7 +73,6 @@ export class RegisterComponent {
 
   readonly stepIndex = signal(0);
   readonly isLoading = signal(false);
-  readonly isTermsOpen = signal(false);
 
   readonly availablePlans = signal<Plan[]>([]);
   readonly plansLoading = signal(false);

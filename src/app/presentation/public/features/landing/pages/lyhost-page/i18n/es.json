@@ -314,12 +314,11 @@
   },
   "footer": {
     "tagline": "Desarrollado en Colombia. Diseñado para la hospitalidad.",
-    "company": "Un producto de Lymon Colombia S.A.S. · Medellín, Colombia",
+    "company": "Un producto de Lymon · Medellín, Colombia",
     "product": "Producto",
     "legal": "Legal",
     "terms": "Términos",
     "privacy": "Privacidad",
-    "dataPolicy": "Tratamiento de datos",
     "contact": "Contacto",
     "sample": "Las pantallas de esta página muestran datos de ejemplo."
   }

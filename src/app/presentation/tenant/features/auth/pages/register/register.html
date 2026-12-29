@@ -64,7 +64,7 @@
                 <input id="reg-terms" type="checkbox" formControlName="terms" />
                 <span>
                   {{ t().termsBefore }}
-                  <button type="button" class="link-btn" (click)="isTermsOpen.set(true)">{{ t().termsLink }}</button>
+                  <a href="https://lymon.com.co/terminos" target="_blank" rel="noopener">{{ t().termsLink }}</a>
                 </span>
               </label>
               @if (hotelForm.controls.terms.invalid && hotelForm.controls.terms.touched) {
@@ -278,47 +278,3 @@
     </div>
   </div>
 </div>
-
-<app-modal [open]="isTermsOpen()" [title]="t().termsTitle" size="medium" (closed)="isTermsOpen.set(false)">
-        <div class="terms-content">
-          <p>Estos términos regulan la relación entre la plataforma de gestión hotelera (en adelante, "La Plataforma") y
-            el propietario, gerente o administrador del alojamiento (en adelante, "El Administrador").</p>
-
-          <h3>1. Objeto del Servicio</h3>
-          <p>La Plataforma otorga al Administrador una licencia de uso no exclusiva, revocable y no transferible para
-            utilizar el software de gestión hotelera, el cual incluye herramientas de reserva, control de inventario,
-            facturación y gestión de huéspedes.</p>
-
-          <h3>2. Registro y Seguridad de la Cuenta</h3>
-          <p><strong>Veracidad de datos:</strong> El Administrador se compromete a proporcionar información real,
-            precisa y actualizada sobre el alojamiento.</p>
-          <p><strong>Seguridad:</strong> El Administrador es el único responsable de mantener la confidencialidad de sus
-            credenciales de acceso. Cualquier actividad realizada bajo su cuenta se considerará de su exclusiva
-            responsabilidad.</p>
-
-          <h3>3. Tarifas, Facturación y Pagos</h3>
-          <p><strong>Suscripción:</strong> El Administrador se compromete a pagar la tarifa correspondiente al plan
-            seleccionado (mensual/anual) en las fechas acordadas.</p>
-          <p><strong>Modificaciones:</strong> La Plataforma se reserva el derecho de modificar las tarifas del servicio,
-            notificando al Administrador con al menos 30 días de anticipación.</p>
-          <p><strong>Impagos:</strong> El retraso en el pago de la suscripción podrá resultar en la suspensión temporal
-            o definitiva del acceso a La Plataforma.</p>
-
-          <h3>4. Tratamiento de Datos y Privacidad (RGPD / Leyes locales)</h3>
-          <p><strong>Rol de las partes:</strong> El Administrador actúa como Responsable del Tratamiento de los datos de
-            sus huéspedes, y La Plataforma actúa como Encargado del Tratamiento.</p>
-          <p><strong>Seguridad de los datos:</strong> La Plataforma se compromete a implementar medidas de seguridad
-            técnicas para proteger la información de los huéspedes, pero el Administrador es responsable de no usar
-            dicha información para fines no autorizados por el usuario final.</p>
-
-          <h3>5. Limitación de Responsabilidad</h3>
-          <p><strong>Disponibilidad:</strong> La Plataforma busca garantizar un uptime elevado (por ejemplo, del 99.9%),
-            pero no se hace responsable de interrupciones del servicio debidas a causas de fuerza mayor, fallos en
-            proveedores de internet o mantenimiento programado.</p>
-          <p><strong>Pérdidas comerciales:</strong> La Plataforma no será responsable de pérdidas de ingresos, reservas
-            duplicadas (overbooking) o errores humanos cometidos por el personal del hotel al usar el sistema.</p>
-        </div>
-  <div modal-footer class="modal-actions">
-    <button type="button" class="btn" (click)="isTermsOpen.set(false)">{{ t().termsAccept }}</button>
-  </div>
-</app-modal>
