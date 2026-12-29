@@ -34,16 +34,18 @@ translate backend errors through `presentation/shared/utils/http-error-translato
 
 ## 2. Staff login and token refresh
 
-1. `/login` → `LoginComponent` calls `LoginUseCase`.
-2. `AuthRepository.login()` sends `POST /auth/login`. The use case stores the tokens and
-   the user through `AuthSessionRepository` (backed by `TokenService` and
-   `UserSessionService`).
-3. `TokenService.isAuthenticated` flips to `true`. `adminGuard` now lets `/admin/*`
-   through, and `adminPublicGuard` keeps the user away from `/login`.
+Staff who enter with the Lymon account don't follow this flow: theirs is in [lymon-account.md](lymon-account.md). This is
+the older sign-in, for hotels that aren't connected yet:
+
+1. `/login` → `lymonLoginGuard` sends the browser to the hosted login (`CognitoAuthService.signIn`).
+2. It comes back to `/auth/callback`, which exchanges the code for tokens and stores them in `TokenService`.
+3. `LoadSessionUseCase` calls `GET /auth/me`, and `sessionRoute()` decides where to go: the dashboard, `/register` (no
+   hotel yet), `/select-tenant` (several) or `/entrar` (the hotel only opens with the Lymon account).
+   `TokenService.isAuthenticated` is now `true`, so `adminGuard` lets `/admin/*` through.
 4. `TokenRefreshSchedulerService` reacts to that signal and schedules a refresh 120 s
    before the access token expires.
 
-From then on, `authInterceptor` handles every staff request:
+From then on, `authInterceptor` handles every request of that session:
 
 ```mermaid
 flowchart TD
@@ -56,7 +58,7 @@ flowchart TD
     send --> r401{"401?"}
     r401 -- no --> done["Response"]
     r401 -- yes --> refresh
-    soon -- yes --> refresh["POST /auth/refresh<br/>(one shared request)"]
+    soon -- yes --> refresh["Refresh the token<br/>(one shared request)"]
     refresh -- ok --> retry["Store tokens, resend with new token"]
     refresh -- fails or refresh token expired --> out["Clear tokens →<br/>/login?sessionExpired=true"]
 ```

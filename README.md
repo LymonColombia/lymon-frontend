@@ -67,11 +67,11 @@ When the log shows `Local: http://localhost:4200/`, the app is up. It reloads on
 | Area | URL | Account |
 |---|---|---|
 | Public catalog | http://localhost:4200/lyhost | none |
-| Admin back office (staff) | http://localhost:4200/login | a staff account |
+| Admin back office (staff) | http://localhost:4200/login | a staff account of the development login; create one at `/register` |
 | Guest portal | http://localhost:4200/guest/login | a guest account |
 
-Against a local backend, use the accounts it seeds: `dev.owner@lymon.local` (staff) and
-`dev.guest@lymon.local` (guest), both with password `DevPassword123!`.
+Against a local backend, the guest portal accepts the account it seeds: `dev.guest@lymon.local`, with password
+`DevPassword123!`. The admin's sign-in is a separate system, so it doesn't know the seeded `dev.owner@lymon.local`.
 
 ### Everyday commands
 
@@ -97,6 +97,13 @@ pnpm cy:open                  # Cypress, interactive
   `lymon_*` keys from local storage first.
 - **Playwright fails at the `setup` project**: `.env` is missing, or its credentials don't
   work on https://lyhost.netlify.app.
+
+## Documentation
+
+- [Architecture](docs/architecture/README.md), [data flows](docs/architecture/data-flows.md) and
+  [components](docs/architecture/ui.md)
+- [Signing in with the Lymon account](docs/architecture/lymon-account.md)
+- [Decisions (ADRs)](docs/adr/)
 
 ## Contributing
 
