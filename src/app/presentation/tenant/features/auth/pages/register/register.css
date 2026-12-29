@@ -38,9 +38,9 @@ h1.title { font: 600 32px/36px var(--font-display); letter-spacing: -0.03em; }
 .check { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 20px; color: var(--ink-muted); cursor: pointer; }
 .check input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--primary); cursor: pointer; }
 .check input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.link-btn { all: unset; color: var(--link); text-decoration: underline; cursor: pointer; }
-.link-btn:hover { color: var(--ink); }
-.link-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.check a { color: var(--link); text-decoration: underline; }
+.check a:hover { color: var(--ink); }
+.check a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 /* ===== plan picker ===== */
 .plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
@@ -64,12 +64,6 @@ h1.title { font: 600 32px/36px var(--font-display); letter-spacing: -0.03em; }
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 
-/* terms modal (projected into app-modal) */
-.terms-content { max-height: 60vh; overflow-y: auto; padding-right: 16px; font-size: 14px; line-height: 1.6; color: var(--ink); }
-.terms-content h3 { font: 600 18px/24px var(--font-display); margin: 24px 0 12px; }
-.terms-content h3:first-child { margin-top: 0; }
-.terms-content p { margin: 0 0 12px; color: var(--ink-muted); }
-.terms-content strong { color: var(--ink); }
 .modal-actions { display: flex; justify-content: flex-end; }
 
 /* ===== scenes: each step's picture plays when it appears ===== */
