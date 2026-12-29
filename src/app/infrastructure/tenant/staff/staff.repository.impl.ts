@@ -3,7 +3,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { StaffRepository } from '@/domain/tenant/staff/staff.repository';
 import { GetUnitRatingsParams, PropertiesResponse, PublicUnitsParams, UnitRatingsResponse, UnitResponse, UnitsResponse } from '@/domain/shared/property/property.model';
-import { InviteStaffDto, RolesResponse, StaffListResponse } from '@/domain/tenant/staff/staff.model';
+import { InviteStaffDto, RoleAssignment, RolesResponse, StaffListResponse } from '@/domain/tenant/staff/staff.model';
 import { TokenService } from '@/infrastructure/tenant/services/token.service';
 import { environment } from '@env';
 
@@ -24,6 +24,14 @@ export class StaffRepositoryImpl extends StaffRepository {
 
   addStaff(data: InviteStaffDto): Observable<unknown> {
     return this.http.post<unknown>(`${USER_BASE}/add-staff`, data, { headers: this.authHeaders });
+  }
+
+  setRoles(id: string, roleAssignments: RoleAssignment[]): Observable<unknown> {
+    return this.http.put<unknown>(
+      `${USER_BASE}/staff/${id}/roles`,
+      { roleAssignments },
+      { headers: this.authHeaders },
+    );
   }
 
   getRoles(): Observable<RolesResponse> {

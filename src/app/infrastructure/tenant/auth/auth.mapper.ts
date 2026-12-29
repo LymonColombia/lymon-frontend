@@ -19,10 +19,10 @@ export interface SessionErrorDto {
 
 export class AuthMapper {
   static toReadySession(raw: MeDto): SessionState {
-    const { userId, email, tenantId, planType, role, emailVerified, hasAccess } = raw.data;
+    const { userId, email, tenantId, planType, role, emailVerified, hasAccess, canManageTeam } = raw.data;
     return {
       kind: 'ready',
-      user: { userId, email, tenantId, planType, role, emailVerified, hasAccess },
+      user: { userId, email, tenantId, planType, role, emailVerified, hasAccess, canManageTeam },
     };
   }
 

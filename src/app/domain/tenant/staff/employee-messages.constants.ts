@@ -18,6 +18,8 @@ export const EMPLOYEE_MESSAGES = {
     create: 'Empleado registrado correctamente.',
     update: 'Empleado actualizado correctamente.',
     delete: 'Empleado eliminado correctamente.',
+    role: 'Rol guardado.',
+    remove: 'La persona ya no está en LyHost.',
   },
   error: {
     loadEmployees: 'No fue posible cargar los empleados registrados.',
@@ -40,6 +42,20 @@ export const EMPLOYEE_MESSAGES = {
     deleteConfirm: 'Sí, eliminar',
     deleteCancel: 'No, cancelar',
     deleteLoading: 'Eliminando...',
+  },
+  /** Hotels that enter with the Lymon account: who belongs is decided there. */
+  linked: {
+    invite: 'Invitar personas',
+    canInvite: 'Invita o retira personas en Miembros, en tu cuenta Lymon. Aquí decides qué puede hacer cada una.',
+    cannotInvite:
+      'Los administradores del espacio de trabajo invitan a las personas desde la cuenta Lymon. Aquí decides qué puede hacer cada una.',
+    whenListed: 'Cada persona aparece aquí cuando entra a LyHost por primera vez.',
+    removeTitle: '¿Quitar de LyHost?',
+    removeMessage: (name: string) => `${name} perderá su rol y sus propiedades en LyHost.`,
+    removeWarning:
+      'Seguirá en tu espacio de trabajo: si vuelve a entrar, aparecerá aquí otra vez. Para que no vuelva a entrar, retírala en Miembros.',
+    removeConfirm: 'Sí, quitar',
+    removeLoading: 'Quitando...',
   },
   copy: '¡Copiado al portapapeles!',
   roleLabel: {

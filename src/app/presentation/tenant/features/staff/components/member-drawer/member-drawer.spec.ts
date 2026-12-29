@@ -5,8 +5,9 @@ import { vi } from 'vitest';
 
 import { MemberDrawerComponent } from './member-drawer';
 import { GetPropertiesUseCase } from '@/domain/shared/property/use-cases/get-properties.use-case';
-import { Role } from '@/domain/tenant/staff/staff.model';
+import { Role, StaffMember } from '@/domain/tenant/staff/staff.model';
 import { AddStaffUseCase } from '@/domain/tenant/staff/use-cases/add-staff.use-case';
+import { SetStaffRoleUseCase } from '@/domain/tenant/staff/use-cases/set-staff-role.use-case';
 import { GetRolesUseCase } from '@/domain/tenant/staff/use-cases/get-roles.use-case';
 import { ToastService } from '@/presentation/tenant/services/toast.service';
 
@@ -26,13 +27,15 @@ interface Cmp {
   back: () => void;
 }
 
-async function setup(addResult: unknown = of({})) {
+async function setup(addResult: unknown = of({}), person: StaffMember | null = null) {
+  const setRole = vi.fn().mockReturnValue(addResult);
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined });
   const add = vi.fn().mockReturnValue(addResult);
   await TestBed.configureTestingModule({
     imports: [MemberDrawerComponent],
     providers: [
       { provide: AddStaffUseCase, useValue: { execute: add } },
+      { provide: SetStaffRoleUseCase, useValue: { execute: setRole } },
       { provide: GetRolesUseCase, useValue: { execute: vi.fn().mockReturnValue(of(roles)) } },
       {
         provide: GetPropertiesUseCase,
@@ -49,14 +52,15 @@ async function setup(addResult: unknown = of({})) {
   }).compileComponents();
 
   const fixture = TestBed.createComponent(MemberDrawerComponent);
+  fixture.componentRef.setInput('person', person);
   fixture.componentRef.setInput('open', true);
   fixture.detectChanges();
   await fixture.whenStable();
   fixture.detectChanges();
   const cmp = fixture.componentInstance as unknown as Cmp;
   const created = vi.fn();
-  fixture.componentInstance.created.subscribe(created);
-  return { fixture, cmp, add, created };
+  fixture.componentInstance.saved.subscribe(created);
+  return { fixture, cmp, add, setRole, created };
 }
 
 function fillStepOne(cmp: Cmp) {
@@ -205,5 +209,46 @@ describe('MemberDrawerComponent', () => {
 
     expect(cmp.step()).toBe(0);
     expect(cmp.form().fullName).toBe('');
+  });
+
+  describe('for someone already in the team', () => {
+    const eva: StaffMember = { id: 'u-eva', email: 'eva@ejemplo.co', isOwner: false, emailVerified: true };
+
+    it('starts at the properties and gives them a role', async () => {
+      const { fixture, cmp, add, setRole, created } = await setup(of({}), eva);
+      expect(fixture.nativeElement.textContent).toContain('Rol de Eva');
+      expect(fixture.nativeElement.textContent).toContain('Paso 1 de 3');
+
+      cmp.back();
+      expect(cmp.step()).toBe(1);
+      cmp.toggleProperty('p1');
+      cmp.next();
+      cmp.set('roleId', 'r-recep');
+      cmp.next();
+      expect(cmp.summary()).toBe('Eva entrará a LyHost como Recepción en Casa Laureles.');
+      cmp.next();
+
+      expect(setRole).toHaveBeenCalledWith('u-eva', {
+        roleId: 'r-recep',
+        scope: { type: 'PROPERTY', resourceIds: ['p1'] },
+      });
+      expect(add).not.toHaveBeenCalled();
+      expect(created).toHaveBeenCalled();
+    });
+
+    it('shows the role they have, and warns that it is replaced', async () => {
+      const { fixture, cmp } = await setup(of({}), {
+        ...eva,
+        roleAssignments: [{ roleId: 'r-recep', scope: { type: 'PROPERTY', resourceIds: ['p2'] } }],
+      });
+      expect(cmp.form()).toMatchObject({ roleId: 'r-recep', propertyIds: ['p2'], all: false });
+
+      cmp.next();
+      cmp.next();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('Rol de Eva');
+      expect(fixture.nativeElement.textContent).toContain('Reemplaza el rol');
+      expect(fixture.nativeElement.textContent).not.toContain('contraseña');
+    });
   });
 });

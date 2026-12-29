@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 import { PROPERTY_SCOPE_ROUTE_DATA } from '@/presentation/tenant/services/property-scope.service';
 import { adminGuard } from '@/infrastructure/tenant/guards/admin.guard';
 import { lymonLoginGuard } from '@/infrastructure/tenant/guards/lymon-login.guard';
-import { ownProfileGuard } from '@/infrastructure/tenant/guards/own-profile.guard';
+import { ownProfileGuard, ownTeamGuard } from '@/infrastructure/tenant/guards/own-profile.guard';
 import { TenantShellComponent } from '@/presentation/tenant/layout/tenant-shell/tenant-shell';
 import { LoginComponent } from '@/presentation/tenant/features/auth/pages/login/login';
 import { provideTranslocoScope } from '@jsverse/transloco';
@@ -83,7 +83,7 @@ export const tenantRoutes: Routes = [
       { path: 'properties/:propertyId', component: PropertyUnitsComponent },
       { path: 'units', component: PropertyUnitsComponent, data: { [PROPERTY_SCOPE_ROUTE_DATA]: true } },
       { path: 'staff', component: StaffManagementComponent, data: { [PROPERTY_SCOPE_ROUTE_DATA]: true } },
-      { path: 'staff/new', component: RegisterEmployeeComponent },
+      { path: 'staff/new', component: RegisterEmployeeComponent, canActivate: [ownTeamGuard] },
       { path: 'shifts', component: ShiftBoardComponent, data: { [PROPERTY_SCOPE_ROUTE_DATA]: true } },
       { path: 'crm/guests', component: GuestsCrmComponent, data: { [PROPERTY_SCOPE_ROUTE_DATA]: true } },
       { path: 'crm/guests/:guestId', component: GuestProfileComponent },

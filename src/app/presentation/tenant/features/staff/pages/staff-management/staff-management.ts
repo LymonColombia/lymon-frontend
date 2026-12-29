@@ -15,6 +15,8 @@ import { EMPLOYEE_MESSAGES } from '@/domain/tenant/staff/employee-messages.const
 import { DeleteStaffUseCase } from '@/domain/tenant/staff/use-cases/delete-staff.use-case';
 import { GetRolesUseCase } from '@/domain/tenant/staff/use-cases/get-roles.use-case';
 import { GetStaffUseCase } from '@/domain/tenant/staff/use-cases/get-staff.use-case';
+import { LymonAccountService } from '@/infrastructure/tenant/services/lymon-account.service';
+import { TokenService } from '@/infrastructure/tenant/services/token.service';
 import { UserSessionService } from '@/infrastructure/tenant/services/user-session.service';
 import { UiAvatarComponent } from '@/presentation/shared/ui/ui-avatar/ui-avatar';
 import { UiButtonComponent } from '@/presentation/shared/ui/ui-button/ui-button';
@@ -54,6 +56,7 @@ export class StaffManagementComponent implements OnInit {
   private readonly deleteStaff = inject(DeleteStaffUseCase);
   private readonly toast = inject(ToastService);
   private readonly session = inject(UserSessionService);
+  private readonly lymonAccount = inject(LymonAccountService);
   protected readonly scope = inject(PropertyScopeService);
 
   protected readonly messages = EMPLOYEE_MESSAGES;
@@ -67,11 +70,35 @@ export class StaffManagementComponent implements OnInit {
 
   protected readonly detailsOpen = signal(false);
   protected readonly deleteOpen = signal(false);
-  protected readonly addOpen = signal(false);
+  protected readonly formOpen = signal(false);
+  /** Whose role the side form changes; null while it adds someone. */
+  protected readonly editing = signal<StaffMember | null>(null);
   protected readonly selected = signal<TeamRow | null>(null);
 
   private readonly currentUserId = computed(() => this.session.currentUser()?.userId ?? null);
-  protected readonly canManage = computed(() => this.session.currentUser()?.role !== 'STAFF');
+  private readonly isOwner = computed(() => this.session.currentUser()?.role !== 'STAFF');
+  protected readonly canManage = computed(
+    () => this.session.currentUser()?.canManageTeam ?? this.isOwner(),
+  );
+
+  /** Linked hotels: people are invited and removed in Miembros, in the Lymon account. */
+  protected readonly withLymon = inject(TokenService).getProvider() === 'lymon';
+  protected readonly membersUrl = signal<string | null>(null);
+  protected readonly removal = this.withLymon
+    ? {
+        title: EMPLOYEE_MESSAGES.linked.removeTitle,
+        message: EMPLOYEE_MESSAGES.linked.removeMessage,
+        warning: EMPLOYEE_MESSAGES.linked.removeWarning,
+        confirm: EMPLOYEE_MESSAGES.linked.removeConfirm,
+        loading: EMPLOYEE_MESSAGES.linked.removeLoading,
+      }
+    : {
+        title: EMPLOYEE_MESSAGES.confirmation.deleteTitle,
+        message: EMPLOYEE_MESSAGES.confirmation.deleteMessage,
+        warning: EMPLOYEE_MESSAGES.confirmation.deleteWarning,
+        confirm: EMPLOYEE_MESSAGES.confirmation.deleteConfirm,
+        loading: EMPLOYEE_MESSAGES.confirmation.deleteLoading,
+      };
 
   private readonly propertyNames = computed(
     () => new Map(this.scope.properties().map((p) => [p.id, p.name])),
@@ -83,23 +110,51 @@ export class StaffManagementComponent implements OnInit {
     const names = this.propertyNames();
     const property = this.scope.selected();
     return this.staff()
-      .filter((m) => !property || worksInProperty(m, roles, property.id))
-      .map((m) => toTeamRow(m, roles, names));
+      .map((m) => ({ m, row: toTeamRow(m, roles, names) }))
+      // Whoever waits for a role has no property yet, so no filter may hide them.
+      .filter(({ m, row }) => !property || row.access === 'none' || worksInProperty(m, roles, property.id))
+      .map(({ row }) => row);
   });
 
   protected readonly summary = computed(() => {
-    const count = peopleLabel(this.rows().length);
-    const property = this.scope.selected();
-    return property ? `${count} · ${property.name}` : count;
+    const waiting = this.rows().filter((row) => row.access === 'none').length;
+    return [
+      peopleLabel(this.rows().length),
+      this.scope.selected()?.name,
+      waiting ? `${waiting} sin rol` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
   });
 
   ngOnInit(): void {
     this.scope.load();
     this.refresh();
+    if (this.withLymon) {
+      this.lymonAccount
+        .profile()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        // On error the page explains where to invite people, without the button.
+        .subscribe({ next: ({ membersUrl }) => this.membersUrl.set(membersUrl), error: () => undefined });
+    }
   }
 
   protected openAdd(): void {
-    this.addOpen.set(true);
+    this.editing.set(null);
+    this.formOpen.set(true);
+  }
+
+  protected openMembers(url: string): void {
+    this.lymonAccount.openAccount(url);
+  }
+
+  protected canChangeRole(row: TeamRow): boolean {
+    return this.canManage() && row.access !== 'owner' && !this.isMe(row);
+  }
+
+  protected openRole(row: TeamRow): void {
+    this.editing.set(this.staff().find((m) => m.id === row.id) ?? null);
+    this.formOpen.set(this.editing() !== null);
   }
 
   protected isMe(row: TeamRow): boolean {
@@ -108,7 +163,7 @@ export class StaffManagementComponent implements OnInit {
 
   /** The account holder can't be removed, and nobody removes themselves. */
   protected canDelete(row: TeamRow): boolean {
-    return this.canManage() && row.access !== 'owner' && !this.isMe(row);
+    return this.isOwner() && row.access !== 'owner' && !this.isMe(row);
   }
 
   protected formatDate(iso: string): string {
@@ -149,7 +204,7 @@ export class StaffManagementComponent implements OnInit {
         next: () => {
           this.deleting.set(false);
           this.deleteOpen.set(false);
-          this.toast.success(EMPLOYEE_MESSAGES.success.delete);
+          this.toast.success(EMPLOYEE_MESSAGES.success[this.withLymon ? 'remove' : 'delete']);
           this.refresh();
         },
         error: () => {

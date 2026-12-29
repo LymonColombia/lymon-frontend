@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   model,
   output,
   signal,
@@ -14,32 +15,39 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, of } from 'rxjs';
 
-import { Role } from '@/domain/tenant/staff/staff.model';
+import { Role, StaffMember } from '@/domain/tenant/staff/staff.model';
 import {
   EMPLOYEE_MESSAGES,
   getBackendErrorMessage,
 } from '@/domain/tenant/staff/employee-messages.constants';
 import { AddStaffUseCase } from '@/domain/tenant/staff/use-cases/add-staff.use-case';
 import { GetRolesUseCase } from '@/domain/tenant/staff/use-cases/get-roles.use-case';
+import { SetStaffRoleUseCase } from '@/domain/tenant/staff/use-cases/set-staff-role.use-case';
 import { UiButtonComponent } from '@/presentation/shared/ui/ui-button/ui-button';
 import { UiDrawerComponent } from '@/presentation/shared/ui/ui-drawer/ui-drawer';
 import { UiSwitchComponent } from '@/presentation/shared/ui/ui-switch/ui-switch';
 import { UiTextFieldComponent } from '@/presentation/shared/ui/ui-text-field/ui-text-field';
 import { PropertyScopeService } from '@/presentation/tenant/services/property-scope.service';
 import { ToastService } from '@/presentation/tenant/services/toast.service';
+import { memberName } from '@/presentation/tenant/features/staff/pages/staff-management/staff-management.utils';
 import {
   EMPTY_FORM,
   MemberErrors,
   MemberForm,
   STEPS,
+  buildAssignment,
   buildInvitePayload,
+  formOf,
   isAdminRole,
   roleLabel,
   titleCase,
   validateStep,
 } from './member-drawer.utils';
 
-/** Side form to add a person to the team: data, properties, role, then a summary. */
+/**
+ * Side form to add a person to the team: data, properties, role, then a summary. For someone
+ * already in it (`person`) it starts at the properties and changes their role.
+ */
 @Component({
   selector: 'app-member-drawer',
   imports: [UiButtonComponent, UiDrawerComponent, UiSwitchComponent, UiTextFieldComponent],
@@ -50,13 +58,15 @@ import {
 export class MemberDrawerComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly addStaff = inject(AddStaffUseCase);
+  private readonly setRole = inject(SetStaffRoleUseCase);
   private readonly getRoles = inject(GetRolesUseCase);
   private readonly toast = inject(ToastService);
   protected readonly scope = inject(PropertyScopeService);
 
   readonly open = model(false);
-  /** Fires after the person was created, so the list can reload. */
-  readonly created = output<void>();
+  readonly person = input<StaffMember | null>(null);
+  /** Fires after the person was saved, so the list can reload. */
+  readonly saved = output<void>();
 
   protected readonly steps = STEPS;
   protected readonly messages = EMPLOYEE_MESSAGES;
@@ -72,11 +82,22 @@ export class MemberDrawerComponent {
   protected readonly rolesFailed = signal(false);
   private rolesRequested = false;
 
+  protected readonly firstStep = computed(() => (this.person() ? 1 : 0));
   protected readonly lastStep = computed(() => this.step() === STEPS.length - 1);
-  protected readonly progress = computed(() => (this.step() + 1) / STEPS.length);
+  private readonly position = computed(() => this.step() - this.firstStep() + 1);
+  private readonly total = computed(() => STEPS.length - this.firstStep());
+  protected readonly progress = computed(() => this.position() / this.total());
   protected readonly subtitle = computed(
-    () => `Paso ${this.step() + 1} de ${STEPS.length} · ${STEPS[this.step()]}`,
+    () => `Paso ${this.position()} de ${this.total()} · ${STEPS[this.step()]}`,
   );
+  protected readonly heading = computed(() => {
+    const person = this.person();
+    return person ? `Rol de ${memberName(person)}` : 'Agregar persona';
+  });
+  protected readonly saveLabel = computed(() => {
+    if (this.person()) return this.saving() ? 'Guardando…' : 'Guardar';
+    return this.saving() ? 'Agregando…' : 'Agregar al equipo';
+  });
 
   protected readonly role = computed(() => this.roles().find((r) => r.id === this.form().roleId));
   protected readonly adminRole = computed(() => isAdminRole(this.role()));
@@ -120,7 +141,7 @@ export class MemberDrawerComponent {
       { k: 'Documento', v: f.document.trim() },
       { k: 'Correo', v: f.email.trim() },
       { k: 'Rol', v: role ? roleLabel(role) : '—' },
-    ];
+    ].filter((row) => row.v);
   });
 
   protected readonly roleNote = computed(() => {
@@ -137,8 +158,9 @@ export class MemberDrawerComponent {
     effect(() => {
       if (!this.open()) return;
       untracked(() => {
-        this.step.set(0);
-        this.form.set({ ...EMPTY_FORM });
+        const person = this.person();
+        this.step.set(this.firstStep());
+        this.form.set(person ? formOf(person) : { ...EMPTY_FORM });
         this.tried.set(new Set());
         this.saving.set(false);
         this.emailTaken.set(false);
@@ -167,7 +189,7 @@ export class MemberDrawerComponent {
   }
 
   protected back(): void {
-    if (this.step() > 0) this.step.update((s) => s - 1);
+    if (this.step() > this.firstStep()) this.step.update((s) => s - 1);
   }
 
   protected next(): void {
@@ -191,19 +213,22 @@ export class MemberDrawerComponent {
     if (this.saving()) return;
     this.saving.set(true);
 
-    this.addStaff
-      .execute(buildInvitePayload(this.form(), this.adminRole()))
+    const person = this.person();
+    const request = person
+      ? this.setRole.execute(person.id, buildAssignment(this.form(), this.adminRole()))
+      : this.addStaff.execute(buildInvitePayload(this.form(), this.adminRole()));
+    request
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.saving.set(false);
           this.open.set(false);
-          this.toast.success(EMPLOYEE_MESSAGES.success.create);
-          this.created.emit();
+          this.toast.success(EMPLOYEE_MESSAGES.success[person ? 'role' : 'create']);
+          this.saved.emit();
         },
         error: (err: HttpErrorResponse) => {
           this.saving.set(false);
-          if (err.status === 409) {
+          if (err.status === 409 && !person) {
             this.emailTaken.set(true);
             this.step.set(0);
           } else if (err.status === 401) {

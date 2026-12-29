@@ -1,3 +1,4 @@
+import { getEmployeeRoleLabel } from '@/domain/tenant/staff/employee-messages.constants';
 import { Role, RoleAssignment, StaffMember } from '@/domain/tenant/staff/staff.model';
 
 export interface TeamRow {
@@ -6,8 +7,8 @@ export interface TeamRow {
   email: string;
   /** Name of the role the person holds; what they do in the place. */
   job: string;
-  /** What they can do in LyHost: the account holder, an admin, or a regular member. */
-  access: 'owner' | 'admin' | 'member';
+  /** What they can do in LyHost: the account holder, an admin, a regular member, or nothing yet. */
+  access: 'owner' | 'admin' | 'member' | 'none';
   accessLabel: string;
   /** Names of the properties the person works in; empty when `allProperties`. */
   properties: string[];
@@ -23,12 +24,13 @@ const ACCESS_LABELS: Record<TeamRow['access'], string> = {
   owner: 'Titular',
   admin: 'Administrador',
   member: 'Equipo',
+  none: 'Sin rol',
 };
 
 function accessOf(m: StaffMember, admin: boolean): TeamRow['access'] {
   if (m.isOwner) return 'owner';
   if (admin) return 'admin';
-  return 'member';
+  return m.roleAssignments?.length ? 'member' : 'none';
 }
 
 export function memberName(m: StaffMember): string {
@@ -88,7 +90,7 @@ function jobOf(m: StaffMember, roles: Role[]): string {
   if (m.isOwner) return 'Titular de la cuenta';
   const roleId = m.roleAssignments?.[0]?.roleId;
   const role = roles.find((r) => r.id === roleId);
-  return role?.name || DEFAULT_JOB;
+  return getEmployeeRoleLabel(role?.name) || DEFAULT_JOB;
 }
 
 export function toTeamRow(

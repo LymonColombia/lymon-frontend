@@ -38,11 +38,14 @@ export const authInterceptor: HttpInterceptorFn = (incoming, next) => {
   }
 
   const account = inject(LymonAccountService);
-  const answered = (response: ReturnType<HttpHandlerFn>) =>
-    incoming.url === ME_URL ? response : response.pipe(catchError((e: unknown) => leaveIfBlocked(e, account)));
-
   const tokenService = inject(TokenService);
-  if (tokenService.getProvider() === 'lymon') {
+  const withLymon = tokenService.getProvider() === 'lymon';
+  const answered = (response: ReturnType<HttpHandlerFn>) =>
+    incoming.url === ME_URL
+      ? response
+      : response.pipe(catchError((e: unknown) => leaveIfBlocked(e, account, withLymon)));
+
+  if (withLymon) {
     return answered(sendWithLymonAccount(incoming, next, tokenService, account, inject(Router)));
   }
 
@@ -141,9 +144,15 @@ function sendWithLymonAccount(
 }
 
 /** Answers that mean this page can't go on (demo ended, other workspace open…): /entrar explains. */
-function leaveIfBlocked(error: unknown, account: LymonAccountService): Observable<never> {
+function leaveIfBlocked(
+  error: unknown,
+  account: LymonAccountService,
+  withLymon: boolean,
+): Observable<never> {
   const reason =
     error instanceof HttpErrorResponse ? AuthMapper.toLymonBlock(error.error as SessionErrorDto) : null;
+  // Their role was taken away: only someone who enters with the Lymon account can use /entrar.
+  if (reason === 'NO_ROLE' && !withLymon) return throwError(() => error);
   if (reason) account.enter(reason === 'WORKSPACE_CHANGED' ? 'changed' : undefined);
   return throwError(() => error);
 }

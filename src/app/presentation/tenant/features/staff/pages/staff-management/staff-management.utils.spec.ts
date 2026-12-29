@@ -88,6 +88,7 @@ describe('toTeamRow', () => {
   it('shows "Miembro del equipo" without a role and not-verified as pending', () => {
     const row = toTeamRow(member({ emailVerified: false }), roles, names);
     expect(row.job).toBe('Miembro del equipo');
+    expect(row).toMatchObject({ access: 'none', accessLabel: 'Sin rol' });
     expect(row.verified).toBe(false);
     expect(row.document).toBe('No registrado');
   });

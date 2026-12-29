@@ -16,6 +16,8 @@ export interface AuthUser {
   emailVerified?: boolean;
   /** false for someone in the hotel's team who has no role yet. */
   hasAccess?: boolean;
+  /** May add people to the hotel's team and choose their roles. */
+  canManageTeam?: boolean;
 }
 
 /** Why the Lymon account can't open a hotel right now (the API's 403 and 409 codes). */
@@ -26,6 +28,7 @@ export const LYMON_BLOCKS = [
   'HOTEL_NOT_LINKED',
   'USE_LYMON_ACCOUNT',
   'WORKSPACE_CHANGED',
+  'NO_ROLE',
 ] as const;
 export type LymonBlock = (typeof LYMON_BLOCKS)[number];
 
