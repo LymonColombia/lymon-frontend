@@ -20,7 +20,10 @@ flowchart LR
     api["Lyhost Backend<br/>NestJS API"]
     r2["Cloudflare R2<br/>file storage"]
     wompi["Wompi<br/>checkout widget"]
+    lymon["Lymon account<br/>sign-in, workspaces"]
 
+    lymon -- "sends staff to /entrar" --> spa
+    spa -- "renew session, profile" --> lymon
     staff -- "/admin/*" --> spa
     guest -- "/guest/*" --> spa
     visitor -- "/lyhost, /booking, /experiences" --> spa
@@ -101,7 +104,10 @@ UI primitives:
 | `presentation/public/` | `/lyhost`, `/booking`, `/room-details/:unitId`, `/experiences/:id` | none |
 | `presentation/guest/` | `/guest/login`, `/guest/register`, … | `guestPublicGuard` |
 | | `/guest/cart`, `/guest/reservations`, `/guest/checkin`, `/guest/payment/*` | `guestGuard` |
-| `presentation/tenant/` | `/login`, `/register`, `/recover-password`, `/recover-password/confirm` | `adminPublicGuard` |
+| `presentation/tenant/` | `/entrar`: where the Lymon account sends people | none |
+| | `/login`, `/register`: the older sign-in | `lymonLoginGuard` |
+| | `/auth/callback`: back from the older sign-in | none |
+| | `/select-tenant` | `adminGuard` |
 | | `/admin/*`, inside `TenantShellComponent` | `adminGuard` |
 | `presentation/shared/` | none: `button`, `input`, `select`, `modal`, `calendar`, … | |
 
@@ -112,13 +118,17 @@ and sends `/` and unknown paths to `/lyhost`.
 
 ### Authentication
 
-There are two separate sessions, one per audience, each stored in `localStorage`:
+There are two separate sessions, one per audience.
 
-| | Staff | Guest |
+**Staff and owners enter with the Lymon account.** Its session is a cookie, so nothing in the table below applies to
+them: see [lymon-account.md](lymon-account.md). Hotels that aren't connected yet use the older sign-in, which stores
+tokens in `localStorage`, as the guest portal does:
+
+| | Staff (older sign-in) | Guest |
 |---|---|---|
 | Token service | `TokenService` (`lymon_access_token`, `lymon_refresh_token`) | `GuestTokenService` (`lymon_guest_*`) |
 | Interceptor | `authInterceptor`: every request except `/guest/*` and R2 | `guestAuthInterceptor`: `/guest/*` except `/guest/auth/*` |
-| Refresh endpoint | `POST /auth/refresh` | `POST /guest/auth/refresh` |
+| Refresh | Cognito's token endpoint; `POST /auth/refresh` for sessions of our own API | `POST /guest/auth/refresh` |
 | Proactive refresh | `TokenRefreshSchedulerService`, started in `app.ts`, refreshes 120 s before expiry | none |
 | Session expired | → `/login?sessionExpired=true` | → `/guest/login?sessionExpired=true` |
 
@@ -131,8 +141,8 @@ the backend, which returns `403`.
 
 ### Routing
 
-- Staff auth pages stay at the root (`/login`, `/recover-password/confirm`) because the
-  backend emails links to those paths. Everything behind the staff session hangs off
+- Staff auth pages stay at the root (`/entrar`, `/login`, `/auth/callback`): other sites send people back to those
+  paths. Everything behind the staff session hangs off
   `/admin`.
 - In route arrays, static segments go above parameters (`experiences/new` before
   `experiences/:id`), or the parameter swallows them.
