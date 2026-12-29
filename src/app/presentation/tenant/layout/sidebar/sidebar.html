@@ -105,17 +105,37 @@
         menuTrigger
         type="button"
         class="me-gear"
-        aria-label="Configuración"
+        [attr.aria-label]="withLymon ? 'Cuenta' : 'Configuración'"
         aria-haspopup="menu"
         [attr.aria-expanded]="menu.open()"
       >
         <ng-icon name="bootstrapGear" size="16px" aria-hidden="true" />
       </button>
 
-      <app-ui-menu-item (click)="goToSettings()">
-        <ng-icon name="bootstrapGear" size="16px" aria-hidden="true" />
-        Configuración
-      </app-ui-menu-item>
+      @if (withLymon) {
+        <div class="account">
+          @if (profile()?.name; as name) {
+            <span class="account-name">{{ name }}</span>
+          }
+          <span class="account-line">{{ email() }}</span>
+          <span class="account-line">{{ displayName() }}</span>
+        </div>
+        <app-ui-menu-item (click)="openLymonAccount()">
+          <ng-icon name="bootstrapPerson" size="16px" aria-hidden="true" />
+          Mi cuenta Lymon
+        </app-ui-menu-item>
+        @if (profile()?.workspaces !== 1) {
+          <app-ui-menu-item (click)="switchWorkspace()">
+            <ng-icon name="bootstrapArrowLeftRight" size="16px" aria-hidden="true" />
+            Cambiar espacio
+          </app-ui-menu-item>
+        }
+      } @else {
+        <app-ui-menu-item (click)="goToSettings()">
+          <ng-icon name="bootstrapGear" size="16px" aria-hidden="true" />
+          Configuración
+        </app-ui-menu-item>
+      }
       <app-ui-menu-item tone="danger" (click)="logoutOpen.set(true)">
         <ng-icon name="bootstrapBoxArrowRight" size="16px" aria-hidden="true" />
         Cerrar sesión

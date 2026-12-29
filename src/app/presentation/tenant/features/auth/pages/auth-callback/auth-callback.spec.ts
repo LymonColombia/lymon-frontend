@@ -46,6 +46,7 @@ describe('AuthCallbackComponent', () => {
     [{ kind: 'ready', user: { userId: 'u', email: 'a@b.co', tenantId: 't' } }, '/admin/dashboard'],
     [{ kind: 'onboarding' }, '/register'],
     [{ kind: 'chooseTenant', tenants: [] }, '/select-tenant'],
+    [{ kind: 'blocked', reason: 'USE_LYMON_ACCOUNT' }, '/entrar'],
   ])('finishes the sign-in and routes a %o session to %s', async (session, route) => {
     loadSession.execute.mockReturnValue(of(session));
 

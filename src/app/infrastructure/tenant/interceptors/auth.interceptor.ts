@@ -1,13 +1,17 @@
 import { inject } from '@angular/core';
-import { HttpClient, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHandlerFn, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, catchError, finalize, map, shareReplay, switchMap, throwError } from 'rxjs';
 import { environment } from '@env';
+import { AuthMapper, SessionErrorDto } from '@/infrastructure/tenant/auth/auth.mapper';
+import { LymonAccountService } from '@/infrastructure/tenant/services/lymon-account.service';
 import { TokenService } from '@/infrastructure/tenant/services/token.service';
 import { refreshCognitoIdToken } from '@/infrastructure/tenant/services/cognito-auth.service';
 
 const REFRESH_THRESHOLD_SECONDS = 60;
 const AUTH_REFRESH_PATH = `${environment.auth.endpoint}/refresh`;
+/** Whoever asks for this reads the blocked session from the answer (AuthRepository.loadSession). */
+const ME_URL = `${environment.apiUrl}${environment.auth.endpoint}/me`;
 
 /**
  * The staff token goes to our API only. Anything else (presigned S3/R2 upload URLs) passes
@@ -33,7 +37,15 @@ export const authInterceptor: HttpInterceptorFn = (incoming, next) => {
     return next(incoming);
   }
 
+  const account = inject(LymonAccountService);
+  const answered = (response: ReturnType<HttpHandlerFn>) =>
+    incoming.url === ME_URL ? response : response.pipe(catchError((e: unknown) => leaveIfBlocked(e, account)));
+
   const tokenService = inject(TokenService);
+  if (tokenService.getProvider() === 'lymon') {
+    return answered(sendWithLymonAccount(incoming, next, tokenService, account, inject(Router)));
+  }
+
   // Someone in several tenants picked one (select-tenant page): the API scopes every call to it.
   const tenantId = tokenService.getTenantId();
   const req = tenantId ? incoming.clone({ setHeaders: { 'X-Tenant-Id': tenantId } }) : incoming;
@@ -41,12 +53,18 @@ export const authInterceptor: HttpInterceptorFn = (incoming, next) => {
   const router = inject(Router);
   const accessToken = tokenService.getAccessToken();
 
+  if (!accessToken && router.url.startsWith('/admin')) {
+    // Signed out in another tab. The browser would attach the Lymon account's cookie by itself, and
+    // this could be saved into whichever hotel is open there.
+    return throwError(() => new Error('This tab has no session'));
+  }
+
   if (!accessToken || isRefreshRequest(req.url)) {
     return next(req);
   }
 
   if (!isTokenExpiringSoon(accessToken, REFRESH_THRESHOLD_SECONDS)) {
-    return next(addAuthorizationHeader(req, accessToken)).pipe(
+    return answered(next(addAuthorizationHeader(req, accessToken))).pipe(
       catchError((error: unknown) => {
         if (!(error instanceof HttpErrorResponse) || error.status !== 401) {
           return throwError(() => error);
@@ -85,6 +103,54 @@ export const authInterceptor: HttpInterceptorFn = (incoming, next) => {
     }),
   );
 };
+
+/**
+ * Lymon account session: the browser attaches the cookie by itself. The pass inside lasts 15
+ * minutes, so on a 401 it is renewed once; if the account says the session is over, sign in again.
+ */
+function sendWithLymonAccount(
+  incoming: HttpRequest<unknown>,
+  next: HttpHandlerFn,
+  tokenService: TokenService,
+  account: LymonAccountService,
+  router: Router,
+) {
+  const tenantId = tokenService.getTenantId();
+  if (!tenantId && router.url.startsWith('/admin')) {
+    // This tab was open with an older session when another one entered with the Lymon account.
+    account.enter('changed');
+    return throwError(() => new Error('Another session is open'));
+  }
+
+  const req = tenantId ? incoming.clone({ setHeaders: { 'X-Tenant-Id': tenantId } }) : incoming;
+  return next(req).pipe(
+    catchError((error: unknown) => {
+      if (!isUnauthorized(error)) return throwError(() => error);
+      return account.renew().pipe(
+        catchError((renewError: unknown) => {
+          if (isUnauthorized(renewError)) {
+            tokenService.clear();
+            account.signIn();
+          }
+          return throwError(() => error);
+        }),
+        switchMap(() => next(req)),
+      );
+    }),
+  );
+}
+
+/** Answers that mean this page can't go on (demo ended, other workspace open…): /entrar explains. */
+function leaveIfBlocked(error: unknown, account: LymonAccountService): Observable<never> {
+  const reason =
+    error instanceof HttpErrorResponse ? AuthMapper.toLymonBlock(error.error as SessionErrorDto) : null;
+  if (reason) account.enter(reason === 'WORKSPACE_CHANGED' ? 'changed' : undefined);
+  return throwError(() => error);
+}
+
+export function isUnauthorized(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 401;
+}
 
 function addAuthorizationHeader(req: Parameters<HttpInterceptorFn>[0], accessToken: string) {
   return req.clone({

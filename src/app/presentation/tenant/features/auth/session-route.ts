@@ -9,5 +9,7 @@ export function sessionRoute(state: SessionState): string {
       return '/register';
     case 'chooseTenant':
       return '/select-tenant';
+    case 'blocked':
+      return '/entrar';
   }
 }

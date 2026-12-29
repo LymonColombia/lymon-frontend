@@ -360,6 +360,29 @@
   flex: none;
 }
 
+/* Who is signed in, on top of the account menu. */
+.account {
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  margin-bottom: 4px;
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.account-name {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font: 600 14px/20px var(--font-sans);
+}
+
+.account-line {
+  overflow-wrap: anywhere;
+  color: var(--ink-muted);
+  font: 400 13px/18px var(--font-sans);
+}
+
 .me-gear {
   display: grid;
   place-items: center;
